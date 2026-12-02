@@ -14,7 +14,7 @@ import { PayloadComparison } from "@/components/marketing/payload-comparison";
 import { PrivacyBoundary } from "@/components/marketing/privacy-boundary";
 import { ProofWindow } from "@/components/marketing/proof-window";
 import { Button } from "@/components/ui/button";
-import { enrollmentUrl } from "@/lib/public-app-links";
+import { enrollmentUrl, feedbackFormUrl } from "@/lib/public-app-links";
 import { absoluteUrl, landingFaqItems, siteConfig } from "@/lib/seo";
 
 const homeJsonLd = [
@@ -406,6 +406,17 @@ export default function Home() {
                     </span>
                   </Link>
                 </Button>
+                <p className="mx-auto mt-6 max-w-xl text-sm leading-6 text-paper-200">
+                  Building on Stellar?{" "}
+                  <a
+                    className="smooth-link text-paper-50"
+                    href={feedbackFormUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Tell us if this fits your app (15 minutes)<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                </p>
               </div>
             </Reveal>
           </section>
@@ -420,6 +431,7 @@ export default function Home() {
             <Link className="smooth-link" href="/docs/threat-model">Security</Link>
             <Link className="smooth-link" href="/docs/privacy">Privacy model</Link>
             <Link className="smooth-link" href="/docs/identity">Identity limits</Link>
+            <a className="smooth-link" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">Developer feedback<span className="sr-only"> (opens in a new tab)</span></a>
           </div>
         </div>
       </footer>
