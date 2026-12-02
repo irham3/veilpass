@@ -67,3 +67,4 @@ next-env.d.ts
 .vercel
 
 /docs
+graphify-out/
