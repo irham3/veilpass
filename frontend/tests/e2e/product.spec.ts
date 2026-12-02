@@ -27,7 +27,7 @@ test("landing explains and demonstrates the narrow privacy boundary", async ({ p
   }
 });
 
-test("landing keeps the App A and App B demo directly below enrollment", async ({ page }) => {
+test("landing shows the App A and App B demo before enrollment", async ({ page }) => {
   await page.goto("/");
 
   const enrollment = page.getByRole("link", { name: "Start guided enrollment" });
@@ -41,7 +41,7 @@ test("landing keeps the App A and App B demo directly below enrollment", async (
   const demoBox = await demo.boundingBox();
   expect(enrollmentBox).not.toBeNull();
   expect(demoBox).not.toBeNull();
-  expect(demoBox!.y).toBeGreaterThan(enrollmentBox!.y);
+  expect(demoBox!.y).toBeLessThan(enrollmentBox!.y);
 
   await page.getByRole("tab", { name: /App B/ }).click();
   await expect(page.getByRole("heading", { name: "Private feedback" })).toBeVisible();
@@ -131,7 +131,7 @@ test("App A and App B resolve as distinct local host origins", async ({ page }) 
 
 test("landing examples and footer links match the documented API", async ({ page }) => {
   await page.goto("/");
-  const example = page.locator("section.section-paper-slit code");
+  const example = page.getByTestId("success-response");
   await expect(example).toContainText('"eligible": true');
   await expect(example).toContainText('"expiresAt": "');
 
@@ -151,9 +151,9 @@ test("landing examples and footer links match the documented API", async ({ page
 
 test("landing reveals remain readable after scrolling and with reduced motion", async ({ page, browser }) => {
   await page.goto("/");
-  const section = page.getByRole("heading", { name: "Questions reviewers ask first" });
-  await section.scrollIntoViewIfNeeded();
-  await expect(section.locator("xpath=ancestor::*[contains(@class,'reveal-motion')][1]")).toHaveCSS("opacity", "1");
+  const payload = page.getByTestId("hero-payload");
+  await payload.scrollIntoViewIfNeeded();
+  await expect(payload.locator("xpath=ancestor::*[contains(@class,'reveal-motion')][1]")).toHaveCSS("opacity", "1");
 
   const context = await browser.newContext({ reducedMotion: "reduce" });
   const reducedPage = await context.newPage();
@@ -294,7 +294,7 @@ test("browser enrollment creates a real local commitment with a simulated wallet
 
 test("landing and enrollment explain every Freighter step before the first click", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "What happens after you click enroll?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enrollment takes two Freighter prompts" })).toBeVisible();
   await expect(page.getByText("Approve the enrollment message without switching accounts.")).toBeVisible();
   await expect(page.getByText(/not a transaction, and it cannot move your funds/i)).toBeVisible();
 
@@ -370,7 +370,7 @@ test("@system landing content survives scrolling, keyboard focus, and viewport c
   await page.goto("/");
   await revealWholePage(page);
 
-  await expect(page.getByRole("heading", { name: "Built to be checked, not believed." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Read the response, then check the claims" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Questions reviewers ask first" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);

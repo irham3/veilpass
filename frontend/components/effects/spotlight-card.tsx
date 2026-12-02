@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useRef } from "react";
 
 import { cn } from "@/lib/utils";
@@ -13,5 +13,5 @@ export function SpotlightCard({ children, className }: { children: ReactNode; cl
     event.currentTarget.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
     event.currentTarget.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
   }
-  return <div ref={ref} onMouseMove={move} className={cn("spotlight-card", className)} style={{ "--spot-x": "50%", "--spot-y": "50%" } as CSSProperties}>{children}</div>;
+  return <div ref={ref} onMouseMove={move} className={cn("spotlight-card", className)}>{children}</div>;
 }

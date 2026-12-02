@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useState } from "react";
 
 import { landingFaqItems } from "@/lib/seo";
@@ -10,46 +10,42 @@ export function LandingFaq() {
   const [open, setOpen] = useState(0);
 
   return (
-    <div className="space-y-3">
+    <div className="border-t border-paper-50/8">
       {landingFaqItems.map((item, index) => {
         const expanded = open === index;
+        const panelId = `faq-panel-${index}`;
 
         return (
-          <article
-            key={item.question}
-            className="rounded-[1.65rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5 transition-colors duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-signal-400/28"
-          >
-            <div className="rounded-[1.25rem] bg-ink-950/70">
+          <div key={item.question} className="border-b border-paper-50/8">
+            <h3>
               <button
                 type="button"
                 aria-expanded={expanded}
+                aria-controls={panelId}
                 onClick={() => setOpen(expanded ? -1 : index)}
-                className="flex w-full items-center justify-between gap-5 rounded-[1.25rem] px-5 py-5 text-left text-base font-medium text-paper-50 transition-colors duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-signal-400 sm:px-6"
+                className="flex min-h-17 w-full items-center justify-between gap-6 py-4 text-left text-lg font-medium leading-[1.625rem] text-paper-50 transition-colors duration-150 ease-veil hover:text-paper-100"
               >
-                <span>{item.question}</span>
-                <CaretDownIcon
+                {item.question}
+                <PlusIcon
                   aria-hidden="true"
-                  className={cn(
-                    "shrink-0 text-signal-400 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
-                    expanded && "rotate-180",
-                  )}
                   size={18}
+                  className={cn("shrink-0 text-ink-400 transition-transform duration-300 ease-veil", expanded && "rotate-45")}
                 />
               </button>
-              <div
-                className={cn(
-                  "grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
-                  expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-                )}
-              >
-                <div className="overflow-hidden">
-                  <p className="px-5 pb-6 text-sm leading-7 text-paper-200 sm:px-6">
-                    {item.answer}
-                  </p>
-                </div>
+            </h3>
+            <div
+              id={panelId}
+              inert={!expanded}
+              className={cn(
+                "grid transition-[grid-template-rows] duration-300 ease-veil",
+                expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+              )}
+            >
+              <div className="overflow-hidden">
+                <p className="pb-6 pr-12 text-base leading-[1.625rem] text-paper-200">{item.answer}</p>
               </div>
             </div>
-          </article>
+          </div>
         );
       })}
     </div>

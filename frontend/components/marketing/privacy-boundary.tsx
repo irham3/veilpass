@@ -1,58 +1,76 @@
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { BrowserIcon } from "@phosphor-icons/react/dist/ssr/Browser";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 
-import { Reveal } from "@/components/motion/reveal";
+import { landingLead, landingSection, landingTitle } from "./styles";
 
-const boundaries = [
-  { icon: WalletIcon, title: "Issuer", text: "Sees the Stellar address during enrollment and signs the credential." },
-  { icon: ShieldCheckIcon, title: "VeilPass login", text: "Checks eligibility and derives a private ID scoped to one origin." },
-  { icon: BrowserIcon, title: "Host dApp", text: "Gets a scoped ID and verdict without the wallet address. Its verification API still receives proof and public inputs; treat them as sensitive and never log them." },
+const parties = [
+  {
+    icon: WalletIcon,
+    role: "Issuer",
+    title: "Signs the credential",
+    text: "Sees the Stellar address during enrollment and signs the credential.",
+    holds: ["wallet address", "signature"],
+  },
+  {
+    icon: ShieldCheckIcon,
+    role: "VeilPass login",
+    title: "Checks and scopes",
+    text: "Checks eligibility against the Soroban gate and derives a private ID scoped to one origin.",
+    holds: ["proof", "gate root", "origin"],
+  },
+  {
+    icon: BrowserIcon,
+    role: "Host dApp",
+    title: "Gets the verdict",
+    text: "Gets a scoped ID and a verdict without the wallet address. Its verification API still receives proof and public inputs, so it must never log them.",
+    holds: ["vp_appA_72f1", "eligible"],
+    withheld: "address",
+  },
 ] as const;
 
 export function PrivacyBoundary() {
   return (
-    <section aria-labelledby="boundary-title" className="relative overflow-hidden px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-36">
-      <div aria-hidden="true" className="absolute left-1/2 top-24 h-px w-[80rem] -translate-x-1/2 bg-gradient-to-r from-transparent via-signal-400/35 to-transparent" />
+    <section id="boundary" aria-labelledby="boundary-title" className={landingSection}>
       <div className="mx-auto max-w-7xl">
-        <Reveal>
-          <p className="eyebrow">The exact boundary</p>
-          <h2 id="boundary-title" className="mt-4 max-w-4xl text-3xl font-semibold tracking-[-0.055em] text-balance sm:text-4xl lg:text-6xl">
-            Private to the host, honest about the rest.
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
+          <h2 id="boundary-title" className={landingTitle}>
+            Who sees what, and where it stops
           </h2>
-        </Reveal>
-
-        {/*
-          Mobile:   1 column (stacked)
-          Tablet:   3 columns side-by-side (no arrows between)
-          Desktop:  [card] [arrow] [card] [arrow] [card]
-        */}
-        <div className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-stretch">
-          {boundaries.map((item, index) => {
-            const Icon = item.icon;
-
-            return (
-              <div key={item.title} className="contents">
-                <Reveal as="article" delay={index === 0 ? "none" : index === 1 ? "short" : "medium"} className="group rounded-[1.65rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5 sm:rounded-[1.9rem]">
-                  <div className="h-full rounded-[1.2rem] bg-ink-900/92 p-5 transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-1 sm:rounded-[1.45rem] sm:p-6">
-                    <Icon size={24} className="text-signal-400 sm:size-7" weight="duotone" />
-                    <h3 className="mt-10 text-xl font-semibold tracking-[-0.04em] sm:mt-16 sm:text-2xl">{item.title}</h3>
-                    <p className="mt-3 text-sm leading-7 text-paper-200">{item.text}</p>
-                  </div>
-                </Reveal>
-                {/* Arrow only visible at lg+ breakpoint, not between cards on sm/md */}
-                {index < boundaries.length - 1 ? (
-                  <ArrowRightIcon aria-hidden="true" className="hidden self-center text-signal-400/70 lg:block" size={22} />
-                ) : null}
-              </div>
-            );
-          })}
+          <p className={landingLead}>
+            Three parties touch a login. Only the issuer ever sees the address, and only during enrollment.
+          </p>
         </div>
 
-        <Reveal delay="short" className="mt-6 max-w-full rounded-2xl border border-signal-400/25 bg-signal-400/[0.06] p-4 text-sm leading-7 text-paper-200 sm:mt-8 sm:max-w-3xl sm:rounded-3xl sm:p-5">
-          The issuer sees the wallet address during enrollment. The host server receives proof and public inputs during verification, but not the wallet address. VeilPass does not provide network anonymity or hide IP address, browser fingerprint, timing, device state, or later on-chain activity.
-        </Reveal>
+        <ol className="mt-14 grid overflow-hidden rounded-[1.125rem] border border-paper-50/8 lg:grid-cols-3">
+          {parties.map((party) => {
+            const Icon = party.icon;
+            return (
+              <li key={party.role} className="border-paper-50/8 px-6 pb-9 pt-8 not-first:border-t lg:px-7 lg:not-first:border-l lg:not-first:border-t-0">
+                <p className="flex items-center gap-2.5 font-mono text-[0.8125rem] text-ink-400">
+                  <Icon aria-hidden="true" size={18} className="text-paper-200" />
+                  {party.role}
+                </p>
+                <h3 className="mt-5 text-[1.375rem] font-medium leading-[1.875rem]">{party.title}</h3>
+                <p className="mt-3 text-base leading-[1.625rem] text-paper-200">{party.text}</p>
+                <ul aria-label={`What the ${party.role} holds`} className="mt-6 flex flex-wrap gap-2">
+                  {party.holds.map((item) => (
+                    <li key={item} className="inline-flex h-7 items-center rounded-md border border-paper-50/8 bg-ink-900 px-2.5 font-mono text-xs text-paper-200">{item}</li>
+                  ))}
+                  {"withheld" in party && (
+                    <li className="inline-flex h-7 items-center gap-2 rounded-md border border-paper-50/8 bg-ink-900 px-2.5 font-mono text-xs text-paper-200">
+                      <span aria-hidden="true" className="h-2.5 w-10 rounded-[2px] bg-paper-200" />
+                      <span className="sr-only">no </span>{party.withheld}
+                    </li>
+                  )}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-6 max-w-3xl text-[0.9375rem] leading-6 text-ink-400">
+          <strong className="font-medium text-paper-200">VeilPass does not provide network anonymity.</strong> Your IP address, request timing, browser fingerprint and later on-chain activity stay visible to whoever can already see them.
+        </p>
       </div>
     </section>
   );

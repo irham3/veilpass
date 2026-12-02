@@ -6,13 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const animation = vi.hoisted(() => ({
   set: vi.fn(),
   to: vi.fn(),
-  create: vi.fn(),
-  refresh: vi.fn(),
-  add: vi.fn(),
-  revert: vi.fn(),
-  clamp: (min: number, max: number, value: number) => Math.min(max, Math.max(min, value)),
+  tickerAdd: vi.fn(),
+  tickerRemove: vi.fn(),
+  lagSmoothing: vi.fn(),
+  update: vi.fn(),
+  lenis: { raf: vi.fn(), on: vi.fn(), destroy: vi.fn(), options: undefined as unknown },
   lastObserver: undefined as FakeObserver | undefined,
-  conditions: { desktop: true, reducedMotion: false } as { desktop?: boolean; reducedMotion?: boolean },
 }));
 
 class FakeObserver {
@@ -40,34 +39,29 @@ vi.mock("gsap", () => ({
     registerPlugin: vi.fn(),
     set: animation.set,
     to: animation.to,
-    matchMedia: () => ({
-      add: (conditions: unknown, callback: (context: { conditions: typeof animation.conditions }) => void) => {
-        animation.add(conditions);
-        callback({ conditions: animation.conditions });
-      },
-      revert: animation.revert,
-    }),
-    utils: { clamp: animation.clamp },
+    ticker: { add: animation.tickerAdd, remove: animation.tickerRemove, lagSmoothing: animation.lagSmoothing },
   },
 }));
-vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: animation.create, refresh: animation.refresh } }));
+vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { update: animation.update } }));
+vi.mock("lenis", () => ({
+  default: class {
+    raf = animation.lenis.raf;
+    on = animation.lenis.on;
+    destroy = animation.lenis.destroy;
+    constructor(options: unknown) { animation.lenis.options = options; }
+  },
+}));
 
-import { LandingScrollMagnet } from "./landing-scroll-magnet";
 import { Reveal } from "./reveal";
+import { SmoothScroll } from "./smooth-scroll";
 
 beforeEach(() => vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false }))));
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  animation.set.mockClear();
-  animation.to.mockClear();
-  animation.create.mockClear();
-  animation.refresh.mockClear();
-  animation.add.mockClear();
-  animation.revert.mockClear();
+  vi.clearAllMocks();
   animation.lastObserver = undefined;
-  animation.conditions = { desktop: true, reducedMotion: false };
 });
 
 describe("Reveal", () => {
@@ -110,50 +104,21 @@ describe("Reveal", () => {
   });
 });
 
-describe("LandingScrollMagnet", () => {
-  it("creates a nearby-anchor snap and refreshes after layout", () => {
-    vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => { callback(1); return 9; }));
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    const { container, unmount } = render(<LandingScrollMagnet><section data-scroll-magnet /><section data-scroll-magnet /></LandingScrollMagnet>);
-    const root = container.firstElementChild as HTMLDivElement;
-    const sections = root.querySelectorAll<HTMLElement>("[data-scroll-magnet]");
-    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({ top: 0 } as DOMRect);
-    Object.defineProperty(root, "offsetHeight", { configurable: true, value: 1_768 });
-    vi.spyOn(sections[0], "getBoundingClientRect").mockReturnValue({ top: 400 } as DOMRect);
-    vi.spyOn(sections[1], "getBoundingClientRect").mockReturnValue({ top: 1_200 } as DOMRect);
+describe("SmoothScroll", () => {
+  it("drives Lenis from the GSAP ticker, feeds ScrollTrigger, and restores the ticker on unmount", () => {
+    const { container, unmount } = render(<SmoothScroll />);
+    expect(container).toBeEmptyDOMElement();
+    expect(animation.lenis.options).toEqual({ autoRaf: false, anchors: { offset: -80 } });
+    expect(animation.lenis.on).toHaveBeenCalledWith("scroll", animation.update);
+    expect(animation.lagSmoothing).toHaveBeenCalledWith(0);
 
-    expect(animation.create).toHaveBeenCalledWith(expect.objectContaining({ id: "landing-scroll-magnet" }));
-    expect(animation.refresh).toHaveBeenCalledOnce();
-    const config = animation.create.mock.calls[0][0] as { snap: { snapTo: (progress: number) => number } };
-    expect(config.snap.snapTo(0.24)).toBeCloseTo(0.24);
-    expect(config.snap.snapTo(0.35)).toBeCloseTo(0.32);
+    const tick = animation.tickerAdd.mock.calls[0][0] as (time: number) => void;
+    tick(1.5);
+    expect(animation.lenis.raf).toHaveBeenCalledWith(1500);
+
     unmount();
-    expect(animation.revert).toHaveBeenCalledOnce();
-  });
-
-  it("leaves native scrolling unchanged when the landing content has no scroll range", () => {
-    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 9));
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    const { container } = render(<LandingScrollMagnet><section data-scroll-magnet /></LandingScrollMagnet>);
-    const root = container.firstElementChild as HTMLDivElement;
-    Object.defineProperty(root, "offsetHeight", { configurable: true, value: window.innerHeight });
-    const config = animation.create.mock.calls[0][0] as { snap: { snapTo: (progress: number) => number } };
-    expect(config.snap.snapTo(0.37)).toBe(0.37);
-  });
-
-  it("skips desktop snapping for reduced motion and when no sections are marked", () => {
-    animation.conditions = { desktop: false, reducedMotion: false };
-    render(<LandingScrollMagnet><section data-scroll-magnet /></LandingScrollMagnet>);
-    expect(animation.create).not.toHaveBeenCalled();
-    cleanup();
-
-    animation.conditions = { desktop: true, reducedMotion: true };
-    render(<LandingScrollMagnet><section data-scroll-magnet /></LandingScrollMagnet>);
-    expect(animation.create).not.toHaveBeenCalled();
-    cleanup();
-
-    animation.conditions = { desktop: true, reducedMotion: false };
-    render(<LandingScrollMagnet><section>Unmarked</section></LandingScrollMagnet>);
-    expect(animation.create).not.toHaveBeenCalled();
+    expect(animation.tickerRemove).toHaveBeenCalledWith(tick);
+    expect(animation.lagSmoothing).toHaveBeenLastCalledWith(500, 33);
+    expect(animation.lenis.destroy).toHaveBeenCalledOnce();
   });
 });
