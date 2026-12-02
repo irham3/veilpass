@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 
 import { RouteTransition } from "@/components/motion/route-transition";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -100,6 +101,7 @@ export default async function RootLayout({
           <RouteTransition>{children}</RouteTransition>
         </TooltipProvider>
         <Toaster richColors position="bottom-right" />
+        <SiteAnalytics />
       </body>
     </html>
   );
