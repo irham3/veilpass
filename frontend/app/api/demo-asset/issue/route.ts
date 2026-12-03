@@ -7,7 +7,7 @@ import { getDemoAssetConfig, issueDemoAsset } from "@/lib/server/demo-asset-issu
 import { resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { publicError, requestId } from "@/lib/server/responses";
-import { checkTestnetEligibility } from "@/lib/stellar/eligibility";
+import { checkWalletEligibility } from "@/lib/stellar/eligibility";
 import { verifyStellarMessageSignature } from "@/lib/stellar/message-signature";
 
 const schema = z.object({ challengeId: z.string().uuid(), address: z.string().max(128), message: z.string().min(1).max(1_024), signature: z.string().min(1).max(1_024) }).strict();
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   if (reservation.kind === "limit_reached") return publicError("RATE_LIMITED", id, 429);
 
   try {
-    const eligibility = await checkTestnetEligibility(parsed.data.address);
+    const eligibility = await checkWalletEligibility(parsed.data.address);
     if (!eligibility.configured || !eligibility.hasTrustline) {
       await demoAssetClaimStore.markUnknown({ address: parsed.data.address, reservationId: reservation.reservationId });
       return publicError("ASSET_TRUSTLINE_REQUIRED", id, 409);
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     // A timeout after Horizon accepted the transaction is ambiguous. Keep the reservation closed
     // rather than risking a duplicate Testnet issue; a later eligibility check can still enroll.
     try {
-      if ((await checkTestnetEligibility(parsed.data.address)).eligible) {
+      if ((await checkWalletEligibility(parsed.data.address)).eligible) {
         await demoAssetClaimStore.markIssued({ address: parsed.data.address, reservationId: reservation.reservationId });
         return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
       }

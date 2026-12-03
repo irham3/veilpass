@@ -48,7 +48,15 @@ function isAssetRule(environment) {
   return type === "credit" && Boolean(environment.VEILPASS_ASSET_CODE?.trim()) && Boolean(environment.VEILPASS_ASSET_ISSUER?.trim());
 }
 
+function isStellarNetwork(environment) {
+  const name = (environment.NEXT_PUBLIC_STELLAR_NETWORK?.trim().toUpperCase()) || "TESTNET";
+  if (name === "TESTNET") return true;
+  // Mainnet has no default RPC and must never carry the Testnet-only faucet asset.
+  return name === "PUBLIC" && isExactOrigin(environment.NEXT_PUBLIC_STELLAR_RPC_URL ?? "") && environment.VEILPASS_ASSET_TYPE?.trim().toLowerCase() === "native";
+}
+
 const checks = [
+  ["STELLAR_NETWORK", isStellarNetwork(process.env)],
   ["VEILPASS_HOST_ORIGIN", isOriginAllowlist(process.env.VEILPASS_HOST_ORIGIN ?? "")],
   ["VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.VEILPASS_LOGIN_ORIGIN ?? "")],
   ["NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN ?? "")],

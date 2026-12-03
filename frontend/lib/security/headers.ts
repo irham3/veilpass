@@ -1,7 +1,11 @@
+import { getStellarNetwork } from "../stellar/network";
+
 export function createContentSecurityPolicy(
   nonce: string,
   isDevelopment: boolean,
 ) {
+  const network = getStellarNetwork();
+  const stellarConnectSources = [network.rpcUrl, network.horizonUrl].map((url) => new URL(url).origin).join(" ");
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}`,
@@ -10,7 +14,7 @@ export function createContentSecurityPolicy(
     "font-src 'self'",
     // Barretenberg loads its bundled WASM through fetch(data:application/gzip)
     // and initializes its public SRS from the exact primary/fallback CRS hosts.
-    "connect-src 'self' data: https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://crs.aztec-cdn.foundation https://crs.aztec-labs.com",
+    `connect-src 'self' data: ${stellarConnectSources} https://crs.aztec-cdn.foundation https://crs.aztec-labs.com`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

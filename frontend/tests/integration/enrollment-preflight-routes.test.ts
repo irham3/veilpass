@@ -12,7 +12,7 @@ vi.mock("@/lib/server/enrollment-store", () => ({
   get durableEnrollmentStoreConfigured() { return mocks.durable.value; },
   enrollmentStore: { issue: mocks.issue },
 }));
-vi.mock("@/lib/stellar/eligibility", () => ({ checkTestnetEligibility: mocks.checkEligibility }));
+vi.mock("@/lib/stellar/eligibility", () => ({ checkWalletEligibility: mocks.checkEligibility }));
 
 import { POST as challenge } from "@/app/api/enrollment/challenge/route";
 import { POST as eligibility } from "@/app/api/enrollment/eligibility/route";

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { GatePolicy } from "@/packages/server/src/verifier";
+import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState, readRevocationState } from "@/packages/shared/src/contract";
 
 export function isAllowedGate(gateId: string): boolean {
@@ -19,7 +20,7 @@ function fallbackPolicy(): GatePolicy {
 export async function getGatePolicy(gateId = "premium-holder"): Promise<GatePolicy> {
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT;
-  const rpcUrl = process.env.NEXT_PUBLIC_STELLAR_RPC_URL ?? "https://soroban-testnet.stellar.org";
+  const rpcUrl = getStellarNetwork().rpcUrl;
   if (contractId && sourceAccount) {
     try {
       const live = await readGateState({ contractId, gateId, rpcUrl, sourceAccount });
