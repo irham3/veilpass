@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "packages/contract-bindings/**",
+    "examples/*/public/app.js",
     "packages/*/dist/**",
     "next-env.d.ts",
     "tsconfig.tsbuildinfo",
