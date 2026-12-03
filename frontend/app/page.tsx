@@ -12,7 +12,7 @@ import { TwoAppDiagram } from "@/components/marketing/two-app-diagram";
 import { Reveal } from "@/components/motion/reveal";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Button } from "@/components/ui/button";
-import { enrollmentUrl } from "@/lib/public-app-links";
+import { enrollmentUrl, feedbackFormUrl } from "@/lib/public-app-links";
 import { absoluteUrl, landingFaqItems, siteConfig } from "@/lib/seo";
 
 const homeJsonLd = [
@@ -232,6 +232,12 @@ export default function Home() {
                 <Link href="/demo">Open the demo <Arrow /></Link>
               </Button>
             </div>
+            <p className="mt-6 text-sm leading-[1.375rem] text-ink-400">
+              Building on Stellar?{" "}
+              <a className={textLink} href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">
+                Tell us if this fits your app (15 minutes)<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
           </div>
         </section>
       </main>
@@ -243,6 +249,7 @@ export default function Home() {
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/threat-model">Security</Link>
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/privacy">Privacy model</Link>
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/identity">Identity limits</Link>
+            <a className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">Developer feedback<span className="sr-only"> (opens in a new tab)</span></a>
           </nav>
         </div>
       </footer>

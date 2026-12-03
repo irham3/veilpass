@@ -17,3 +17,7 @@ export const publicAppLinks = {
 } as const;
 
 export const enrollmentUrl = `${publicAppLinks.login}/dashboard/enroll`;
+
+// Developer feedback form (Google Forms). Not a VeilPass origin, so it lives outside publicAppLinks.
+export const feedbackFormUrl =
+  "https://docs.google.com/forms/d/e/1FAIpQLSewaIgpgMqC2saIaeUbdYmHr-5mqgTqzYRb6Flz72kFOPqDEQ/viewform";
