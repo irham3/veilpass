@@ -85,6 +85,9 @@ describe("runtime environment validator", () => {
     ["credit rule without code", { VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_CODE: "" }, "VEILPASS_ASSET_RULE"],
     ["credit rule without issuer", { VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_ISSUER: "" }, "VEILPASS_ASSET_RULE"],
     ["unknown rule type", { VEILPASS_ASSET_TYPE: "other" }, "VEILPASS_ASSET_RULE"],
+    ["unknown Stellar network", { NEXT_PUBLIC_STELLAR_NETWORK: "FUTURENET" }, "STELLAR_NETWORK"],
+    ["mainnet without an RPC origin", { NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC" }, "STELLAR_NETWORK"],
+    ["mainnet with the faucet credit asset", { NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC", NEXT_PUBLIC_STELLAR_RPC_URL: "https://rpc.example", VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_CODE: "VPT", VEILPASS_ASSET_ISSUER: "GISSUER" }, "STELLAR_NETWORK"],
   ])("rejects %s", async (_label, overrides, key) => {
     const { text } = await runValidatorWith(overrides);
     expect(process.exitCode).toBe(1);
@@ -99,6 +102,12 @@ describe("runtime environment validator", () => {
       DATABASE_URL: "postgresql://veilpass:secret@db.example/veilpass",
       VEILPASS_HOST_ORIGIN: "http://app.example",
     });
+    expect(process.exitCode).toBe(originalExitCode);
+    expect(text).toContain("Runtime configuration is structurally valid");
+  });
+
+  it("accepts mainnet with an explicit RPC origin and the native XLM rule", async () => {
+    const { text } = await runValidatorWith({ NEXT_PUBLIC_STELLAR_NETWORK: " public ", NEXT_PUBLIC_STELLAR_RPC_URL: "https://rpc.example" });
     expect(process.exitCode).toBe(originalExitCode);
     expect(text).toContain("Runtime configuration is structurally valid");
   });
