@@ -11,7 +11,7 @@ import { readGateState } from "@/packages/shared/src/contract";
 export const metadata: Metadata = {
   title: "Operator dashboard",
   description:
-    "Read VeilPass public gate state and operator status from Stellar Testnet.",
+    `Read VeilPass public gate state and operator status from Stellar ${getStellarNetwork().label}.`,
   robots: {
     index: false,
     follow: false,
@@ -51,9 +51,9 @@ export default async function DashboardPage() {
               <div>
                 <p className="eyebrow">Gate registry</p>
                 <h1 className="mt-3 text-5xl font-semibold leading-[0.92] tracking-[-0.06em] text-balance sm:text-7xl">premium-holder</h1>
-                <p className="mt-5 max-w-2xl text-paper-200">Read the public gate root, epoch, and operator status from Stellar Testnet.</p>
+                <p className="mt-5 max-w-2xl text-paper-200">Read the public gate root, epoch, and operator status from Stellar {getStellarNetwork().label}.</p>
               </div>
-              <Badge variant={configured ? "secondary" : "outline"} className="rounded-full">{configured ? "Testnet configured" : "Setup required"}</Badge>
+              <Badge variant={configured ? "secondary" : "outline"} className="rounded-full">{configured ? `${getStellarNetwork().label} configured` : "Setup required"}</Badge>
             </Reveal>
 
             <div className="mt-10 grid gap-5 xl:grid-cols-[1fr_1.15fr]">
@@ -62,7 +62,7 @@ export default async function DashboardPage() {
                   <h2 className="text-2xl font-semibold tracking-[-0.04em]">Public gate state</h2>
                   <dl className="mt-6 space-y-5 text-sm">
                     <Data label="Contract ID" value={contractId || "Not configured"} />
-                    <Data label="Network" value="Stellar Testnet" />
+                    <Data label="Network" value="Stellar {getStellarNetwork().label}" />
                     <Data label="Gate owner" value={state?.owner ?? "Unavailable until deployment"} />
                     <Data label="Policy hash" value={state?.policyHash ?? "Unavailable until deployment"} />
                     <Data label="Credential root" value={state?.root ?? "Unavailable until deployment"} />

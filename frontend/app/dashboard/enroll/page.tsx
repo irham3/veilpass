@@ -3,11 +3,12 @@ import Link from "next/link";
 
 import { EnrollmentFlow } from "@/components/enrollment/enrollment-flow";
 import { publicAppLinks } from "@/lib/public-app-links";
+import { stellarNetwork } from "@/lib/stellar/network";
 
 export const metadata: Metadata = {
   title: "Enrollment",
   description:
-    "Create a local VeilPass credential with Freighter on Stellar Testnet.",
+    `Create a local VeilPass credential with Freighter on Stellar ${stellarNetwork.label}.`,
   robots: {
     index: false,
     follow: false,
@@ -40,7 +41,7 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
               {returnTo ? "Back to private login" : "Back to VeilPass"}
             </Link>
             <div className="mt-7 max-w-2xl">
-              <p className="eyebrow">Stellar Testnet enrollment</p>
+              <p className="eyebrow">Stellar {stellarNetwork.label} enrollment</p>
               <h1 className="mt-3 text-4xl font-semibold leading-[0.96] tracking-[-0.05em] text-balance sm:text-5xl">
                 Create a local credential.
               </h1>
