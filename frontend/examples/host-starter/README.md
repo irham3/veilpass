@@ -1,0 +1,49 @@
+# VeilPass host starter
+
+A small, working host for [VeilPass](https://veilpass.dev) on Stellar Testnet. It is the part your app has to provide: a challenge route, a proof-verification route, and a session. About 200 lines, Express and Postgres.
+
+Your app learns that the user passed the gate and gets an ID scoped to your origin. It never receives the wallet address.
+
+## Run it
+
+You need Node 20.6+ and Docker (or any Postgres).
+
+```bash
+cd frontend/examples/host-starter
+cp .env.example .env            # then set SESSION_SECRET: openssl rand -hex 32
+docker compose up -d
+npm install
+npm run db:init
+npm start
+```
+
+Open http://localhost:3000. If you have not enrolled yet, use the Enroll link on that page: it needs Freighter on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
+
+## What each file does
+
+| File | Job |
+| --- | --- |
+| `server.mjs` | `POST /api/challenges`, `POST /api/verify`, `GET /api/session`. Only the exact `HOST_ORIGIN` may call the POST routes. |
+| `lib/store.mjs` | Issues challenges and spends challenge and nullifier in one Postgres transaction, so a proof cannot be replayed. |
+| `lib/policy.mjs` | Reads the gate root, epoch and revocation state from the Soroban contract. If the read fails, login fails closed. |
+| `lib/zk.mjs` | Verifies the UltraHonk proof against the pinned key in `proof/`. |
+| `lib/session.mjs` | A signed, HttpOnly cookie holding the scoped ID. |
+| `src/client.js` | The browser side: `@veilpass/sdk` `login()` from a click. |
+
+It uses the published packages `@veilpass/sdk`, `@veilpass/server` and `@veilpass/shared`.
+
+## Before you ship something like this
+
+This is a starting point, not a hardened service.
+
+- **Testnet only.** The policy reader is hardwired to the Testnet passphrase and the public Testnet gate in `.env.example`.
+- **Pinned proof files.** `proof/` is copied from the VeilPass release this was built against (`proof/manifest.json`). Update all three files together when the circuit changes; a mismatched key rejects every proof.
+- **One verification at a time.** `lib/zk.mjs` queues proofs in memory. Use a worker pool if you expect load.
+- **No rate limiting.** Put limits on `/api/challenges` and `/api/verify` yourself.
+- **Stateless sessions.** The cookie cannot be revoked before it expires. Use a server-side session table if you need that.
+- **Do not log proofs or public inputs.** They are sensitive. The starter logs only request IDs and error codes.
+- **Not anonymous.** The issuer saw the wallet at enrollment, and IP address, timing and on-chain activity are still visible.
+
+## What was tested
+
+The verification path (challenge, proof check against the pinned key, atomic spend, replay rejection) was run against a locally generated real proof and a local Postgres. The policy reader was run against the live Testnet gate. A full browser login with a real Freighter wallet was not part of that check.
