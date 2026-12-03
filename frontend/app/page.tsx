@@ -12,7 +12,7 @@ import { TwoAppDiagram } from "@/components/marketing/two-app-diagram";
 import { Reveal } from "@/components/motion/reveal";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Button } from "@/components/ui/button";
-import { enrollmentUrl, feedbackFormUrl } from "@/lib/public-app-links";
+import { enrollmentUrl, feedbackFormUrl, githubRepoUrl } from "@/lib/public-app-links";
 import { absoluteUrl, landingFaqItems, siteConfig } from "@/lib/seo";
 
 const homeJsonLd = [
@@ -249,6 +249,7 @@ export default function Home() {
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/threat-model">Security</Link>
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/privacy">Privacy model</Link>
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/identity">Identity limits</Link>
+            <a className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub<span className="sr-only"> (opens in a new tab)</span></a>
             <a className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">Developer feedback<span className="sr-only"> (opens in a new tab)</span></a>
           </nav>
         </div>

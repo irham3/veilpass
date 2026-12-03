@@ -4,13 +4,14 @@ import { ListIcon } from "@phosphor-icons/react/List";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
+import { enrollmentUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
 
 const links = [
   { href: `${publicAppLinks.home}/#host`, label: "What hosts see" },
   { href: `${publicAppLinks.home}/#two-app-demo`, label: "Two-app demo" },
   { href: `${publicAppLinks.home}/docs`, label: "Docs" },
   { href: `${publicAppLinks.login}/dashboard`, label: "Gate dashboard" },
+  { href: githubRepoUrl, label: "GitHub" },
 ];
 
 const primaryAction = { href: enrollmentUrl, label: "Enroll with Freighter" };

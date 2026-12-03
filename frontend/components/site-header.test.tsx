@@ -3,7 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { publicAppLinks } from "@/lib/public-app-links";
+import { githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
 
 import { SiteHeader } from "./site-header";
 
@@ -16,6 +16,12 @@ describe("SiteHeader", () => {
     expect(screen.getAllByRole("link", { name: "What hosts see" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/#host`);
     expect(screen.getAllByRole("link", { name: "Two-app demo" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/#two-app-demo`);
     expect(screen.getAllByRole("link", { name: "Gate dashboard" })[0]).toHaveAttribute("href", `${publicAppLinks.login}/dashboard`);
+  });
+
+  it("links the open-source repository", () => {
+    render(<SiteHeader />);
+
+    expect(screen.getAllByRole("link", { name: "GitHub" })[0]).toHaveAttribute("href", githubRepoUrl);
   });
 
   it("renders the wordmark as text instead of an image with an embedded font", () => {
