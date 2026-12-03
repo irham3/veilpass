@@ -11,7 +11,7 @@
   "engines": { "node": ">=20.6" },
   "dependencies": {
     "@aztec/bb.js": "5.0.0-nightly.20260522",
-    "@stellar/stellar-sdk": "^14.0.0",
+    "@stellar/stellar-sdk": "^16.2.0",
     "@veilpass/sdk": "^0.2.2",
     "@veilpass/server": "^0.2.2",
     "@veilpass/shared": "^0.2.2",
