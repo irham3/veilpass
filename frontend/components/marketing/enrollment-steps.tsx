@@ -6,13 +6,14 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef } from "react";
 
 import { prefersReducedMotion } from "@/components/motion/motion-helpers";
+import { stellarNetwork } from "@/lib/stellar/network";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const steps = [
   {
     kicker: "Before you click",
-    title: "Connect Freighter on Stellar Testnet",
+    title: `Connect Freighter on Stellar ${stellarNetwork.label}`,
     text: "Keep one account selected, check the required XLM balance on the enrollment page, then tick the disclosure box. The button stays disabled until you do.",
   },
   {

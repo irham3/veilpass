@@ -14,6 +14,7 @@ import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Button } from "@/components/ui/button";
 import { enrollmentUrl, feedbackFormUrl, githubRepoUrl } from "@/lib/public-app-links";
 import { absoluteUrl, landingFaqItems, siteConfig } from "@/lib/seo";
+import { stellarNetwork } from "@/lib/stellar/network";
 
 const homeJsonLd = [
   {
@@ -104,7 +105,7 @@ export default function Home() {
           <div className="mx-auto grid w-full max-w-7xl items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20">
             <Reveal>
               <p className="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[0.8125rem] text-ink-400">
-                <span>Stellar Testnet</span><span aria-hidden="true">·</span><span>Soroban gate</span><span aria-hidden="true">·</span><span>Noir proof</span>
+                <span>Stellar {stellarNetwork.label}</span><span aria-hidden="true">·</span><span>Soroban gate</span><span aria-hidden="true">·</span><span>Noir proof</span>
               </p>
               <h1 id="hero-title" className="mt-5 font-display text-[2.75rem] leading-[1.03] tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.75rem]">
                 Prove access. Keep the wallet private.
@@ -119,7 +120,7 @@ export default function Home() {
                 <a href="#two-app-demo" className={textLink}>Try App A and App B</a>
               </div>
               <p className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
-                Needs Freighter on Stellar Testnet. Two prompts and one off-chain signature, no transaction.
+                Needs Freighter on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
               </p>
             </Reveal>
             <Reveal delay="medium" className="w-full lg:max-w-[33.75rem] lg:justify-self-end">

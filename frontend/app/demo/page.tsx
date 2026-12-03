@@ -4,6 +4,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
+import { stellarNetwork } from "@/lib/stellar/network";
 
 export const metadata: Metadata = {
   title: "Two-origin wallet privacy demo",
@@ -53,7 +54,7 @@ export default function DemoPage() {
 
           <Reveal delay="medium" className="mt-8 rounded-[1.65rem] border border-signal-400/24 bg-signal-400/[0.07] p-5 text-sm leading-7 text-paper-200">
             <strong className="text-paper-50">Ready for the live path?</strong>
-            <p className="mt-2">Enroll once on the hosted login origin, then open each separate host origin. Contract reads use the deployed Stellar Testnet gate.</p>
+            <p className="mt-2">Enroll once on the hosted login origin, then open each separate host origin. Contract reads use the deployed Stellar {stellarNetwork.label} gate.</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button asChild size="default" className="min-h-11 rounded-full px-4"><a href={enrollmentUrl}>Enroll with Freighter</a></Button>
               <Button asChild size="default" variant="outline" className="min-h-11 rounded-full border-paper-50/20 bg-transparent px-4"><a href={publicAppLinks.appA}>Open App A</a></Button>
