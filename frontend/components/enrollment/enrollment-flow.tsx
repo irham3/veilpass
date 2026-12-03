@@ -7,7 +7,7 @@ import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { WalletIcon } from "@phosphor-icons/react/Wallet";
 import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/freighter-api";
-import { Asset, Horizon, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -15,12 +15,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { publicAppLinks } from "@/lib/public-app-links";
+import { stellarNetwork } from "@/lib/stellar/network";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
 
 const gateId = "premium-holder";
-const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
+const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
 export const FREIGHTER_INSTALL_URL = "https://freighter.app/";
 
 type AssetRule = { type: "native" | "credit"; code: string; issuer?: string; minimum: number };
@@ -125,7 +126,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     setPhase("checking");
     setStatus("Wallet connected. Confirming Stellar Testnet and the required balance.");
     const network = await withTimeout(getNetworkDetails(), 10_000, "Freighter did not report its network. Reopen the extension and confirm Stellar Testnet.");
-    if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new Error("Switch Freighter to Stellar Testnet, then try again.");
+    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error("Switch Freighter to Stellar Testnet, then try again.");
     return access.address;
   }
 
@@ -139,14 +140,14 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   async function createTrustline(address: string) {
     setStatus(`Approve the ${assetRule.code} trustline in Freighter`);
     const account = await horizon.loadAccount(address);
-    const transaction = new TransactionBuilder(account, { fee: "100", networkPassphrase: Networks.TESTNET })
+    const transaction = new TransactionBuilder(account, { fee: "100", networkPassphrase: stellarNetwork.passphrase })
       .addOperation(Operation.changeTrust({ asset: new Asset(assetRule.code, assetRule.issuer) }))
       .setTimeout(180)
       .build();
-    const signed = await signTransaction(transaction.toXDR(), { networkPassphrase: Networks.TESTNET, address });
+    const signed = await signTransaction(transaction.toXDR(), { networkPassphrase: stellarNetwork.passphrase, address });
     if (signed.error || !signed.signedTxXdr) throw new Error("Trustline approval was rejected.");
     setStatus("Publishing the Testnet trustline");
-    await horizon.submitTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET));
+    await horizon.submitTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, stellarNetwork.passphrase));
   }
 
   async function waitForEligibility(address: string) {
@@ -173,7 +174,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     }
     setPhase("signing");
     setStatus("Freighter needs one more approval. Review and sign the enrollment message; this is not a transaction and cannot move funds.");
-    const signed = await withTimeout(signMessage(challenge.message, { networkPassphrase: Networks.TESTNET, address }), 90_000, "The signature request timed out. Open Freighter, cancel any old request, then connect again for a fresh challenge.");
+    const signed = await withTimeout(signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address }), 90_000, "The signature request timed out. Open Freighter, cancel any old request, then connect again for a fresh challenge.");
     if (signed.error || !signed.signedMessage) throw new Error("Enrollment message signing was rejected.");
     assertExpectedSigner(address, signed.signerAddress);
     setPhase("issuing");
@@ -258,7 +259,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       }
 
       setStatus("Approve the one-time Testnet claim in Freighter");
-      const signed = await signMessage(challenge.message, { networkPassphrase: Networks.TESTNET, address });
+      const signed = await signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address });
       if (signed.error || !signed.signedMessage) throw new Error("Demo asset claim signing was rejected.");
       assertExpectedSigner(address, signed.signerAddress);
       setStatus(`Issuing ${assetRule.minimum} ${assetRule.code} on Testnet`);

@@ -1,10 +1,11 @@
 import "server-only";
 
-import { Keypair, Networks } from "@stellar/stellar-sdk";
+import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 
 import { Client } from "@/packages/contract-bindings/src";
 import { canonicalFieldHex } from "@/packages/shared/src/field";
+import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
 
 export const gateRootPublisherConfigured = Boolean(process.env.VEILPASS_GATE_OWNER_SECRET);
@@ -17,7 +18,7 @@ export const gateRootPublisherConfigured = Boolean(process.env.VEILPASS_GATE_OWN
 export async function publishCredentialRoot({ gateId, expectedEpoch, newRoot }: { gateId: string; expectedEpoch: number; newRoot: string }): Promise<void> {
   const ownerSecret = process.env.VEILPASS_GATE_OWNER_SECRET;
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
-  const rpcUrl = process.env.NEXT_PUBLIC_STELLAR_RPC_URL ?? "https://soroban-testnet.stellar.org";
+  const rpcUrl = getStellarNetwork().rpcUrl;
   if (!ownerSecret || !contractId) throw new Error("Gate root publisher is not configured");
 
   const owner = Keypair.fromSecret(ownerSecret);
@@ -28,9 +29,9 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, newRoot }: 
   const client = new Client({
     contractId,
     rpcUrl,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getStellarNetwork().passphrase,
     publicKey: owner.publicKey(),
-    signTransaction: basicNodeSigner(owner, Networks.TESTNET).signTransaction,
+    signTransaction: basicNodeSigner(owner, getStellarNetwork().passphrase).signTransaction,
   });
   const transaction = await client.update_root({
     owner: owner.publicKey(),
@@ -44,6 +45,6 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, newRoot }: 
 
   const updated = await readGateState({ contractId, gateId, rpcUrl, sourceAccount: owner.publicKey() });
   if (updated.epoch !== expectedEpoch || Buffer.from(updated.credential_root).toString("hex") !== canonicalFieldHex(newRoot)) {
-    throw new Error("Gate root update was not confirmed on Testnet");
+    throw new Error(`Gate root update was not confirmed on ${getStellarNetwork().label}`);
   }
 }

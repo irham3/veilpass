@@ -1,17 +1,17 @@
 "use client";
 
 import { getNetwork, requestAccess, signTransaction } from "@stellar/freighter-api";
-import { Networks } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { stellarNetwork } from "@/lib/stellar/network";
 import { Client } from "@/packages/contract-bindings/src";
 
 export function ContractActions({ contractId, rpcUrl, configured }: { contractId: string; rpcUrl: string; configured: boolean }) {
-  const [status, setStatus] = useState(configured ? "Ready for a Stellar Testnet transaction" : "Add the public contract environment values to enable writes");
+  const [status, setStatus] = useState(configured ? `Ready for a Stellar ${stellarNetwork.label} transaction` : "Add the public contract environment values to enable writes");
   const [txHash, setTxHash] = useState("");
   const [gateId, setGateId] = useState("premium-holder");
   const [epoch, setEpoch] = useState("1");
@@ -24,10 +24,10 @@ export function ContractActions({ contractId, rpcUrl, configured }: { contractId
     try {
       setTxHash(""); setStatus("Checking Freighter network");
       const network = await getNetwork();
-      if (network.error || network.networkPassphrase !== Networks.TESTNET) throw new Error("Switch Freighter to Stellar Testnet before submitting");
-      setStatus("Connecting Freighter on Testnet");
+      if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Freighter to Stellar ${stellarNetwork.label} before submitting`);
+      setStatus(`Connecting Freighter on ${stellarNetwork.label}`);
       const access = await requestAccess(); if (access.error || !access.address) throw new Error("Wallet access rejected");
-      const client = new Client({ contractId, rpcUrl, networkPassphrase: Networks.TESTNET, publicKey: access.address, signTransaction });
+      const client = new Client({ contractId, rpcUrl, networkPassphrase: stellarNetwork.passphrase, publicKey: access.address, signTransaction });
       setStatus("Simulating contract transaction");
       const bytes = Buffer.from(hash, "hex");
       const expectedEpoch = Number(epoch);
@@ -35,10 +35,10 @@ export function ContractActions({ contractId, rpcUrl, configured }: { contractId
       const assembled = kind === "create" ? await client.create_gate({ owner: access.address, gate_id: canonicalGateId, policy_hash: bytes, root: bytes }) : kind === "update" ? await client.update_root({ owner: access.address, gate_id: canonicalGateId, expected_epoch: expectedEpoch, new_root: bytes }) : kind === "rotate" ? await client.rotate_epoch({ owner: access.address, gate_id: canonicalGateId, new_root: bytes }) : await client.revoke({ owner: access.address, gate_id: canonicalGateId, revocation_hash: bytes });
       setStatus("Awaiting Freighter approval");
       const sent = await assembled.signAndSend();
-      if (sent.result.isErr()) throw new Error("The contract rejected this Testnet transaction");
+      if (sent.result.isErr()) throw new Error(`The contract rejected this ${stellarNetwork.label} transaction`);
       const submittedHash = sent.sendTransactionResponse?.hash ?? "";
       if (!submittedHash) throw new Error("The transaction result had no hash; check its status before retrying");
-      setTxHash(submittedHash); setStatus("Confirmed on Stellar Testnet");
+      setTxHash(submittedHash); setStatus(`Confirmed on Stellar ${stellarNetwork.label}`);
     } catch (error) { setStatus(error instanceof Error ? error.message : "Transaction failed"); }
   }
 
@@ -51,11 +51,11 @@ export function ContractActions({ contractId, rpcUrl, configured }: { contractId
               Contract operations
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-paper-200">
-              Freighter approves each Testnet write before submission.
+              Freighter approves each {stellarNetwork.label} write before submission.
             </p>
           </div>
           <span className="rounded-full bg-signal-400/10 px-3 py-1 font-mono text-[0.6875rem] text-signal-400">
-            Testnet
+            {stellarNetwork.label}
           </span>
         </div>
 
@@ -131,7 +131,7 @@ export function ContractActions({ contractId, rpcUrl, configured }: { contractId
           {txHash ? (
             <a
               className="mt-2 inline-block font-mono text-xs text-signal-400 underline underline-offset-4 [overflow-wrap:anywhere]"
-              href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
+              href={`${stellarNetwork.explorerUrl}/tx/${txHash}`}
               target="_blank"
               rel="noreferrer"
             >

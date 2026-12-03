@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   issue: vi.fn(), consumeAndReserve: vi.fn(), markIssued: vi.fn(), markUnknown: vi.fn(),
-  getDemoAssetConfig: vi.fn(), issueDemoAsset: vi.fn(), checkTestnetEligibility: vi.fn(), verifyStellarMessageSignature: vi.fn(),
+  getDemoAssetConfig: vi.fn(), issueDemoAsset: vi.fn(), checkWalletEligibility: vi.fn(), verifyStellarMessageSignature: vi.fn(),
   durable: { value: true },
 }));
 vi.mock("@/lib/server/demo-asset-claim-store", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/server/demo-asset-claim-store", () => ({
   demoAssetClaimStore: { issue: mocks.issue, consumeAndReserve: mocks.consumeAndReserve, markIssued: mocks.markIssued, markUnknown: mocks.markUnknown },
 }));
 vi.mock("@/lib/server/demo-asset-issuer", () => ({ getDemoAssetConfig: mocks.getDemoAssetConfig, issueDemoAsset: mocks.issueDemoAsset }));
-vi.mock("@/lib/stellar/eligibility", () => ({ checkTestnetEligibility: mocks.checkTestnetEligibility }));
+vi.mock("@/lib/stellar/eligibility", () => ({ checkWalletEligibility: mocks.checkWalletEligibility }));
 vi.mock("@/lib/stellar/message-signature", () => ({ verifyStellarMessageSignature: mocks.verifyStellarMessageSignature }));
 
 import { POST as challengeRoute } from "@/app/api/demo-asset/challenge/route";
@@ -35,7 +35,7 @@ beforeEach(() => {
   mocks.markUnknown.mockReset().mockResolvedValue(undefined);
   mocks.getDemoAssetConfig.mockReset().mockReturnValue(config);
   mocks.issueDemoAsset.mockReset().mockResolvedValue("tx-hash");
-  mocks.checkTestnetEligibility.mockReset().mockResolvedValue({ configured: true, hasTrustline: true, eligible: false });
+  mocks.checkWalletEligibility.mockReset().mockResolvedValue({ configured: true, hasTrustline: true, eligible: false });
   mocks.verifyStellarMessageSignature.mockReset().mockReturnValue(true);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -49,11 +49,11 @@ describe("demo asset enrollment routes", () => {
 
     expect((await challengeRoute(request("challenge", { address }, "https://attacker.example"))).status).toBe(403);
     expect((await challengeRoute(request("challenge", { address: "invalid" }))).status).toBe(400);
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: false, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: false, eligible: false });
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(503);
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: false, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: false, eligible: false });
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(409);
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: true });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: true });
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(409);
   });
 
@@ -80,7 +80,7 @@ describe("demo asset enrollment routes", () => {
     expect(mocks.consumeAndReserve).not.toHaveBeenCalled();
     mocks.verifyStellarMessageSignature.mockReturnValue(true);
     mocks.issueDemoAsset.mockRejectedValueOnce(new Error("ambiguous Horizon response"));
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: false }).mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: false }).mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: false });
     const response = await issueRoute(request("issue", claim));
     expect(response.status).toBe(503);
     expect(mocks.markUnknown).toHaveBeenCalledWith({ address, reservationId: "reservation-1" });
@@ -93,9 +93,9 @@ describe("demo asset enrollment routes", () => {
     expect((await challengeRoute(oversized)).status).toBe(400);
     mocks.getDemoAssetConfig.mockReturnValueOnce(null);
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(503);
-    mocks.checkTestnetEligibility.mockRejectedValueOnce(new Error("Horizon offline"));
+    mocks.checkWalletEligibility.mockRejectedValueOnce(new Error("Horizon offline"));
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(503);
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: false, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: false, eligible: false });
     expect((await challengeRoute(request("challenge", { address }))).status).toBe(503);
 
     vi.stubEnv("NODE_ENV", "production");
@@ -130,19 +130,19 @@ describe("demo asset enrollment routes", () => {
   });
 
   it("marks a reserved claim unknown when eligibility no longer permits issuance", async () => {
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: true, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: false, hasTrustline: true, eligible: false });
     const response = await issueRoute(request("issue", claim));
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toMatchObject({ error: "ASSET_TRUSTLINE_REQUIRED" });
     expect(mocks.markUnknown).toHaveBeenCalledWith({ address, reservationId: "reservation-1" });
     expect(mocks.issueDemoAsset).not.toHaveBeenCalled();
 
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: false, eligible: false });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: false, eligible: false });
     expect((await issueRoute(request("issue", claim))).status).toBe(409);
   });
 
   it("does not send a duplicate payment if the wallet became eligible after challenge", async () => {
-    mocks.checkTestnetEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: true });
+    mocks.checkWalletEligibility.mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: true });
     const response = await issueRoute(request("issue", claim));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true, alreadyEligible: true });
@@ -158,7 +158,7 @@ describe("demo asset enrollment routes", () => {
 
   it("resolves an ambiguous transaction only after checking whether the wallet received the asset", async () => {
     mocks.issueDemoAsset.mockRejectedValueOnce(new Error("submission timed out"));
-    mocks.checkTestnetEligibility
+    mocks.checkWalletEligibility
       .mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: false })
       .mockResolvedValueOnce({ configured: true, hasTrustline: true, eligible: true });
     const response = await issueRoute(request("issue", claim));

@@ -1,9 +1,11 @@
 import "server-only";
 
+import { getStellarNetwork } from "@/lib/stellar/network";
+
 type HorizonAccount = { balances?: Array<{ asset_type?: string; asset_code?: string; asset_issuer?: string; balance?: string }> };
 export type AssetRule = { type: "native"; code: "XLM"; minimum: number } | { type: "credit"; code: string; issuer: string; minimum: number };
 
-export type TestnetEligibility = { eligible: boolean; configured: boolean; hasTrustline: boolean };
+export type WalletEligibility = { eligible: boolean; configured: boolean; hasTrustline: boolean };
 
 export function accountMeetsAssetRule(account: HorizonAccount, rule: AssetRule): boolean {
   return Boolean(account.balances?.some((balance) => rule.type === "native"
@@ -36,10 +38,10 @@ export function configuredAssetRule(environment: Readonly<Record<string, string 
   return { type: "credit", code, issuer, minimum };
 }
 
-export async function checkTestnetEligibility(address: string): Promise<TestnetEligibility> {
+export async function checkWalletEligibility(address: string): Promise<WalletEligibility> {
   const rule = configuredAssetRule();
   if (!rule) return { eligible: false, configured: false, hasTrustline: false };
-  const response = await fetch(`https://horizon-testnet.stellar.org/accounts/${encodeURIComponent(address)}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  const response = await fetch(`${getStellarNetwork().horizonUrl}/accounts/${encodeURIComponent(address)}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
   if (!response.ok) return { eligible: false, configured: true, hasTrustline: false };
   const account = await response.json() as HorizonAccount;
   return { eligible: accountMeetsAssetRule(account, rule), configured: true, hasTrustline: accountHasAssetTrustline(account, rule) };

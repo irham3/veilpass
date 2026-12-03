@@ -5,7 +5,7 @@ import { z } from "zod";
 import { resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { publicError, requestId } from "@/lib/server/responses";
-import { checkTestnetEligibility } from "@/lib/stellar/eligibility";
+import { checkWalletEligibility } from "@/lib/stellar/eligibility";
 
 const schema = z.object({ address: z.string() }).strict();
 
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return publicError("PROOF_INVALID", id, 400);
   }
 
-  const eligibility = await checkTestnetEligibility(parsed.data.address).catch(() => ({ eligible: false, configured: false }));
+  const eligibility = await checkWalletEligibility(parsed.data.address).catch(() => ({ eligible: false, configured: false }));
 
   if (!eligibility.configured) {
     return publicError("SERVICE_UNAVAILABLE", id, 503);

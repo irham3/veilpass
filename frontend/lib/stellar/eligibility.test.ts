@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { accountHasAssetTrustline, accountMeetsAssetRule, checkTestnetEligibility, configuredAssetRule } from "./eligibility";
+import { accountHasAssetTrustline, accountMeetsAssetRule, checkWalletEligibility, configuredAssetRule } from "./eligibility";
 
 const originalEnvironment = {
   VEILPASS_ASSET_CODE: process.env.VEILPASS_ASSET_CODE,
@@ -51,7 +51,7 @@ describe("accountMeetsAssetRule", () => {
   });
 });
 
-describe("checkTestnetEligibility", () => {
+describe("checkWalletEligibility", () => {
   it("fails closed without a complete, positive asset rule", async () => {
     process.env.VEILPASS_ASSET_TYPE = "credit";
     delete process.env.VEILPASS_ASSET_CODE;
@@ -60,7 +60,7 @@ describe("checkTestnetEligibility", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(checkTestnetEligibility("GADDRESS")).resolves.toEqual({
+    await expect(checkWalletEligibility("GADDRESS")).resolves.toEqual({
       eligible: false,
       configured: false,
       hasTrustline: false,
@@ -83,7 +83,7 @@ describe("checkTestnetEligibility", () => {
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(checkTestnetEligibility("G/unsafe path")).resolves.toEqual({
+    await expect(checkWalletEligibility("G/unsafe path")).resolves.toEqual({
       eligible: true,
       configured: true,
       hasTrustline: true,
@@ -101,7 +101,7 @@ describe("checkTestnetEligibility", () => {
     process.env.VEILPASS_MIN_BALANCE = "1";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
 
-    await expect(checkTestnetEligibility("GMISSING")).resolves.toEqual({
+    await expect(checkWalletEligibility("GMISSING")).resolves.toEqual({
       eligible: false,
       configured: true,
       hasTrustline: false,
@@ -114,7 +114,7 @@ describe("checkTestnetEligibility", () => {
     process.env.VEILPASS_ASSET_TYPE = "credit";
     delete process.env.VEILPASS_MIN_BALANCE;
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "credit_alphanum4", asset_code: "PASS", asset_issuer: "GISSUER", balance: "1" }] }), { status: 200 })));
-    await expect(checkTestnetEligibility("GADDRESS")).resolves.toMatchObject({ eligible: true, configured: true });
+    await expect(checkWalletEligibility("GADDRESS")).resolves.toMatchObject({ eligible: true, configured: true });
   });
 
   it("uses the native XLM rule without an issuer or trustline", async () => {
@@ -124,7 +124,7 @@ describe("checkTestnetEligibility", () => {
     process.env.VEILPASS_MIN_BALANCE = "1";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "native", balance: "1.5" }] }), { status: 200 })));
 
-    await expect(checkTestnetEligibility("GADDRESS")).resolves.toEqual({ eligible: true, configured: true, hasTrustline: true });
+    await expect(checkWalletEligibility("GADDRESS")).resolves.toEqual({ eligible: true, configured: true, hasTrustline: true });
     expect(configuredAssetRule()).toEqual({ type: "native", code: "XLM", minimum: 1 });
   });
 

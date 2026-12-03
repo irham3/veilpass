@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { ContractActions } from "@/components/dashboard/contract-actions";
 import { Reveal } from "@/components/motion/reveal";
 import { Badge } from "@/components/ui/badge";
+import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
 
 export const metadata: Metadata = {
@@ -22,7 +23,7 @@ export default async function DashboardPage() {
 
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID ?? "";
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT ?? "";
-  const rpcUrl = process.env.NEXT_PUBLIC_STELLAR_RPC_URL ?? "https://soroban-testnet.stellar.org";
+  const rpcUrl = getStellarNetwork().rpcUrl;
   const configured = Boolean(contractId && sourceAccount);
   let state: { owner: string; policyHash: string; root: string; epoch: number; updatedAt: string } | null = null;
   let freshness = configured ? "RPC read unavailable" : "Waiting for contract configuration";

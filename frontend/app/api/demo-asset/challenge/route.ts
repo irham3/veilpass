@@ -7,7 +7,7 @@ import { getDemoAssetConfig } from "@/lib/server/demo-asset-issuer";
 import { resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { publicError, requestId } from "@/lib/server/responses";
-import { checkTestnetEligibility } from "@/lib/stellar/eligibility";
+import { checkWalletEligibility } from "@/lib/stellar/eligibility";
 
 const schema = z.object({ address: z.string() }).strict();
 
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
   let eligibility;
   try {
-    eligibility = await checkTestnetEligibility(parsed.data.address);
+    eligibility = await checkWalletEligibility(parsed.data.address);
   } catch {
     return publicError("SERVICE_UNAVAILABLE", id, 503);
   }
