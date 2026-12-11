@@ -22,7 +22,7 @@ export function DocsSidebar() {
   const pathname = usePathname();
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const [slug, current] = docNav.find(([entry]) => pathname === docPath(entry)) ?? ["", "Overview"];
-  const sections = (docs[slug]?.sections ?? []).map((section) => ({ id: sectionId(section.heading), heading: section.heading }));
+  const sections = docs[slug].sections.map((section) => ({ id: sectionId(section.heading), heading: section.heading }));
   const activeSection = useActiveSection(sections.map((section) => section.id));
 
   const closeMenu = () => mobileMenu.current?.removeAttribute("open");
