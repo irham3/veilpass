@@ -5,6 +5,7 @@ const { connection, readGateState } = vi.hoisted(() => ({ connection: vi.fn(asyn
 vi.mock("next/server", () => ({ connection }));
 vi.mock("@/packages/shared/src/contract", () => ({ readGateState }));
 vi.mock("@/components/motion/reveal", () => ({ Reveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/components/motion/smooth-scroll", () => ({ SmoothScroll: () => null }));
 vi.mock("@/components/dashboard/contract-actions", () => ({ ContractActions: ({ configured }: { configured: boolean }) => <div>Admin actions: {String(configured)}</div> }));
 
 import DashboardPage from "./page";

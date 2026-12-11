@@ -3,10 +3,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { ContractActions } from "@/components/dashboard/contract-actions";
+import { CopyValue } from "@/components/dashboard/copy-value";
 import { Reveal } from "@/components/motion/reveal";
-import { Badge } from "@/components/ui/badge";
+import { SmoothScroll } from "@/components/motion/smooth-scroll";
+import { Button } from "@/components/ui/button";
 import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
+
+const GATE_ID = "premium-holder";
 
 export const metadata: Metadata = {
   title: "Operator dashboard",
@@ -18,81 +22,100 @@ export const metadata: Metadata = {
   },
 };
 
+type Gate = { owner: string; policyHash: string; root: string; epoch: number; updatedAt: string };
+
+const formatUpdated = (date: Date) => `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date)} UTC`;
+
+async function loadGate(contractId: string, sourceAccount: string, rpcUrl: string): Promise<{ gate: Gate | null; freshness: string }> {
+  if (!contractId || !sourceAccount) return { gate: null, freshness: "Waiting for contract configuration" };
+  try {
+    const live = await readGateState({ contractId, sourceAccount, rpcUrl, gateId: GATE_ID });
+    const gate = { owner: live.owner, policyHash: Buffer.from(live.policy_hash).toString("hex"), root: Buffer.from(live.credential_root).toString("hex"), epoch: live.epoch, updatedAt: formatUpdated(new Date(Number(live.updated_at) * 1000)) };
+    return { gate, freshness: "Read live from Stellar RPC" };
+  } catch {
+    return { gate: null, freshness: "Contract configured, but gate state could not be read" };
+  }
+}
+
 export default async function DashboardPage() {
   await connection();
 
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID ?? "";
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT ?? "";
-  const rpcUrl = getStellarNetwork().rpcUrl;
+  const { rpcUrl, label, explorerUrl } = getStellarNetwork();
   const configured = Boolean(contractId && sourceAccount);
-  let state: { owner: string; policyHash: string; root: string; epoch: number; updatedAt: string } | null = null;
-  let freshness = configured ? "RPC read unavailable" : "Waiting for contract configuration";
-  if (configured) {
-    try { const live = await readGateState({ contractId, sourceAccount, rpcUrl, gateId: "premium-holder" }); state = { owner: live.owner, policyHash: Buffer.from(live.policy_hash).toString("hex"), root: Buffer.from(live.credential_root).toString("hex"), epoch: live.epoch, updatedAt: new Date(Number(live.updated_at) * 1000).toISOString() }; freshness = "Read live from Stellar RPC"; } catch { freshness = "Contract configured, but gate state could not be read"; }
-  }
+  const { gate, freshness } = await loadGate(contractId, sourceAccount, rpcUrl);
+
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-ink-950 text-paper-50">
-      <main className="aperture-field relative px-5 py-14 lg:px-8 lg:py-20">
-        <div aria-hidden="true" className="aperture-ring absolute left-[-15rem] top-8 size-[30rem] rounded-full opacity-25" />
-        <div className="relative mx-auto grid max-w-[90rem] gap-5 lg:grid-cols-[16rem_1fr]">
-          <Reveal as="aside" className="rounded-[1.9rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5 lg:sticky lg:top-24 lg:h-fit">
-            <div className="rounded-[1.4rem] bg-ink-950/82 p-5">
-              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-paper-200">Operator workspace</p>
-              <nav className="mt-7 space-y-2" aria-label="Dashboard">
-                <Link href="/dashboard" aria-current="page" className="block rounded-2xl bg-signal-400/12 px-3 py-2 text-sm text-paper-50">Gate registry</Link>
-                <Link href="/dashboard/enroll" className="block rounded-2xl px-3 py-2 text-sm text-paper-200 transition-colors hover:bg-paper-50/10 hover:text-paper-50">Enrollment</Link>
-                <Link href="/docs/contract" className="block rounded-2xl px-3 py-2 text-sm text-paper-200 transition-colors hover:bg-paper-50/10 hover:text-paper-50">Contract docs</Link>
-              </nav>
-            </div>
-          </Reveal>
-
-          <div className="min-w-0">
-            <Reveal className="flex flex-wrap items-start justify-between gap-5">
-              <div>
-                <p className="eyebrow">Gate registry</p>
-                <h1 className="mt-3 text-5xl font-semibold leading-[0.92] tracking-[-0.06em] text-balance sm:text-7xl">premium-holder</h1>
-                <p className="mt-5 max-w-2xl text-paper-200">Read the public gate root, epoch, and operator status from Stellar {getStellarNetwork().label}.</p>
-              </div>
-              <Badge variant={configured ? "secondary" : "outline"} className="rounded-full">{configured ? `${getStellarNetwork().label} configured` : "Setup required"}</Badge>
-            </Reveal>
-
-            <div className="mt-10 grid gap-5 xl:grid-cols-[1fr_1.15fr]">
-              <Reveal as="section" delay="short" className="rounded-[1.9rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5">
-                <div className="h-full rounded-[1.4rem] bg-ink-900/92 p-6">
-                  <h2 className="text-2xl font-semibold tracking-[-0.04em]">Public gate state</h2>
-                  <dl className="mt-6 space-y-5 text-sm">
-                    <Data label="Contract ID" value={contractId || "Not configured"} />
-                    <Data label="Network" value={`Stellar ${getStellarNetwork().label}`} />
-                    <Data label="Gate owner" value={state?.owner ?? "Unavailable until deployment"} />
-                    <Data label="Policy hash" value={state?.policyHash ?? "Unavailable until deployment"} />
-                    <Data label="Credential root" value={state?.root ?? "Unavailable until deployment"} />
-                    <Data label="Epoch" value={String(state?.epoch ?? 1)} />
-                    <Data label="Updated at" value={state?.updatedAt ?? "No live read"} />
-                    <Data label="Verifier freshness" value={freshness} />
-                  </dl>
-                </div>
-              </Reveal>
-              <Reveal delay="medium">
-                <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} />
-              </Reveal>
-            </div>
-
-            <Reveal delay="short" as="section" className="mt-5 rounded-[1.65rem] border border-signal-400/24 bg-signal-400/[0.07] p-5 text-sm leading-7 text-paper-200">
-              Routine login stays off-chain. This workspace uses Freighter only for administrative contract writes. No secret key is requested or stored.
-            </Reveal>
+    <div className="min-h-[100dvh] bg-ink-950 text-paper-50">
+      <SmoothScroll />
+      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 lg:py-14">
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">Gate registry</h1>
+            <p className="mt-3 text-paper-200"><code className="font-mono text-sm text-paper-50">{GATE_ID}</code> on Stellar {label}</p>
           </div>
-        </div>
+          <nav aria-label="Dashboard" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <Link href="/dashboard/enroll" className="text-paper-200 underline-offset-4 hover:text-paper-50 hover:underline">Enrollment</Link>
+            <Link href="/docs/contract" className="text-paper-200 underline-offset-4 hover:text-paper-50 hover:underline">Contract docs</Link>
+            <form action="/dashboard"><Button type="submit" variant="outline">Refresh state</Button></form>
+          </nav>
+        </header>
+
+        <Reveal>
+          <dl className="mt-8 grid overflow-hidden rounded-xl border border-line-dark sm:grid-cols-[1fr_1.4fr_2fr] sm:divide-x sm:divide-line-dark">
+            <Summary label="Epoch" value={gate ? String(gate.epoch) : "Unknown"} />
+            <Summary label="Last updated on chain" value={gate?.updatedAt ?? "No live read"} />
+            <div className="border-t border-line-dark p-4 sm:border-t-0">
+              <dt className="text-sm text-paper-200">Status</dt>
+              <dd className="mt-1 flex items-start gap-2.5 text-paper-50">
+                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${gate ? "bg-signal-400" : "bg-alert-400"}`} />
+                {freshness}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+            <section aria-labelledby="state-title" className="min-w-0">
+              <h2 id="state-title" className="text-xl font-semibold tracking-[-0.02em]">On-chain values</h2>
+              <dl className="mt-3">
+                <Value label="Contract ID" value={contractId} fallback="Not configured" href={`${explorerUrl}/contract/${contractId}`} />
+                <Value label="Gate owner" value={gate?.owner} fallback="Not available" href={`${explorerUrl}/account/${gate?.owner}`} />
+                <Value label="Policy hash" value={gate?.policyHash} fallback="Not available" />
+                <Value label="Credential root" value={gate?.root} fallback="Not available" />
+              </dl>
+              <p className="mt-4 text-sm leading-6 text-paper-200">Routine login stays off-chain. Freighter is used only for these administrative writes, and no secret key is requested or stored.</p>
+            </section>
+            <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={GATE_ID} owner={gate?.owner} epoch={gate?.epoch} />
+          </div>
+        </Reveal>
       </main>
     </div>
   );
 }
 
-function Data({ label, value }: { label: string; value: string }) {
+function Summary({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-paper-200">{label}</dt>
-      <dd className="mt-1 max-w-full font-mono text-xs leading-6 text-paper-50 [overflow-wrap:anywhere]">
-        {value}
+    <div className="border-t border-line-dark p-4 first:border-t-0 sm:border-t-0">
+      <dt className="text-sm text-paper-200">{label}</dt>
+      <dd className="mt-1 tabular-nums text-paper-50">{value}</dd>
+    </div>
+  );
+}
+
+function Value({ label, value, fallback, href }: { label: string; value?: string; fallback: string; href?: string }) {
+  return (
+    <div className="border-b border-line-dark py-3">
+      <dt className="text-sm text-paper-200">{label}</dt>
+      <dd className="mt-1 flex items-start justify-between gap-3">
+        {value ? (
+          <>
+            <span className="min-w-0 py-1 font-mono text-xs leading-6 text-paper-50 [overflow-wrap:anywhere]">
+              {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-paper-200/30 underline-offset-4 hover:decoration-signal-400">{value}<span className="sr-only"> (opens in a new tab)</span></a> : value}
+            </span>
+            <CopyValue label={label} value={value} />
+          </>
+        ) : <span className="py-1 text-sm text-paper-200">{fallback}</span>}
       </dd>
     </div>
   );

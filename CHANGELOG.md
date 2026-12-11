@@ -4,6 +4,15 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Gate dashboard
+
+- One form per operation with its own fields; create now takes a policy hash and a credential root separately, hex inputs start empty, and revocation needs an explicit confirmation.
+- Live status, copy and explorer links for on-chain values, an early wrong-owner check, and a refresh control.
+
+### Fixed
+
+- The host starter sends `requestId` with every rejection, so the SDK reports the real error code.
+
 ### Documentation
 
 - Hosted docs now have a sticky grouped sidebar with per-page section links, previous and next links, and new Host starter and Configuration pages. Client, server, errors, identity, privacy and contract pages gained reference tables.
