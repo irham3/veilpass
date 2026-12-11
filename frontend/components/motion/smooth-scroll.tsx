@@ -8,13 +8,13 @@ import { useEffect } from "react";
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Lenis page scroll for the landing page. GSAP's ticker is the only frame
+ * Lenis page scroll for the landing and docs pages. GSAP's ticker is the only frame
  * driver, so ScrollTrigger reads the same scroll value Lenis just wrote.
  * Lenis keeps native scrolling for people who ask for reduced motion.
  */
 export function SmoothScroll() {
   useEffect(() => {
-    const lenis = new Lenis({ autoRaf: false, anchors: { offset: -80 } });
+    const lenis = new Lenis({ autoRaf: false, anchors: true });
     const tick = (time: number) => lenis.raf(time * 1000);
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.add(tick);

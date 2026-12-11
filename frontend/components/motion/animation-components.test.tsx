@@ -108,7 +108,7 @@ describe("SmoothScroll", () => {
   it("drives Lenis from the GSAP ticker, feeds ScrollTrigger, and restores the ticker on unmount", () => {
     const { container, unmount } = render(<SmoothScroll />);
     expect(container).toBeEmptyDOMElement();
-    expect(animation.lenis.options).toEqual({ autoRaf: false, anchors: { offset: -80 } });
+    expect(animation.lenis.options).toEqual({ autoRaf: false, anchors: true });
     expect(animation.lenis.on).toHaveBeenCalledWith("scroll", animation.update);
     expect(animation.lagSmoothing).toHaveBeenCalledWith(0);
 

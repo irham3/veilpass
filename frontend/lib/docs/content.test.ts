@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { docNav, docs } from "./content";
+import { docNav, docs, sectionId } from "./content";
 
 describe("documentation content registry", () => {
   it("keeps every navigation item backed by a complete, renderable page", () => {
@@ -14,6 +14,13 @@ describe("documentation content registry", () => {
         expect(section.heading.length).toBeGreaterThan(0);
         expect(section.body.length).toBeGreaterThan(20);
       }
+    }
+  });
+
+  it("gives every section on a page its own anchor", () => {
+    for (const [slug] of docNav) {
+      const ids = docs[slug]!.sections.map((section) => sectionId(section.heading));
+      expect(new Set(ids).size, slug).toBe(ids.length);
     }
   });
 

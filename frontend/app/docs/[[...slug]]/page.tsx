@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CodeBlock } from "@/components/docs/code-block";
-import { docNav, docs } from "@/lib/docs/content";
+import { DocSection } from "@/components/docs/doc-section";
+import { docGroups, docNav, docPath, docs } from "@/lib/docs/content";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
 
 export function generateStaticParams() { return docNav.map(([slug]) => ({ slug: slug ? [slug] : [] })); }
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     return {};
   }
 
-  const path = `/docs${key ? `/${key}` : ""}`;
+  const path = docPath(key);
   return {
     title: page.title,
     description: page.intro,
@@ -44,16 +45,31 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
   const key = slug[0] ?? "";
   const page = docs[key];
   if (!page) notFound();
+  const group = docGroups.find((entry) => entry.pages.some(([pageSlug]) => pageSlug === key))?.label;
+  const index = docNav.findIndex(([pageSlug]) => pageSlug === key);
   return (
-    <article className="max-w-4xl rounded-[2.1rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5">
-      <div className="rounded-[1.6rem] bg-ink-900/92 p-6 sm:p-10 lg:p-12">
-        <p className="eyebrow">{page.eyebrow}</p>
-        <h1 className="mt-4 text-4xl font-semibold leading-[0.96] tracking-[-0.055em] text-balance sm:text-6xl">{page.title}</h1>
-        <p className="mt-6 max-w-3xl text-lg leading-8 text-paper-200">{page.intro}</p>
-        <div className="mt-12 space-y-11">
-          {page.sections.map((section) => <section key={section.heading} className="scroll-mt-28"><h2 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{section.heading}</h2><p className="mt-4 leading-7 text-paper-200">{section.body}</p>{section.links ? <ul className="mt-4 grid gap-2">{section.links.map((link) => <li key={link.href}><a className="inline-flex min-h-11 items-center text-signal-300 underline decoration-signal-300/40 underline-offset-4 transition-colors hover:text-signal-200 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal-300" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul> : null}{section.code ? <CodeBlock code={section.code} language={section.language} /> : null}</section>)}
-        </div>
+    <article className="max-w-3xl pt-4 lg:pt-0">
+      <p className="text-sm text-signal-400">{group}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl">{page.title}</h1>
+      <p className="mt-4 max-w-[62ch] text-lg leading-8 text-paper-200">{page.intro}</p>
+      <div className="mt-10 space-y-10">
+        {page.sections.map((section) => <DocSection key={section.heading} section={section} />)}
       </div>
+      <nav aria-label="Previous and next page" className="mt-14 flex flex-wrap justify-between gap-3 border-t border-line-dark pt-6">
+        <PageLink direction="Previous" entry={docNav[index - 1]} />
+        <PageLink direction="Next" entry={docNav[index + 1]} />
+      </nav>
     </article>
+  );
+}
+
+function PageLink({ direction, entry }: { direction: "Previous" | "Next"; entry: (typeof docNav)[number] | undefined }) {
+  if (!entry) return null;
+  const [slug, label] = entry;
+  return (
+    <Link href={docPath(slug)} className="rounded-lg border border-line-dark px-4 py-3 transition-colors hover:border-signal-700 last:ml-auto last:text-right">
+      <span className="block text-xs text-paper-200">{direction}</span>
+      <span className="mt-1 block text-sm font-medium text-paper-50">{label}</span>
+    </Link>
   );
 }

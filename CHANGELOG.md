@@ -2,6 +2,12 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [Unreleased]
+
+### Documentation
+
+- Hosted docs now have a sticky grouped sidebar with per-page section links, previous and next links, and new Host starter and Configuration pages. Client, server, errors, identity, privacy and contract pages gained reference tables.
+
 ## [0.2.2] - 2026-09-29
 
 ### Documentation
