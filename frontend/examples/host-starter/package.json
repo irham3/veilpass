@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Minimal VeilPass host: challenge, proof verification and session routes on Express + Postgres.",
   "scripts": {
-    "build": "esbuild src/client.js --bundle --format=esm --outfile=public/app.js",
+    "build": "esbuild src/client.js --bundle --format=esm --tsconfig-raw={} --outfile=public/app.js",
     "db:init": "node --env-file=.env lib/init-db.mjs",
     "start": "npm run build && node --env-file=.env server.mjs"
   },
