@@ -39,6 +39,8 @@ The published `@veilpass/sdk` is a browser popup client, not a hosted backend. T
 - Threat model: https://veilpass.dev/docs/threat-model
 - Contract operations: https://veilpass.dev/docs/contract
 - Examples and production checklist: https://veilpass.dev/docs/examples
+- Standalone host starter: https://veilpass.dev/docs/host-starter
+- Self-hosting configuration: https://veilpass.dev/docs/configuration
 - Pricing and MVP availability: https://veilpass.dev/pricing.md
 - GitHub source, tests, packages, and evidence: https://github.com/irham3/veilpass
 - npm `@veilpass/sdk`: https://www.npmjs.com/package/@veilpass/sdk
