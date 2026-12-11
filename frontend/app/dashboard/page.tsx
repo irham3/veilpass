@@ -62,7 +62,7 @@ export default async function DashboardPage() {
                   <h2 className="text-2xl font-semibold tracking-[-0.04em]">Public gate state</h2>
                   <dl className="mt-6 space-y-5 text-sm">
                     <Data label="Contract ID" value={contractId || "Not configured"} />
-                    <Data label="Network" value="Stellar {getStellarNetwork().label}" />
+                    <Data label="Network" value={`Stellar ${getStellarNetwork().label}`} />
                     <Data label="Gate owner" value={state?.owner ?? "Unavailable until deployment"} />
                     <Data label="Policy hash" value={state?.policyHash ?? "Unavailable until deployment"} />
                     <Data label="Credential root" value={state?.root ?? "Unavailable until deployment"} />
