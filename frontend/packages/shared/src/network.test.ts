@@ -9,11 +9,12 @@ describe("resolveStellarNetwork", () => {
   });
 
   it("requires an explicit RPC provider on mainnet", () => {
-    expect(() => resolveStellarNetwork("PUBLIC")).toThrow("RPC_URL");
+    expect(() => resolveStellarNetwork("PUBLIC")).toThrow("RPC URL");
     expect(resolveStellarNetwork("public", "https://rpc.example.org")).toMatchObject({ isMainnet: true, passphrase: Networks.PUBLIC, horizonUrl: "https://horizon.stellar.org", rpcUrl: "https://rpc.example.org" });
   });
 
   it("rejects unknown networks instead of guessing", () => {
     expect(() => resolveStellarNetwork("FUTURENET")).toThrow("TESTNET or PUBLIC");
+    expect(() => resolveStellarNetwork("toString")).toThrow("TESTNET or PUBLIC");
   });
 });

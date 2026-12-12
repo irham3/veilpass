@@ -42,13 +42,18 @@
       "types": "./dist/origin.d.ts",
       "import": "./dist/origin.js",
       "require": "./dist/origin.cjs"
+    },
+    "./network": {
+      "types": "./dist/network.d.ts",
+      "import": "./dist/network.js",
+      "require": "./dist/network.cjs"
     }
   },
   "types": "./dist/index.d.ts",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "scripts": {
-    "build": "tsup src/index.ts src/contracts.ts src/origin.ts --format esm,cjs --dts --clean --sourcemap --tsconfig tsconfig.build.json"
+    "build": "tsup src/index.ts src/contracts.ts src/origin.ts src/network.ts --format esm,cjs --dts --clean --sourcemap --tsconfig tsconfig.build.json"
   },
   "dependencies": {
     "zod": "^4.4.3"

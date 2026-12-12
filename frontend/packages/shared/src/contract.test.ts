@@ -42,7 +42,7 @@ describe("Stellar contract read helpers", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ result: { results: [{ xdr: value.toXDR("base64").toString() }] } }) });
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(readGateState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", sourceAccount: owner })).resolves.toEqual({
+    await expect(readGateState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: owner })).resolves.toEqual({
       owner,
       policy_hash: Buffer.from("22".repeat(32), "hex"),
       credential_root: Buffer.from("11".repeat(32), "hex"),
@@ -52,11 +52,11 @@ describe("Stellar contract read helpers", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ method: "simulateTransaction", params: { transaction: expect.any(String) } });
 
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ result: { results: [{ xdr: xdr.ScVal.scvBool(true).toXDR("base64").toString() }] } }) });
-    await expect(readRevocationState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", revocationHash: "33".repeat(32), sourceAccount: owner })).resolves.toBe(true);
+    await expect(readRevocationState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", revocationHash: "33".repeat(32), sourceAccount: owner })).resolves.toBe(true);
   });
 
   test("fails closed for RPC, XDR, and malformed contract responses", async () => {
-    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce({ ok: false, status: 503 })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ error: { code: -1 } }) })
@@ -70,7 +70,7 @@ describe("Stellar contract read helpers", () => {
   });
 
   test("rejects missing or mistyped gate fields and non-account owners", async () => {
-    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
     const owner = Address.fromString(input.sourceAccount).toScVal();
     const contractOwner = Address.fromString(input.contractId).toScVal();
     const value = (overrides: Record<string, xdr.ScVal> = {}) => xdr.ScVal.scvMap(Object.entries({
