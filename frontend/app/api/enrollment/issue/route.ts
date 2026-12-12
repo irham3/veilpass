@@ -41,8 +41,14 @@ export async function POST(request: NextRequest) {
   try { canonicalFieldHex(policy.credentialRoot); }
   catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   // Issuing publishes a root in a transaction the gate owner pays for, so the quota comes first.
-  try { if (!(await enrollmentQuota.reserve({ address: parsed.data.address, gateId: parsed.data.gateId }))) return publicError("RATE_LIMITED", id, 429); }
+  let withinQuota;
+  try { withinQuota = await enrollmentQuota.reserve({ address: parsed.data.address, gateId: parsed.data.gateId }); }
   catch { return unavailable(id, "enrollment_quota"); }
+  if (!withinQuota) {
+    // Many funded wallets can use up the gate limit. That caps the owner's spend, so operators need to see it happen.
+    console.warn(JSON.stringify({ event: "enrollment_quota_reached", requestId: id, gateId: parsed.data.gateId }));
+    return publicError("RATE_LIMITED", id, 429);
+  }
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
   let witness;
   try {

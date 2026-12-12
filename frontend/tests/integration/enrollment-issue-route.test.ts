@@ -182,9 +182,12 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     const wallet = Keypair.random();
     const signed = payload(wallet, wallet.signMessage(message));
     reserve.mockResolvedValueOnce(false);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const limited = await POST(request(signed));
     expect(limited.status).toBe(429);
     await expect(limited.json()).resolves.toMatchObject({ error: "RATE_LIMITED" });
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain(wallet.publicKey());
+    warn.mockRestore();
     reserve.mockRejectedValueOnce(new Error("database offline"));
     expect((await POST(request(signed))).status).toBe(503);
     expect(issueCredential).not.toHaveBeenCalled();
