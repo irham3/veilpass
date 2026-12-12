@@ -51,12 +51,18 @@ function isAssetRule(environment) {
 function isStellarNetwork(environment) {
   const name = (environment.NEXT_PUBLIC_STELLAR_NETWORK?.trim().toUpperCase()) || "TESTNET";
   if (name === "TESTNET") return true;
-  // Mainnet has no default RPC and must never carry the Testnet-only faucet asset.
-  return name === "PUBLIC" && isExactOrigin(environment.NEXT_PUBLIC_STELLAR_RPC_URL ?? "") && environment.VEILPASS_ASSET_TYPE?.trim().toLowerCase() === "native";
+  // Mainnet has no default RPC. The demo faucet stays off there whatever asset the gate checks (see demo-asset-issuer.ts).
+  return name === "PUBLIC" && isExactOrigin(environment.NEXT_PUBLIC_STELLAR_RPC_URL ?? "");
+}
+
+function isServedGate(environment) {
+  const gateIds = (environment.VEILPASS_GATE_IDS ?? "premium-holder").split(",").map((gateId) => gateId.trim());
+  return gateIds.includes(environment.NEXT_PUBLIC_VEILPASS_GATE_ID?.trim() || "premium-holder");
 }
 
 const checks = [
   ["STELLAR_NETWORK", isStellarNetwork(process.env)],
+  ["NEXT_PUBLIC_VEILPASS_GATE_ID", isServedGate(process.env)],
   ["VEILPASS_HOST_ORIGIN", isOriginAllowlist(process.env.VEILPASS_HOST_ORIGIN ?? "")],
   ["VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.VEILPASS_LOGIN_ORIGIN ?? "")],
   ["NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN ?? "")],

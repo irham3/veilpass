@@ -65,6 +65,7 @@ describe("Freighter enrollment recovery", () => {
     expect(enrollmentIssueMessage("CHALLENGE_SPENT")).toContain("fresh request");
     expect(enrollmentIssueMessage("PROOF_INVALID")).toContain("selected Freighter account");
     expect(enrollmentIssueMessage("ORIGIN_MISMATCH")).toContain("untrusted origin");
+    expect(enrollmentIssueMessage("RATE_LIMITED")).toContain("Try again tomorrow");
     expect(enrollmentIssueMessage("UNKNOWN")).toContain("fresh request");
   });
 
