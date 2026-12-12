@@ -29,7 +29,7 @@ export const stellarNetworks: Readonly<Record<StellarNetworkName, StellarNetwork
 };
 
 function isStellarNetworkName(value: string): value is StellarNetworkName {
-  return Object.hasOwn(stellarNetworks, value);
+  return value === "TESTNET" || value === "PUBLIC";
 }
 
 /** Resolves one network from its declared name. Throws on an unknown name or on Mainnet without an RPC URL. */
