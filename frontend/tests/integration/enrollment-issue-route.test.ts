@@ -3,8 +3,9 @@ import { NextRequest } from "next/server";
 import { Keypair } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { consume, issueCredential, config } = vi.hoisted(() => ({
+const { consume, reserve, issueCredential, config } = vi.hoisted(() => ({
   consume: vi.fn(),
+  reserve: vi.fn(),
   issueCredential: vi.fn(),
   config: { enrollment: true, tree: true, publisher: true },
 }));
@@ -13,6 +14,8 @@ vi.mock("@/lib/server/enrollment-store", () => ({
   get durableEnrollmentStoreConfigured() { return config.enrollment; },
   enrollmentStore: { consume },
 }));
+
+vi.mock("@/lib/server/enrollment-quota", () => ({ enrollmentQuota: { reserve } }));
 
 vi.mock("@/lib/server/credential-tree", () => ({
   CredentialTreeIssueError: class CredentialTreeIssueError extends Error {},
@@ -70,6 +73,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     config.publisher = true;
     consume.mockReset();
     consume.mockResolvedValue(true);
+    reserve.mockReset().mockResolvedValue(true);
     issueCredential.mockReset();
     issueCredential.mockResolvedValue({ pathElements: [], pathIndices: [], root: "0".repeat(64), credentialRoot: "0".repeat(64), leafIndex: 0, leafNonce: "3".repeat(64), merklePath: [], pathIsRight: [], revocationHash: "4".repeat(64) });
     vi.stubEnv("VEILPASS_ISSUER_SECRET", Keypair.random().secret());
@@ -172,6 +176,18 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     vi.mocked(buildIssuedCredentialPayload).mockImplementationOnce(() => { throw new Error("bad witness"); });
     expect((await POST(request(signed))).status).toBe(503);
     expect(publishCredentialRoot).not.toHaveBeenCalled();
+  });
+
+  it("issues nothing when the daily quota is used up or cannot be checked", async () => {
+    const wallet = Keypair.random();
+    const signed = payload(wallet, wallet.signMessage(message));
+    reserve.mockResolvedValueOnce(false);
+    const limited = await POST(request(signed));
+    expect(limited.status).toBe(429);
+    await expect(limited.json()).resolves.toMatchObject({ error: "RATE_LIMITED" });
+    reserve.mockRejectedValueOnce(new Error("database offline"));
+    expect((await POST(request(signed))).status).toBe(503);
+    expect(issueCredential).not.toHaveBeenCalled();
   });
 
   it("publishes the root from the credential-tree callback and signs the returned payload", async () => {

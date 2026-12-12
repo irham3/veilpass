@@ -1,0 +1,62 @@
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { sql, txUnsafe } = vi.hoisted(() => ({ sql: { begin: vi.fn() }, txUnsafe: vi.fn() }));
+vi.mock("postgres", () => ({ default: vi.fn(() => sql) }));
+
+import { MemoryEnrollmentQuota, PostgresEnrollmentQuota } from "./enrollment-quota";
+
+const wallet = { address: "GWALLET", gateId: "gate-a" };
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-13T23:00:00Z") });
+  txUnsafe.mockReset();
+  sql.begin.mockReset().mockImplementation(async (callback: (tx: { unsafe: typeof txUnsafe }) => Promise<unknown>) => callback({ unsafe: txUnsafe }));
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.resetModules(); });
+
+describe("in-memory enrollment quota", () => {
+  it("limits each wallet per gate and starts again on the next UTC day", async () => {
+    vi.stubEnv("VEILPASS_ENROLLMENT_WALLET_DAILY_LIMIT", "not-a-number");
+    const quota = new MemoryEnrollmentQuota();
+    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
+    expect(await quota.reserve(wallet)).toBe(false);
+    expect(await quota.reserve({ ...wallet, gateId: "gate-b" })).toBe(true);
+    vi.setSystemTime(new Date("2026-12-14T00:00:00Z"));
+    expect(await quota.reserve(wallet)).toBe(true);
+  });
+
+  it("limits the whole gate across wallets", async () => {
+    vi.stubEnv("VEILPASS_ENROLLMENT_GATE_DAILY_LIMIT", "1");
+    const quota = new MemoryEnrollmentQuota();
+    expect(await quota.reserve(wallet)).toBe(true);
+    expect(await quota.reserve({ ...wallet, address: "GOTHER" })).toBe(false);
+  });
+});
+
+describe("PostgreSQL enrollment quota", () => {
+  const usage = (gate: number, own: number) => txUnsafe.mockImplementation(async (query: string) => query.startsWith("select coalesce") ? [{ gate_total: String(gate), wallet_total: String(own) }] : []);
+  const queries = () => txUnsafe.mock.calls.map(([query]) => String(query));
+
+  it("locks before counting and stores a digest instead of the address", async () => {
+    usage(199, 2);
+    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBe(true);
+    expect(queries()[0]).toContain("pg_advisory_xact_lock");
+    const insert = txUnsafe.mock.calls.at(-1)!;
+    expect(insert[0]).toContain("insert into veilpass.enrollment_quota");
+    expect(insert[1]).toEqual(["gate-a", "2026-12-13", createHash("sha256").update("GWALLET").digest("hex")]);
+  });
+
+  it.each([[200, 0], [10, 3]])("counts nothing once a limit is reached (gate %i, wallet %i)", async (gate, own) => {
+    usage(gate, own);
+    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBe(false);
+    expect(queries().some((query) => query.startsWith("insert"))).toBe(false);
+  });
+
+  it("is used whenever a database is configured", async () => {
+    vi.resetModules();
+    vi.stubEnv("DATABASE_URL", "postgres://test");
+    const quota = await import("./enrollment-quota");
+    expect(quota.enrollmentQuota).toBeInstanceOf(quota.PostgresEnrollmentQuota);
+  });
+});
