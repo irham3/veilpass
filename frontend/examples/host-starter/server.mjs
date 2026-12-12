@@ -21,7 +21,8 @@ app.get("/", (_req, res) => res.type("html").send(page));
 app.use(express.static(new URL("./public", import.meta.url).pathname));
 
 const noStore = (res) => res.set("Cache-Control", "no-store");
-const fail = (res, status, error) => noStore(res).status(status).json({ ok: false, error });
+// The SDK parses failures strictly: without requestId it reports SERVICE_UNAVAILABLE instead of the real code.
+const fail = (res, status, error, requestId = randomUUID()) => noStore(res).status(status).json({ ok: false, error, requestId });
 
 // State-changing routes accept only the exact configured origin; never derive it from the payload.
 app.post("/api/*splat", (req, res, next) => (req.get("origin") === HOST_ORIGIN ? next() : fail(res, 403, "ORIGIN_MISMATCH")));
@@ -34,15 +35,15 @@ app.post("/api/challenges", async (req, res) => {
 app.post("/api/verify", async (req, res) => {
   const requestId = randomUUID();
   const parsed = proofResultSchema.safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, "PROOF_INVALID");
-  if (parsed.data.publicInputs.gateId !== GATE_ID) return fail(res, 400, "GATE_MISMATCH");
+  if (!parsed.success) return fail(res, 400, "PROOF_INVALID", requestId);
+  if (parsed.data.publicInputs.gateId !== GATE_ID) return fail(res, 400, "GATE_MISMATCH", requestId);
 
   let policy;
   try {
     policy = await getGatePolicy(GATE_ID);
   } catch (error) {
     console.error(JSON.stringify({ event: "gate_read_failed", requestId, reason: error.message }));
-    return fail(res, 503, "SERVICE_UNAVAILABLE"); // fail closed
+    return fail(res, 503, "SERVICE_UNAVAILABLE", requestId); // fail closed
   }
 
   const result = await verifyVeilPassProof({
