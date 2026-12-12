@@ -1,7 +1,7 @@
 extern crate std;
 
 use super::*;
-use soroban_sdk::{testutils::{storage::Persistent as _, Address as _, Events}, Address, BytesN, Env, String};
+use soroban_sdk::{testutils::{storage::{Instance as _, Persistent as _}, Address as _, Events}, Address, BytesN, Env, String};
 
 fn bytes(env: &Env, value: u8) -> BytesN<32> { BytesN::from_array(env, &[value; 32]) }
 
@@ -60,4 +60,6 @@ fn writes_extend_persistent_storage_ttl() {
     client.create_gate(&owner, &gate, &bytes(&env, 1), &bytes(&env, 2));
     let ttl = env.as_contract(&contract_id, || env.storage().persistent().get_ttl(&DataKey::Gate(gate)));
     assert!(ttl >= TTL_EXTEND_TO - 1);
+    let instance_ttl = env.as_contract(&contract_id, || env.storage().instance().get_ttl());
+    assert!(instance_ttl >= TTL_EXTEND_TO - 1);
 }
