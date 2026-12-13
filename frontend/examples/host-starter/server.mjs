@@ -70,7 +70,8 @@ app.get("/api/session", (req, res) => {
 });
 
 // Express would print the rejected request body, proof included, and answer with an HTML stack trace.
-app.use((error, _req, res, _next) => {
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
   const requestId = randomUUID();
   const badRequest = error.status >= 400 && error.status < 500;
   console.error(JSON.stringify({ event: "request_failed", requestId, reason: error.type ?? error.code ?? error.name }));
