@@ -2,7 +2,7 @@
 
 Runtime-validated TypeScript contracts and origin/field helpers shared by the VeilPass browser SDK and server verifier. This package does not connect to a wallet, open a popup, create a proof, issue credentials, verify cryptography, persist challenges, or create a host application session.
 
-> **Product scope:** This package supplies runtime-validated protocol contracts and helpers for the current Stellar Testnet deployment; it is not a mainnet security certification or an anonymity product. Check [npm version history](https://www.npmjs.com/package/@veilpass/shared?activeTab=versions) for the current published patch.
+> **Product scope:** This package supplies runtime-validated protocol contracts and helpers for Stellar Testnet and Mainnet; it is not an anonymity product. The Mainnet release is a beta. It has not had a formal security audit. See [Testnet and Mainnet](https://veilpass.dev/docs/networks). Check [npm version history](https://www.npmjs.com/package/@veilpass/shared?activeTab=versions) for the current published patch.
 
 ## Install
 
@@ -71,7 +71,7 @@ The successful result deliberately omits the proof and those public inputs. It d
 | Code | Meaning | Typical handling |
 | --- | --- | --- |
 | `WALLET_NOT_FOUND` | No supported wallet was detected | Explain the Freighter requirement |
-| `WRONG_NETWORK` | Wallet is not on the configured Testnet | Ask the user to switch to Stellar Testnet |
+| `WRONG_NETWORK` | Wallet is not on the configured Stellar network | Ask the user to switch to that network |
 | `USER_REJECTED` | User declined a wallet prompt | Let the user retry deliberately |
 | `NOT_ELIGIBLE` | Account failed the configured asset rule | Explain the active gate rule without exposing balance data to the host |
 | `CHALLENGE_EXPIRED` | One-time challenge expired | Start a fresh login and challenge |

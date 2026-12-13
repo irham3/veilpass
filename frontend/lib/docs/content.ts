@@ -1,3 +1,5 @@
+import { stellarNetworks } from "@/packages/shared/src/network";
+
 export type DocTable = { head: string[]; rows: string[][] };
 export type DocSection = { heading: string; body: string; points?: string[]; table?: DocTable; code?: string; language?: string; links?: Array<{ label: string; href: string }> };
 export type DocPage = { title: string; intro: string; sections: DocSection[] };
@@ -5,7 +7,7 @@ export type DocPage = { title: string; intro: string; sections: DocSection[] };
 export const docGroups: ReadonlyArray<{ label: string; pages: ReadonlyArray<readonly [slug: string, label: string]> }> = [
   { label: "Get started", pages: [["", "Overview"], ["quickstart", "Quickstart"], ["enrollment", "Enrollment"]] },
   { label: "Integrate", pages: [["client", "Client SDK"], ["server", "Server verifier"], ["host-starter", "Host starter"], ["examples", "Two-origin example"]] },
-  { label: "Concepts", pages: [["identity", "Identity semantics"], ["privacy", "Privacy model"], ["threat-model", "Threat model"]] },
+  { label: "Concepts", pages: [["networks", "Testnet and Mainnet"], ["identity", "Identity semantics"], ["privacy", "Privacy model"], ["threat-model", "Threat model"]] },
   { label: "Reference", pages: [["api", "API reference"], ["errors", "Errors"], ["contract", "Gate contract"], ["configuration", "Configuration"]] },
 ];
 
@@ -15,10 +17,12 @@ export const docPath = (slug: string) => `/docs${slug ? `/${slug}` : ""}`;
 
 export const sectionId = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+const testnetContractId = "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK";
 const install = `npm install @veilpass/sdk @veilpass/shared`;
 const client = `import { VeilPass } from "@veilpass/sdk";
 
 const veilpass = new VeilPass({
+  // Stellar Testnet. A Mainnet gate has its own login origin.
   loginOrigin: "https://login.veilpass.dev",
 });
 
@@ -30,7 +34,7 @@ const verified = await verifyVeilPassProof({
   proofResult,
   expectedOrigin: "https://app.example",
   expectedGateId: "premium-holder",
-  policy,
+  policy, // read from the gate on the same Stellar network as the login origin
   store: durableChallengeStore,
   verifyProof: verifyNoirMembershipProof,
   requestId,
@@ -39,9 +43,9 @@ const verified = await verifyVeilPassProof({
 export const docs: Record<string, DocPage> = {
   "": { title: "Developer documentation", intro: "Integrate origin-scoped, eligibility-gated login without receiving the user's Stellar address.", sections: [
     { heading: "What the host receives", body: "A successful login returns only eligibility, a private app ID, gate ID, epoch, normalized origin, and expiry. The host never receives the Stellar wallet address or balance. During verification, the host browser and server do receive the raw proof and public inputs, including the credential root, private app ID, and one-time nullifier; treat those as sensitive request data and do not log or persist them." },
-    { heading: "MVP status", body: "This repository is testnet software. The hosted login generates a local Noir/UltraHonk membership proof and the verifier checks it with the pinned verification key. The separately labeled Simulated proof endpoint is only a non-production compatibility fixture; /api/verify never accepts it." },
+    { heading: "MVP status", body: "The public service runs on Stellar Testnet. The Mainnet release is a beta. It has not had a formal security audit. The hosted login generates a local Noir/UltraHonk membership proof and the verifier checks it with the pinned verification key. The separately labeled Simulated proof endpoint is only a non-production compatibility fixture; /api/verify never accepts it." },
     { heading: "Choose the correct integration path", body: "The published browser SDK is a popup client, not a hosted authentication backend. It calls POST /api/challenges and POST /api/verify on your own origin, so you build those two routes. The @veilpass/server package supplies a verification primitive; it does not supply the adapters around it.", points: ["Trusted origin and gate policy, read on the server", "Durable, atomic challenge and nullifier storage", "A real pinned proof-verification callback", "Rate limits and request size limits", "Your application's session cookie"] },
-    { heading: "Where to go next", body: "Pick the page that matches the job in front of you.", table: { head: ["You want to", "Read"], rows: [["Add VeilPass login to an app", "Quickstart, then Client SDK and Server verifier"], ["Start from running code", "Host starter or the two-origin example"], ["Know what is hidden and from whom", "Privacy model and Threat model"], ["Debug a failed login", "Errors and API reference"], ["Run your own deployment", "Gate contract and Configuration"]] } },
+    { heading: "Where to go next", body: "Pick the page that matches the job in front of you.", table: { head: ["You want to", "Read"], rows: [["Add VeilPass login to an app", "Quickstart, then Client SDK and Server verifier"], ["Start from running code", "Host starter or the two-origin example"], ["Compare Testnet and Mainnet", "Testnet and Mainnet"], ["Know what is hidden and from whom", "Privacy model and Threat model"], ["Debug a failed login", "Errors and API reference"], ["Run your own deployment", "Gate contract and Configuration"]] } },
     { heading: "Source packages and release references", body: "Install only the public packages listed below. Their npm READMEs are part of each published tarball; source links point to the corresponding workspace directories. The contract-bindings workspace is not a published npm integration package.", links: [
       { label: "@veilpass/sdk on npm", href: "https://www.npmjs.com/package/@veilpass/sdk" },
       { label: "@veilpass/server on npm", href: "https://www.npmjs.com/package/@veilpass/server" },
@@ -51,7 +55,7 @@ export const docs: Record<string, DocPage> = {
     ] },
   ]},
   quickstart: { title: "Quickstart", intro: "Create one challenge on the host, open the VeilPass login surface, verify once, then establish an opaque cookie session.", sections: [
-    { heading: "Know what you are integrating", body: "This is a Testnet MVP. The client package opens the hosted login UI, but your app must provide same-origin POST /api/challenges and POST /api/verify routes. Those are required by the current 0.2.x SDK and are not configurable. Your server is responsible for trusted origin/gate selection, durable atomic replay protection, the pinned cryptographic verifier and current gate policy, abuse controls, and your application's session." },
+    { heading: "Know what you are integrating", body: "The examples here use Stellar Testnet. The client package opens the hosted login UI, but your app must provide same-origin POST /api/challenges and POST /api/verify routes. Those are required by the current 0.3.x SDK and are not configurable. Your server is responsible for trusted origin/gate selection, durable atomic replay protection, the pinned cryptographic verifier and current gate policy, abuse controls, and your application's session." },
     { heading: "Prerequisites", body: "Use a modern browser with popup and Web Crypto support; open login from a user gesture. Deploy host and login pages on exact HTTPS origins (loopback HTTP is for local development only). For real Testnet enrollment, the user also needs Freighter on Stellar Testnet and a wallet eligible under the configured gate. The default public demo checks minimum native XLM and does not need a custom asset trustline. Run env:validate in the VeilPass operator repository before deploying that service; it prints issue codes only." },
     { heading: "Install", body: "Install the browser client and shared contracts. Pin versions in your lockfile and verify package contents before production rollout.", code: install, language: "bash" },
     { heading: "Client", body: "Instantiate the SDK with your exact VeilPass login origin and call login from a button or other user gesture. A resolved result means the SDK received a successful response from your host's /api/verify route. Configure that host route to create your own server-side app session only after verification succeeds.", code: client },
@@ -83,7 +87,7 @@ npm run dev`, language: "bash" },
   client: { title: "Client SDK", intro: "The client SDK opens a dedicated login window and accepts only a response from the configured login origin and the exact popup it created.", sections: [
     { heading: "Public surface", body: "VeilPass.login accepts a gateId and optional timeout. It resolves to VerifiedLogin or throws a typed VeilPassError. It never exposes the proof payload to host application code." , code: client },
     { heading: "Channel rules", body: "The SDK uses the configured exact login origin as postMessage targetOrigin and accepts messages only from that origin, the popup window it opened, and the per-login state. It validates the payload with the strict proof schema, allows only one verification request at a time, and removes listeners on success/error, popup close, and timeout. Keep loginOrigin trusted and fixed by application configuration; never derive it from user input or the incoming message." },
-    { heading: "Host routes are required", body: "The SDK sends same-origin fetches to POST /api/challenges and POST /api/verify. You must implement both on your host's origin. The SDK does not proxy these through login.veilpass.dev, and the current 0.2.x release does not provide configurable path options. See the package README for the exact responsibility boundary." },
+    { heading: "Host routes are required", body: "The SDK sends same-origin fetches to POST /api/challenges and POST /api/verify. You must implement both on your host's origin. The SDK does not proxy these through login.veilpass.dev, and the current 0.3.x release does not provide configurable path options. See the package README for the exact responsibility boundary." },
     { heading: "Options and result", body: "loginOrigin is set once on the constructor and normalized immediately, so an invalid value throws before any popup opens.", table: { head: ["Name", "Where", "Meaning"], rows: [["loginOrigin", "new VeilPass()", "Exact origin of the VeilPass login service"], ["gateId", "login()", "Gate the user must pass"], ["timeoutMs", "login()", "Optional. Defaults to 120000 (two minutes)"], ["privateAppId", "result", "Identifier scoped to your origin, gate and epoch"], ["gateId, epoch, origin", "result", "What the proof was bound to"], ["expiresAt", "result", "ISO 8601 time after which the login is no longer valid"]] } },
     { heading: "Handle failures", body: "Every rejection is a VeilPassError with a code. A response from your own routes that does not match the strict schema, including an error body without requestId, surfaces as SERVICE_UNAVAILABLE.", table: { head: ["Code", "When the SDK throws it"], rows: [["POPUP_BLOCKED", "The browser refused window.open. Call login() directly from a click"], ["POPUP_CLOSED", "The window closed before login finished"], ["TIMEOUT", "No result within timeoutMs"], ["SERVICE_UNAVAILABLE", "Your challenge or verify route failed or returned an unexpected body"], ["Verifier codes", "Whatever your /api/verify returned, such as STALE_EPOCH or PROOF_INVALID"]] }, code: `import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
@@ -112,13 +116,30 @@ create table login_nullifiers (
   consumed_at timestamptz not null default now()
 );`, language: "sql" },
   ]},
+  networks: { title: "Testnet and Mainnet", intro: "Compare the VeilPass settings for Stellar Testnet and Mainnet, configure an XLM or issued-asset gate, and keep the data of each network separate.", sections: [
+    { heading: "Current status", body: "Testnet has a public login service and gate that anyone can try. VeilPass has no public Mainnet gate yet. The Mainnet release is a beta. It has not had a formal security audit." },
+    { heading: "Settings by network", body: "Every value in one column belongs together. A login service, contract or RPC from the other column does not work with it.", table: { head: ["Setting", "Testnet", "Mainnet"], rows: [["Network name", "TESTNET", "PUBLIC"], ["Login origin", "https://login.veilpass.dev", "Not deployed yet"], ["Contract ID", testnetContractId, "Not deployed yet"], ["Gate ID", "premium-holder", "Not deployed yet"], ["Gate rule", "At least 1 XLM", "Not deployed yet"], ["RPC", stellarNetworks.TESTNET.rpcUrl, "No default: choose a provider"], ["Explorer", stellarNetworks.TESTNET.explorerUrl, stellarNetworks.PUBLIC.explorerUrl], ["Passphrase", stellarNetworks.TESTNET.passphrase, stellarNetworks.PUBLIC.passphrase]] }, links: [{ label: "Testnet gate contract on Stellar Expert", href: `${stellarNetworks.TESTNET.explorerUrl}/contract/${testnetContractId}` }] },
+    { heading: "Select the network", body: "A host follows the network of its login origin. If you run the VeilPass app yourself, set these variables. The app asks the RPC which network it serves and rejects every login when the answer does not match.", code: `# Testnet
+NEXT_PUBLIC_STELLAR_NETWORK=TESTNET
+
+# Mainnet: the RPC URL is required
+NEXT_PUBLIC_STELLAR_NETWORK=PUBLIC
+NEXT_PUBLIC_STELLAR_RPC_URL=https://your-rpc-provider.example`, language: "bash" },
+    { heading: "Gate on XLM", body: "This rule works the same way on both networks. The wallet needs the minimum XLM balance and no trustline.", code: `VEILPASS_ASSET_TYPE=native
+VEILPASS_MIN_BALANCE=1`, language: "bash" },
+    { heading: "Gate on an issued asset", body: "Set the exact code and issuer of the asset, for example USDC. The wallet needs a trustline and the minimum balance. An issuer account belongs to one network, so look it up again for Mainnet. VeilPass reads the balance from Horizon during enrollment and never moves the asset.", code: `VEILPASS_ASSET_TYPE=credit
+VEILPASS_ASSET_CODE=USDC
+VEILPASS_ASSET_ISSUER=<issuer account on this network>
+VEILPASS_MIN_BALANCE=10`, language: "bash" },
+    { heading: "Keep the networks apart", body: "Run one deployment per network. Credentials, private app IDs and sessions from Testnet have no meaning on Mainnet.", points: ["A login origin for each network", "A database for each network", "Separate issuer, gate owner and session secrets", "A Mainnet gate owner account that never signed on Testnet"] },
+  ]},
   identity: { title: "Identity semantics", intro: "privateAppId is stable for one credential, normalized origin, and gate epoch. It changes across origins.", sections: [
     { heading: "Do not reinterpret it", body: "A private app ID is not anonymous, global, permanent, or transferable. Epoch rotation, credential replacement, and policy changes can deliberately change it." },
     { heading: "Normalization", body: "Deployed origins must use HTTPS. HTTP is accepted only for loopback development. Origins are lowercase, default ports are removed, and paths, queries, fragments, user info, wildcards, and opaque origins are rejected." },
     { heading: "When it changes", body: "Plan your account model around these cases before you store the value.", table: { head: ["Situation", "privateAppId"], rows: [["Same credential, same origin, same epoch", "Unchanged"], ["Same credential on another origin", "Different"], ["Gate epoch rotated", "New value"], ["Credential replaced by re-enrolling, or another browser", "New value"]] } },
     { heading: "Using it in your app", body: "Treat it as a pseudonymous key for one origin and gate. Store the epoch next to it, expect it to be replaced, and give people another way to recover anything they would not want to lose." },
   ]},
-  enrollment: { title: "Enrollment", intro: "Enrollment is the one flow where the issuer observes the Stellar address and checks testnet eligibility.", sections: [
+  enrollment: { title: "Enrollment", intro: "Enrollment is the one flow where the issuer observes the Stellar address and checks eligibility on the configured network.", sections: [
     { heading: "Before clicking", body: "Install and unlock Freighter, select Stellar Testnet, keep the same account selected for the whole flow, and make sure it holds the minimum native XLM balance displayed on the enrollment page. Read and check the disclosure box; the enrollment button remains disabled until that box is checked." },
     { heading: "1. Connect the account", body: "Select Connect Freighter and enroll. Freighter may ask you to allow VeilPass to read the active public address. Approve that request. If VeilPass was already authorized, this first prompt can be skipped automatically; the on-page progress panel still moves to the wallet and network checks." },
     { heading: "2. Approve the message", body: "After eligibility passes, Freighter opens a second approval for a readable, one-time enrollment message. Approve it without switching accounts. This is an off-chain SEP-53 message signature, not a Stellar transaction, so it does not transfer XLM or any other asset." },
@@ -128,7 +149,7 @@ create table login_nullifiers (
   ]},
   contract: { title: "Gate contract", intro: "The Soroban gate registry stores public policy configuration, credential roots, epochs, revocation state, and gate ownership. Routine login remains off-chain.", sections: [
     { heading: "Lifecycle", body: "An administrator creates a gate, updates its root at the expected epoch, rotates an epoch with a replacement root, or revokes a credential. Version 0.3.0 revokes by removing the credential from the tree and publishing the new root, so hosts need only the root to enforce it. Each state change emits an event. Routine login does not submit a transaction." },
-    { heading: "Local commands", body: "Run contract tests and the live testnet smoke from the frontend directory. A new deployment requires a funded Testnet identity; gate.sh in contracts/veilpass-gate/scripts deploys, creates and extends gates on the network you name.", code: "npm run contract:test\nnpm run contract:smoke\nstellar contract build --manifest-path ../contracts/veilpass-gate/Cargo.toml --locked", language: "bash" },
+    { heading: "Local commands", body: "Run contract tests and the live Testnet smoke from the frontend directory. A new deployment requires an identity with XLM on its network; gate.sh in contracts/veilpass-gate/scripts deploys, creates and extends gates on the network you name.", code: "npm run contract:test\nnpm run contract:smoke\nstellar contract build --manifest-path ../contracts/veilpass-gate/Cargo.toml --locked", language: "bash" },
     { heading: "Functions", body: "Every state change requires the gate owner's authorization. The two reads need no signature, which is how a host loads policy.", table: { head: ["Function", "Arguments", "Effect"], rows: [["create_gate", "owner, gate_id, policy_hash, root", "Registers a gate"], ["update_root", "owner, gate_id, expected_epoch, new_root", "Replaces the root if the epoch still matches"], ["rotate_epoch", "owner, gate_id, new_root", "Advances the epoch with a new root"], ["revoke", "owner, gate_id, revocation_hash", "Records a hash. Verifiers from 0.3.0 ignore it; use credential:revoke"], ["get_gate", "gate_id", "Returns owner, policy_hash, credential_root, epoch, updated_at"], ["is_revoked", "gate_id, revocation_hash", "Returns true or false"]] } },
     { heading: "Contract errors and events", body: "Events are GateCreated, RootUpdated, EpochRotated and CredentialRevoked.", table: { head: ["Number", "Error"], rows: [["1", "GateExists"], ["2", "GateMissing"], ["3", "NotOwner"], ["4", "StaleEpoch"]] } },
   ]},

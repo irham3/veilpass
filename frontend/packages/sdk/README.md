@@ -2,7 +2,7 @@
 
 Browser SDK for starting an origin-scoped VeilPass login through a popup. It opens the configured hosted login page, checks the popup's exact origin/source/state, posts a one-time challenge to the integrating host's backend, and submits the returned proof to that backend for server-side verification.
 
-> **Product scope:** This SDK targets VeilPass's Stellar Testnet deployment; it is not a mainnet security certification or a network-anonymity service. The documented API is compatible with the published `0.2.x` line. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
+> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. The Mainnet release is a beta. It has not had a formal security audit. This README describes `0.3.x`, which cannot exchange payloads with `0.2.x`. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
 
 ## What this SDK does—and what the host must do
 
@@ -41,7 +41,7 @@ Pin and validate package versions through your normal lockfile/release process. 
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
 const veilpass = new VeilPass({
-  // Exact login service origin, without a path or wildcard.
+  // Exact login service origin, without a path or wildcard. This one is Stellar Testnet.
   loginOrigin: "https://login.veilpass.dev",
 });
 
@@ -76,7 +76,7 @@ The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeou
 
 ### Stellar network
 
-The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links.
+The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links. VeilPass has no public Mainnet gate yet; see [Testnet and Mainnet](https://veilpass.dev/docs/networks).
 
 ## Success contract
 
@@ -125,7 +125,7 @@ The host does not receive the wallet address in the verification payload or succ
 
 ## Compatibility and support
 
-Only the documented constructor and method are public. The current `0.2.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
+Only the documented constructor and method are public. The current `0.3.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
 
 Read the [identity semantics](https://veilpass.dev/docs/identity), [error reference](https://veilpass.dev/docs/errors), and [threat model](https://veilpass.dev/docs/threat-model). Open implementation issues at [GitHub](https://github.com/irham3/veilpass/issues); report vulnerabilities privately to the repository owner.
 

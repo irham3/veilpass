@@ -3,6 +3,8 @@ import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { docs } from "./content";
+
 const frontendRoot = process.cwd();
 const repositoryRoot = join(frontendRoot, "..");
 
@@ -105,5 +107,15 @@ describe("published and hosted docs stay aligned with the implementation", () =>
     expect(llmsText).toContain("https://www.npmjs.com/package/@veilpass/server");
     const currentPackageVersion = JSON.parse(readFileSync(join(frontendRoot, "packages/sdk/package.json"), "utf8")) as { version: string };
     expect(changelog).toContain(`## [${currentPackageVersion.version}]`);
+  });
+
+  it("labels Mainnet as an unaudited beta and shows the configured Testnet contract", () => {
+    const beta = "The Mainnet release is a beta. It has not had a formal security audit.";
+    const networks = JSON.stringify(docs.networks);
+    for (const text of [networks, githubReadme, ...["shared", "sdk", "server"].map((name) => read(`packages/${name}/README.md`))]) expect(text).toContain(beta);
+    const contractId = /^NEXT_PUBLIC_VEILPASS_CONTRACT_ID=(C\w+)$/m.exec(read(".env.example"))?.[1];
+    expect(contractId).toBeDefined();
+    expect(networks).toContain(`"Contract ID","${contractId}"`);
+    expect(githubReadme).toContain(`| Contract ID | \`${contractId}\` |`);
   });
 });
