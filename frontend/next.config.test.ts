@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import config from "./next.config";
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("Next runtime configuration", () => {
   it("keeps package transpilation and threaded proof WASM in production traces", async () => {
@@ -18,5 +20,18 @@ describe("Next runtime configuration", () => {
     const headers = await config.headers?.();
     expect(headers?.map((rule) => rule.source)).toEqual(["/:path*", "/login", "/dashboard/enroll"]);
     expect(headers?.[0]?.headers.some((header) => header.key === "X-Content-Type-Options" && header.value === "nosniff")).toBe(true);
+  });
+
+  it("serves the demo hosts on the origins this deployment declares", async () => {
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN", "https://app-a-mainnet.veilpass.dev");
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN", "");
+    vi.resetModules();
+    const { default: deployed } = await import("./next.config");
+    expect(await deployed.rewrites?.()).toMatchObject({
+      beforeFiles: expect.arrayContaining([
+        { source: "/", has: [{ type: "host", value: "app-a-mainnet\\.veilpass\\.dev" }], destination: "/host/app-a" },
+        { source: "/", has: [{ type: "host", value: "app-b\\.veilpass\\.dev" }], destination: "/host/app-b" },
+      ]),
+    });
   });
 });

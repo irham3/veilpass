@@ -19,6 +19,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Network safety
 
 - The app asks the RPC server which Stellar network it belongs to before reading a gate, and rejects the read on a mismatch. A Testnet RPC URL on a Mainnet deployment now fails every login instead of accepting Testnet credentials. Look for `StellarNetworkMismatchError` in the `gate_state_read_failed` log.
+- The demo hosts are served on `NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN` and `NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN`. The hostnames were fixed before, so a second deployment showed the landing page instead.
 
 ### Host starter
 
