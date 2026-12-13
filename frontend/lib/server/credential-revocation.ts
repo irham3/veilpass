@@ -10,7 +10,8 @@ function liveGate(gateId: string) {
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT;
   if (!contractId || !sourceAccount) throw new Error("Live gate configuration is required");
-  return { contractId, gateId, sourceAccount, rpcUrl: getStellarNetwork().rpcUrl };
+  const { rpcUrl, passphrase: networkPassphrase } = getStellarNetwork();
+  return { contractId, gateId, sourceAccount, rpcUrl, networkPassphrase };
 }
 
 /** Blocks one credential by removing it from the gate's tree and publishing the new root. Cannot be undone. */

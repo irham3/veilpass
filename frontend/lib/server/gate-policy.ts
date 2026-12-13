@@ -21,10 +21,10 @@ function fallbackPolicy(): GatePolicy {
 export async function getGatePolicy(gateId = defaultGateId): Promise<GatePolicy> {
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT;
-  const rpcUrl = getStellarNetwork().rpcUrl;
+  const { rpcUrl, passphrase: networkPassphrase } = getStellarNetwork();
   if (contractId && sourceAccount) {
     try {
-      const live = await readGateState({ contractId, gateId, rpcUrl, sourceAccount });
+      const live = await readGateState({ contractId, gateId, rpcUrl, networkPassphrase, sourceAccount });
       return {
         active: true,
         epoch: live.epoch,

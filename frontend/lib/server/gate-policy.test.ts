@@ -66,7 +66,7 @@ describe("gate allowlist", () => {
 
     const policy = await getGatePolicy("staff-holder");
     expect(policy).toMatchObject({ active: true, epoch: 9, owner: "GOWNER", credentialRoot: "010203" });
-    expect(readGateState).toHaveBeenCalledWith({ contractId: "CCONTRACT", gateId: "staff-holder", rpcUrl: "https://rpc.example", sourceAccount: "GSOURCE" });
+    expect(readGateState).toHaveBeenCalledWith({ contractId: "CCONTRACT", gateId: "staff-holder", rpcUrl: "https://rpc.example", networkPassphrase: "Test SDF Network ; September 2015", sourceAccount: "GSOURCE" });
   });
 
   it("falls back to configured credential root when live readGateState fails", async () => {

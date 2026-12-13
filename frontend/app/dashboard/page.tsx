@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { defaultGateId } from "@/lib/gate";
 import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
+import type { StellarNetwork } from "@/packages/shared/src/network";
 
 
 export const metadata: Metadata = {
@@ -26,10 +27,10 @@ type Gate = { owner: string; policyHash: string; root: string; epoch: number; up
 
 const formatUpdated = (date: Date) => `${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date)} UTC`;
 
-async function loadGate(contractId: string, sourceAccount: string, rpcUrl: string): Promise<{ gate: Gate | null; freshness: string }> {
+async function loadGate(contractId: string, sourceAccount: string, { rpcUrl, passphrase }: StellarNetwork): Promise<{ gate: Gate | null; freshness: string }> {
   if (!contractId || !sourceAccount) return { gate: null, freshness: "Waiting for contract configuration" };
   try {
-    const live = await readGateState({ contractId, sourceAccount, rpcUrl, gateId: defaultGateId });
+    const live = await readGateState({ contractId, sourceAccount, rpcUrl, networkPassphrase: passphrase, gateId: defaultGateId });
     const gate = { owner: live.owner, policyHash: Buffer.from(live.policy_hash).toString("hex"), root: Buffer.from(live.credential_root).toString("hex"), epoch: live.epoch, updatedAt: formatUpdated(new Date(Number(live.updated_at) * 1000)) };
     return { gate, freshness: "Read live from Stellar RPC" };
   } catch {
@@ -42,9 +43,10 @@ export default async function DashboardPage() {
 
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID ?? "";
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT ?? "";
-  const { rpcUrl, label, explorerUrl } = getStellarNetwork();
+  const network = getStellarNetwork();
+  const { rpcUrl, label, explorerUrl } = network;
   const configured = Boolean(contractId && sourceAccount);
-  const { gate, freshness } = await loadGate(contractId, sourceAccount, rpcUrl);
+  const { gate, freshness } = await loadGate(contractId, sourceAccount, network);
 
   return (
     <div className="min-h-[100dvh] bg-ink-950 text-paper-50">
