@@ -1,6 +1,6 @@
 # VeilPass host starter
 
-A small, working host for [VeilPass](https://veilpass.dev) on Stellar Testnet. It is the part your app has to provide: a challenge route, a proof-verification route, and a session. About 200 lines, Express and Postgres.
+A small, working host for [VeilPass](https://veilpass.dev) on Stellar Testnet or Mainnet. It is the part your app has to provide: a challenge route, a proof-verification route, and a session. About 200 lines, Express and Postgres.
 
 Your app learns that the user passed the gate and gets an ID scoped to your origin. It never receives the wallet address.
 
@@ -19,13 +19,30 @@ npm start
 
 Open http://localhost:3000. If you have not enrolled yet, use the Enroll link on that page: it needs Freighter on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
 
+## Choose the network
+
+`.env.example` is ready for Testnet. For Mainnet, replace its Testnet block with the commented Mainnet block:
+
+| Variable | Testnet | Mainnet |
+| --- | --- | --- |
+| `STELLAR_NETWORK` | `TESTNET` (default) | `PUBLIC` |
+| `STELLAR_RPC_URL` | optional | required: your Soroban RPC provider |
+| `LOGIN_ORIGIN` | `https://login.veilpass.dev` | the login service for your Mainnet gate |
+| `VEILPASS_CONTRACT_ID`, `GATE_ID` | public Testnet gate | your Mainnet gate |
+
+VeilPass has no public Mainnet gate yet. The Mainnet release is a beta. It has not had a formal security audit.
+
+The server asks the RPC which network it serves and does not start if the answer differs from `STELLAR_NETWORK`. It cannot check the login service the same way. If `LOGIN_ORIGIN` points to the other network, logins are rejected because the credential is not under your gate's root.
+
+Give each network its own `DATABASE_URL` and `SESSION_SECRET`. With a shared secret, a Testnet session cookie also works on the Mainnet host.
+
 ## What each file does
 
 | File | Job |
 | --- | --- |
 | `server.mjs` | `POST /api/challenges`, `POST /api/verify`, `GET /api/session`. Only the exact `HOST_ORIGIN` may call the POST routes. |
 | `lib/store.mjs` | Issues challenges and spends challenge and nullifier in one Postgres transaction, so a proof cannot be replayed. |
-| `lib/policy.mjs` | Reads the gate root and epoch from the Soroban contract. A revoked credential is no longer under the root. If the read fails, login fails closed. |
+| `lib/policy.mjs` | Selects the Stellar network and reads the gate root and epoch from the Soroban contract. A revoked credential is no longer under the root. If the read fails, login fails closed. |
 | `lib/zk.mjs` | Verifies the UltraHonk proof against the pinned key in `proof/`. |
 | `lib/session.mjs` | A signed, HttpOnly cookie holding the scoped ID. |
 | `src/client.js` | The browser side: `@veilpass/sdk` `login()` from a click. |
@@ -36,7 +53,6 @@ It uses the published packages `@veilpass/sdk`, `@veilpass/server` and `@veilpas
 
 This is a starting point, not a hardened service.
 
-- **Testnet only.** The policy reader is hardwired to the Testnet passphrase and the public Testnet gate in `.env.example`.
 - **Pinned proof files.** `proof/` is copied from the VeilPass release this was built against (`proof/manifest.json`). Update all three files together when the circuit changes; a mismatched key rejects every proof.
 - **One verification at a time.** `lib/zk.mjs` queues proofs in memory. Use a worker pool if you expect load.
 - **No rate limiting.** Put limits on `/api/challenges` and `/api/verify` yourself.
@@ -46,4 +62,4 @@ This is a starting point, not a hardened service.
 
 ## What was tested
 
-The verification path (challenge, proof check against the pinned key, atomic spend, replay rejection) was run against a locally generated real proof and a local Postgres. The policy reader was run against the live Testnet gate. A full browser login with a real Freighter wallet was not part of that check.
+Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. A browser login with a real Freighter wallet and a login against a deployed Mainnet gate were not part of that check.

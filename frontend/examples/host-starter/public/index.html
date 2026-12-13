@@ -13,10 +13,10 @@
 </head>
 <body>
   <h1>VeilPass host starter</h1>
-  <p>This page never sees your wallet address. After login it only knows an ID scoped to this origin.</p>
+  <p>This page never sees your wallet address. After login it only knows an ID scoped to this origin. The gate is on Stellar __NETWORK__.</p>
   <p><button id="login" type="button">Log in with VeilPass</button></p>
   <p id="result"><code>Not signed in</code></p>
-  <p>First time here? <a href="https://login.veilpass.dev/dashboard/enroll" target="_blank" rel="noopener noreferrer">Enroll on Testnet</a> with Freighter, then come back.</p>
+  <p>First time here? <a href="__LOGIN_ORIGIN__/dashboard/enroll" target="_blank" rel="noopener noreferrer">Enroll on __NETWORK__</a> with Freighter, then come back.</p>
   <script>window.LOGIN_ORIGIN = "__LOGIN_ORIGIN__"; window.GATE_ID = "__GATE_ID__";</script>
   <script type="module" src="/app.js"></script>
 </body>

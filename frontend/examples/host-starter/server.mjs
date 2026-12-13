@@ -4,19 +4,21 @@ import express from "express";
 import { verifyVeilPassProof } from "@veilpass/server";
 import { proofResultSchema } from "@veilpass/shared";
 
-import { getGatePolicy } from "./lib/policy.mjs";
+import { assertRpcNetwork, getGatePolicy, network } from "./lib/policy.mjs";
 import { createSession, readSession } from "./lib/session.mjs";
 import { challengeStore, issueChallenge } from "./lib/store.mjs";
 import { verifyProof } from "./lib/zk.mjs";
 
-const { HOST_ORIGIN, LOGIN_ORIGIN = "https://login.veilpass.dev", GATE_ID = "premium-holder", PORT = "3000" } = process.env;
+const { HOST_ORIGIN, LOGIN_ORIGIN, GATE_ID = "premium-holder", PORT = "3000" } = process.env;
 if (!HOST_ORIGIN) throw new Error("HOST_ORIGIN is required");
+if (!LOGIN_ORIGIN) throw new Error("LOGIN_ORIGIN is required: the VeilPass login service for your network");
+await assertRpcNetwork();
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "256kb" }));
 const page = (await readFile(new URL("./public/index.html", import.meta.url), "utf8"))
-  .replace("__LOGIN_ORIGIN__", LOGIN_ORIGIN).replace("__GATE_ID__", GATE_ID);
+  .replaceAll("__LOGIN_ORIGIN__", LOGIN_ORIGIN).replaceAll("__NETWORK__", network.label).replaceAll("__GATE_ID__", GATE_ID);
 app.get("/", (_req, res) => res.type("html").send(page));
 app.use(express.static(new URL("./public", import.meta.url).pathname));
 
@@ -67,4 +69,13 @@ app.get("/api/session", (req, res) => {
   noStore(res).json(session ? { ok: true, privateAppId: session.privateAppId, gateId: session.gateId } : { ok: false });
 });
 
-app.listen(Number(PORT), () => console.log(`Host starter on ${HOST_ORIGIN} (gate ${GATE_ID})`));
+// Express would print the rejected request body, proof included, and answer with an HTML stack trace.
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  const requestId = randomUUID();
+  const badRequest = error.status >= 400 && error.status < 500;
+  console.error(JSON.stringify({ event: "request_failed", requestId, reason: error.type ?? error.code ?? error.name }));
+  fail(res, badRequest ? error.status : 503, badRequest ? "PROOF_INVALID" : "SERVICE_UNAVAILABLE", requestId);
+});
+
+app.listen(Number(PORT), () => console.log(`Host starter on ${HOST_ORIGIN} (Stellar ${network.label}, gate ${GATE_ID})`));
