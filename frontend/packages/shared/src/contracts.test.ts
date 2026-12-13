@@ -48,6 +48,13 @@ describe("host result schemas", () => {
     });
   });
 
+  it.each(["walletAddress", "credentialCommitment", "revocationHash"])("keeps %s, which is the same at every host, out of proof results", (field) => {
+    const publicInputs = { gateId: "gate", epoch: 3, origin: "https://app.example.com", challengeHash: "hash", credentialRoot: "root", privateAppId: "vp", loginNullifier: "nullifier", proofCreatedAt: "2026-08-02T01:00:00.000Z", proofExpiresAt: "2026-08-02T01:05:00.000Z" };
+    const result = { challengeId: "ch_123", proof: "fixture-proof", publicInputs };
+    expect(proofResultSchema.parse(result)).toEqual(result);
+    expect(() => proofResultSchema.parse({ ...result, publicInputs: { ...publicInputs, [field]: "sensitive" } })).toThrow();
+  });
+
   it("keeps the wallet address out of proof results", () => {
     expect(() =>
       proofResultSchema.parse({
@@ -58,11 +65,9 @@ describe("host result schemas", () => {
           epoch: 3,
           origin: "https://app.example.com",
           challengeHash: "hash",
-          credentialCommitment: "commitment",
           credentialRoot: "root",
           privateAppId: "vp_7f4e9d",
           loginNullifier: "nullifier",
-          revocationHash: "revocation",
           proofCreatedAt: "2026-08-02T01:00:00.000Z",
           proofExpiresAt: "2026-08-02T01:05:00.000Z",
         },

@@ -17,10 +17,16 @@ import { proofResultSchema, type ChallengeResponse, type ProofResult, type Publi
 
 type CompiledCircuit = { bytecode: string };
 
+/** ASCII "veilpass-nullifier", the same constant as NULLIFIER_DOMAIN in main.nr. */
+const NULLIFIER_DOMAIN = "7665696c706173732d6e756c6c6966696572".padStart(64, "0");
+/** A host sets the challenge expiry, and hosts issue challenges for 5 minutes. The rest is clock skew. */
+const MAX_CHALLENGE_LIFETIME_MS = 10 * 60_000;
+
 let circuitPromise: Promise<CompiledCircuit> | undefined;
 
+// "no-cache" revalidates by ETag. A circuit cached before a release would not match the new public inputs.
 async function loadCircuit(): Promise<CompiledCircuit> {
-  circuitPromise ??= fetch("/proof/veilpass_membership.json", { cache: "force-cache" })
+  circuitPromise ??= fetch("/proof/veilpass_membership.json", { cache: "no-cache" })
     .then(async (response) => {
       if (!response.ok) throw new Error("The pinned VeilPass circuit artifact is unavailable");
       return response.json() as Promise<CompiledCircuit>;
@@ -51,7 +57,6 @@ async function pedersenHash(api: Barretenberg, inputs: string[]): Promise<string
 
 function expectedProofFields(input: { credential: StoredCredential; gateIdHash: string; originHash: string; challengeHash: string; proofExpiresAt: string; proofCreatedAt: string; privateAppId: string; loginNullifier: string }): string[] {
   return [
-    input.credential.commitment,
     input.credential.credentialRoot,
     input.gateIdHash,
     u64ToFieldHex(input.credential.epoch),
@@ -61,17 +66,27 @@ function expectedProofFields(input: { credential: StoredCredential; gateIdHash: 
     u64ToFieldHex(seconds(input.proofCreatedAt)),
     input.privateAppId,
     input.loginNullifier,
-    input.credential.revocationHash,
   ].map(canonicalFieldHex);
+}
+
+/**
+ * Public timestamps must not identify the holder: the credential's own expiry is close to unique, and
+ * milliseconds expose the device clock offset. The proof therefore always expires with the challenge.
+ */
+function proofTimes(challenge: ChallengeResponse, credential: StoredCredential) {
+  const now = Date.now();
+  const challengeExpiry = Date.parse(challenge.expiresAt);
+  const credentialExpiry = Date.parse(credential.expiresAt);
+  if (challengeExpiry <= now || credentialExpiry <= now) throw new Error("The credential or login challenge has expired");
+  if (challengeExpiry > now + MAX_CHALLENGE_LIFETIME_MS) throw new Error("The host sent a login challenge that stays valid for too long");
+  if (credentialExpiry < challengeExpiry) throw new Error("This credential is about to expire. Enroll again before logging in");
+  return { proofCreatedAt: new Date(Math.floor(now / 1_000) * 1_000).toISOString(), proofExpiresAt: new Date(challengeExpiry).toISOString() };
 }
 
 /** Generate an UltraHonk membership proof entirely in the hosted-login page.
  * @param _api - Optional pre-initialised Barretenberg instance (for testing only). */
 export async function proveMembership({ challenge, credential, onStatus, _api }: { challenge: ChallengeResponse; credential: StoredCredential; onStatus?: (message: string) => void; _api?: Barretenberg }): Promise<ProofResult> {
-  const createdAt = new Date();
-  const proofCreatedAt = createdAt.toISOString();
-  const proofExpiresAt = new Date(Math.min(Date.parse(challenge.expiresAt), Date.parse(credential.expiresAt))).toISOString();
-  if (Date.parse(proofExpiresAt) <= createdAt.getTime()) throw new Error("The credential or login challenge has expired");
+  const { proofCreatedAt, proofExpiresAt } = proofTimes(challenge, credential);
 
   onStatus?.("Loading the pinned membership circuit");
   const circuit = await loadCircuit();
@@ -84,17 +99,15 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
   const api = _api ?? await Barretenberg.new();
   try {
     const privateAppId = await pedersenHash(api, [credential.subjectSecret, gateIdHash, originHash]);
-    const loginNullifier = await pedersenHash(api, [credential.subjectSecret, challengeHash]);
+    const loginNullifier = await pedersenHash(api, [NULLIFIER_DOMAIN, credential.subjectSecret, challengeHash, originHash]);
     const publicInputs: PublicInputs = {
       gateId: credential.gateId,
       epoch: credential.epoch,
       origin: challenge.origin,
       challengeHash,
-      credentialCommitment: credential.commitment,
       credentialRoot: credential.credentialRoot,
       privateAppId,
       loginNullifier,
-      revocationHash: credential.revocationHash,
       proofCreatedAt,
       proofExpiresAt,
     };
@@ -108,7 +121,7 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
       leaf_nonce: fieldHexToNoir(credential.leafNonce),
       merkle_path: credential.merklePath.map(fieldHexToNoir),
       path_is_right: credential.pathIsRight,
-      credential_commitment: fieldHexToNoir(credential.commitment),
+      revocation_hash: fieldHexToNoir(credential.revocationHash),
       credential_root: fieldHexToNoir(credential.credentialRoot),
       gate_id_hash: fieldHexToNoir(gateIdHash),
       epoch: credential.epoch,
@@ -118,7 +131,6 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
       current_time: seconds(proofCreatedAt),
       private_app_id: fieldHexToNoir(privateAppId),
       login_nullifier: fieldHexToNoir(loginNullifier),
-      revocation_hash: fieldHexToNoir(credential.revocationHash),
     });
     const backend = new UltraHonkBackend(circuit.bytecode, api);
     const generated = await backend.generateProof(execution.witness);

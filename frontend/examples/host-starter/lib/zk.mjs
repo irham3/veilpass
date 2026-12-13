@@ -18,9 +18,9 @@ async function verify(proofResult) {
   ]);
   // The order is fixed by the circuit.
   const publicInputs = [
-    input.credentialCommitment, input.credentialRoot, gateHash, u64ToFieldHex(input.epoch), originHash,
+    input.credentialRoot, gateHash, u64ToFieldHex(input.epoch), originHash,
     input.challengeHash, u64ToFieldHex(seconds(input.proofExpiresAt)), u64ToFieldHex(seconds(input.proofCreatedAt)),
-    input.privateAppId, input.loginNullifier, input.revocationHash,
+    input.privateAppId, input.loginNullifier,
   ].map((value) => `0x${canonicalFieldHex(value)}`);
   const api = await Barretenberg.new();
   try {

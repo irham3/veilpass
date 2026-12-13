@@ -3,7 +3,7 @@ import "server-only";
 import type { GatePolicy } from "@/packages/server/src/verifier";
 import { defaultGateId } from "@/lib/gate";
 import { getStellarNetwork } from "@/lib/stellar/network";
-import { readGateState, readRevocationState } from "@/packages/shared/src/contract";
+import { readGateState } from "@/packages/shared/src/contract";
 
 export function isAllowedGate(gateId: string): boolean {
   const allowed = (process.env.VEILPASS_GATE_IDS ?? defaultGateId).split(",").map((value) => value.trim()).filter(Boolean);
@@ -30,14 +30,6 @@ export async function getGatePolicy(gateId = defaultGateId): Promise<GatePolicy>
         epoch: live.epoch,
         owner: live.owner,
         credentialRoot: Buffer.from(live.credential_root).toString("hex"),
-        isRevoked: async (revocationHash) => {
-          try {
-            return await readRevocationState({ contractId, gateId, revocationHash, rpcUrl, sourceAccount });
-          } catch (error) {
-            console.error(JSON.stringify({ event: "gate_revocation_read_failed", gateId, reason: error instanceof Error ? error.name : "unknown" }));
-            throw error;
-          }
-        },
       };
     } catch (error) {
       console.warn(JSON.stringify({ event: "gate_state_read_failed", gateId, reason: error instanceof Error ? error.name : "unknown" }));

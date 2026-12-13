@@ -5,15 +5,14 @@ import { Networks } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getNetwork, requestAccess, updateRoot, createGate, rotateEpoch, revoke, signAndSend } = vi.hoisted(() => ({
-  getNetwork: vi.fn(), requestAccess: vi.fn(), updateRoot: vi.fn(), createGate: vi.fn(), rotateEpoch: vi.fn(), revoke: vi.fn(), signAndSend: vi.fn(),
+const { getNetwork, requestAccess, updateRoot, createGate, rotateEpoch, signAndSend } = vi.hoisted(() => ({
+  getNetwork: vi.fn(), requestAccess: vi.fn(), updateRoot: vi.fn(), createGate: vi.fn(), rotateEpoch: vi.fn(), signAndSend: vi.fn(),
 }));
 vi.mock("@stellar/freighter-api", () => ({ getNetwork, requestAccess, signTransaction: vi.fn() }));
 vi.mock("@/packages/contract-bindings/src", () => ({ Client: class {
   update_root = updateRoot;
   create_gate = createGate;
   rotate_epoch = rotateEpoch;
-  revoke = revoke;
 } }));
 
 import { ContractActions } from "./contract-actions";
@@ -23,10 +22,10 @@ const props = { contractId: "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7
 beforeEach(() => {
   // Radix measures a checkbox inside a form; jsdom has no ResizeObserver.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  for (const fn of [getNetwork, requestAccess, updateRoot, createGate, rotateEpoch, revoke, signAndSend]) fn.mockReset();
+  for (const fn of [getNetwork, requestAccess, updateRoot, createGate, rotateEpoch, signAndSend]) fn.mockReset();
   getNetwork.mockResolvedValue({ network: "TESTNET", networkPassphrase: Networks.TESTNET });
   requestAccess.mockResolvedValue({ address: "GTESTPUBLICADDRESS" });
-  for (const fn of [updateRoot, createGate, rotateEpoch, revoke]) fn.mockResolvedValue({ signAndSend });
+  for (const fn of [updateRoot, createGate, rotateEpoch]) fn.mockResolvedValue({ signAndSend });
   signAndSend.mockResolvedValue({ result: { isErr: () => false }, sendTransactionResponse: { hash: "abc123" } });
 });
 
@@ -86,16 +85,11 @@ describe("contract operation controls", () => {
     expect(rotateEpoch).toHaveBeenCalled();
   });
 
-  it("revokes only after the permanence checkbox, and reports a contract rejection", async () => {
+  it("reports a contract rejection and offers no revoke operation the verifier would ignore", async () => {
     signAndSend.mockResolvedValue({ result: { isErr: () => true }, sendTransactionResponse: { hash: "abc123" } });
     render(<ContractActions {...props} />);
-    open("Revoke");
-    type("Revocation hash", ZERO);
-    press("Revoke credential with Freighter");
-    expect(screen.getByText("Confirm that this revocation is permanent")).toBeInTheDocument();
-    expect(revoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("checkbox"));
-    press("Revoke credential with Freighter");
+    expect(screen.queryByRole("tab", { name: "Revoke" })).not.toBeInTheDocument();
+    publish();
     expect(await screen.findByText(/The contract rejected this Testnet transaction/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "abc123" })).not.toBeInTheDocument();
   });

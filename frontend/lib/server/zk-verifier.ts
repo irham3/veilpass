@@ -56,7 +56,6 @@ export async function verifyNoirMembershipProof(proofResult: ProofResult): Promi
       hashTextToFieldHex(`veilpass:origin:${input.origin}`),
     ]);
     const expected = [
-      input.credentialCommitment,
       input.credentialRoot,
       gateIdHash,
       u64ToFieldHex(input.epoch),
@@ -66,7 +65,6 @@ export async function verifyNoirMembershipProof(proofResult: ProofResult): Promi
       u64ToFieldHex(seconds(input.proofCreatedAt)),
       input.privateAppId,
       input.loginNullifier,
-      input.revocationHash,
     ].map((value) => `0x${canonicalFieldHex(value)}`);
     stage = "load_verification_key";
     const { verificationKey } = await artifacts();

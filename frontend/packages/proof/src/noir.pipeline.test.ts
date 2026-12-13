@@ -52,7 +52,6 @@ const challenge = {
 
 function expectedInputs(input: Record<string, string | number | string[] | boolean[]>) {
   return [
-    input.credential_commitment,
     input.credential_root,
     input.gate_id_hash,
     u64ToFieldHex(input.epoch as number),
@@ -62,7 +61,6 @@ function expectedInputs(input: Record<string, string | number | string[] | boole
     u64ToFieldHex(input.current_time as number),
     input.private_app_id,
     input.login_nullifier,
-    input.revocation_hash,
   ].map((field) => canonicalFieldHex(String(field)));
 }
 
@@ -98,7 +96,7 @@ describe("browser Noir proving pipeline", () => {
     const second = await proveMembership({ challenge, credential, _api: mockedApi });
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith("/proof/veilpass_membership.json", { cache: "force-cache" });
+    expect(fetchMock).toHaveBeenCalledWith("/proof/veilpass_membership.json", { cache: "no-cache" });
     expect(mocks.Noir).toHaveBeenCalledWith({ bytecode: "fixture-bytecode" });
     expect(mocks.noir.init).toHaveBeenCalledTimes(2);
     expect(mocks.backend.generateProof).toHaveBeenCalledWith("fixture-witness");
@@ -127,6 +125,36 @@ describe("browser Noir proving pipeline", () => {
       credential,
       _api: mockedApi,
     })).rejects.toThrow("credential or login challenge has expired");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps every value that identifies the credential out of the proof payload", async () => {
+    const { proveMembership } = await loadPipeline();
+    const payload = JSON.stringify(await proveMembership({ challenge, credential, _api: mockedApi }));
+    for (const value of [credential.commitment, credential.revocationHash, credential.leafNonce, credential.credentialSalt, credential.subjectSecret, credential.expiresAt]) expect(payload).not.toContain(value);
+    const { publicInputs } = JSON.parse(payload);
+    expect(publicInputs.proofExpiresAt).toBe(challenge.expiresAt);
+    expect(Date.parse(publicInputs.proofCreatedAt) % 1_000).toBe(0);
+  });
+
+  it("binds the nullifier to its domain, the challenge and the origin", async () => {
+    const { proveMembership } = await loadPipeline();
+    const { publicInputs } = await proveMembership({ challenge, credential, _api: mockedApi });
+    const hashed = mocks.api.pedersenHash.mock.calls.map(([{ inputs }]) => inputs.map((field: Uint8Array) => Buffer.from(field).toString("hex")));
+    expect(hashed[1]).toEqual([
+      Buffer.from("veilpass-nullifier").toString("hex").padStart(64, "0"),
+      credential.subjectSecret,
+      publicInputs.challengeHash,
+      hashed[0][2],
+    ]);
+  });
+
+  it.each([
+    ["a challenge that outlives the login window", { expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, {}, "valid for too long"],
+    ["a credential that expires before the challenge", {}, { expiresAt: new Date(Date.now() + 60_000).toISOString() }, "Enroll again"],
+  ])("refuses %s, so the proof never reveals the credential expiry", async (_name, challengeChange, credentialChange, message) => {
+    const { proveMembership } = await loadPipeline();
+    await expect(proveMembership({ challenge: { ...challenge, ...challengeChange }, credential: { ...credential, ...credentialChange }, _api: mockedApi })).rejects.toThrow(message);
     expect(fetch).not.toHaveBeenCalled();
   });
 

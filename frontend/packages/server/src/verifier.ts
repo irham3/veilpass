@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { normalizeOrigin, proofResultSchema, type ProofResult, type VerifyResult, type VeilPassErrorCode } from "@veilpass/shared";
 import type { ChallengeStore } from "./types";
 
-export type GatePolicy = { active: boolean; epoch: number; credentialRoot: string; owner?: string; isRevoked?: (revocationHash: string) => Promise<boolean> };
+export type GatePolicy = { active: boolean; epoch: number; credentialRoot: string; owner?: string };
 export type ProofVerifier = (proofResult: ProofResult) => Promise<boolean> | boolean;
 const MAX_FUTURE_PROOF_CLOCK_SKEW_MS = 5 * 60_000;
 
@@ -53,10 +53,6 @@ export async function verifyVeilPassProof({ proofResult, expectedOrigin, expecte
   if (!safeEqual(normalizedInputRoot, normalizedPolicyRoot)) {
     logVerificationFailure(requestId, "PROOF_INVALID", "credential_root_mismatch");
     return failure("PROOF_INVALID", requestId);
-  }
-  if (policy.isRevoked && await policy.isRevoked(input.revocationHash)) {
-    logVerificationFailure(requestId, "CREDENTIAL_REVOKED");
-    return failure("CREDENTIAL_REVOKED", requestId);
   }
   if (!await verifyProof(result)) {
     logVerificationFailure(requestId, "PROOF_INVALID", "cryptographic_proof_rejected");
