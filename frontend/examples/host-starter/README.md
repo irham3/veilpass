@@ -62,4 +62,4 @@ This is a starting point, not a hardened service.
 
 ## What was tested
 
-Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. A browser login with a real Freighter wallet and a login against a deployed Mainnet gate were not part of that check.
+Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. On 13 December 2026 the starter, installed with the published 0.3.0 packages and a local Postgres, completed a browser login against the live Testnet login service; a throwaway test key signed in place of Freighter. A login with the Freighter extension and a login against a deployed Mainnet gate were not part of either check.
