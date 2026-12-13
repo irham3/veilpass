@@ -318,7 +318,7 @@ npm run contract:smoke
 ./contracts/veilpass-gate/scripts/gate.sh deploy --network testnet --source <stellar-cli-identity>
 ```
 
-Gate entries and the contract stay live for 60 days after the last write. Run `gate.sh extend` if a gate sees no enrollment for that long. The current Testnet contract predates this and uses 7 days.
+An enrollment extends the gate and the contract to 60 days when fewer than 30 days remain. Run `gate.sh extend` every month so that a quiet gate does not expire. The current Testnet contract predates this and uses 7 days.
 
 Deployment evidence lives in [frontend/docs/evidence/contract.md](frontend/docs/evidence/contract.md).
 

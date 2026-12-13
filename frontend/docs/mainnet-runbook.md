@@ -39,7 +39,17 @@ POLICY_HASH=$(printf '%s' 'veilpass-gate-v1|native|XLM|min=1' | shasum -a 256 | 
 ./contracts/veilpass-gate/scripts/gate.sh extend --network testnet --contract <CONTRACT_ID> --source veilpass-rehearsal
 ```
 
-Write down the fee of each transaction. The policy hash is a public record of the gate rule. The app does not check it, so keep the text that produced it.
+The rehearsal on 13 December 2026 used contract `CCAGLRRX5UG54JKKFGTCBOYRMC2RGTB2T32FE2LVS66K3I3C4LQZLV6E`. Its on-chain hash matched the repository, and a second `create` with the same gate ID failed with `GateExists`.
+
+| Step | Testnet fee in XLM |
+| --- | --- |
+| `deploy`: upload the code, 7 days of rent | 1.350 |
+| `deploy`: create the instance | 0.003 |
+| `create`: extends the code to 60 days | 10.305 |
+| Root update, as sent by one enrollment | 0.0005 |
+| `extend`, already at 60 days | 0.001 |
+
+Nearly all of this is rent for the contract code. The policy hash is a public record of the gate rule. The app does not check it, so keep the text that produced it.
 
 ## 2. Create the Mainnet keys
 
@@ -55,7 +65,16 @@ stellar keys generate veilpass-mainnet-owner
 stellar keys generate veilpass-mainnet-issuer
 ```
 
-The gate owner cannot be changed after `create`. Fund it with the rehearsal fees for `deploy`, `create` and `extend`, plus three months of root updates. Each enrollment and each revocation sends one root update. Mainnet fees can be higher than the rehearsal, so leave a margin.
+The gate owner cannot be changed after `create`. Fund it with about 25 XLM. This covers the upload, the 1 XLM account reserve, about three months of later rent and a margin.
+
+| Mainnet cost | Estimate in XLM |
+| --- | --- |
+| Upload the code, 120 days of rent paid in advance | 9.95 |
+| Create the instance and the gate | Under 0.2 |
+| Each enrollment or revocation | About 0.0005 |
+| Rent after the first 90 days | About 2.5 per month |
+
+The upload figure is a simulation against Mainnet on 13 December 2026. The others apply Mainnet's lower rent rate to the Testnet fees. Rent rises with the amount of state on the network, so check again if you deploy much later.
 
 ## 3. Deploy the contract and create the gate
 
@@ -131,7 +150,7 @@ Record the contract ID, transactions, commit and results in `docs/evidence/sow2/
 ## Monthly
 
 - Check the owner's XLM balance.
-- Run `gate.sh extend`. Any funded identity can pay for it. A gate without writes expires after 60 days.
+- Run `gate.sh extend`. Any funded identity can pay for it. New Mainnet entries start with 120 days, so the command changes nothing until fewer than 60 days remain. An enrollment extends the gate only when fewer than 30 days remain.
 
 ## If something fails
 
