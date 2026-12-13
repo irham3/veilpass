@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createSimulatedProof, verifySimulatedProof } from "./simulated";
 
 const publicInputs = {
-  gateId: "premium-holder", epoch: 1, origin: "https://app.example", challengeHash: "01", credentialCommitment: "02",
-  credentialRoot: "03", privateAppId: "04", loginNullifier: "05", revocationHash: "06",
+  gateId: "premium-holder", epoch: 1, origin: "https://app.example", challengeHash: "01",
+  credentialRoot: "03", privateAppId: "04", loginNullifier: "05",
   proofCreatedAt: "2026-09-29T00:00:00.000Z", proofExpiresAt: "2026-09-29T00:01:00.000Z",
 };
 

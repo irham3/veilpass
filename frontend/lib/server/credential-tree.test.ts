@@ -84,4 +84,46 @@ describe("credential Merkle tree", () => {
     expect(witness.pathIsRight[0]).toBe(true);
     await expect(credentialLeaf({ credentialCommitment: zero, gateIdHash: zero, epoch: -1, credentialExpirySeconds: 1, leafNonce: zero, revocationHash: zero })).rejects.toThrow();
   });
+
+  describe("revocation", () => {
+    const field = (value: number) => String(value).padStart(64, "0");
+    async function treeWithTwoCredentials() {
+      const store = new InMemoryCredentialTreeStore();
+      let root = zero;
+      const publishRoot = async (next: string) => { root = next; };
+      const issue = (commitment: string) => store.issue({ gateId: "gate", epoch: 1, credentialCommitment: commitment, credentialSalt: field(9), expiresAt: expiry, expectedRoot: root, publishRoot });
+      const revoked = await issue(field(1));
+      await issue(field(2));
+      return { store, revoked, root: () => root, publishRoot, revoke: () => store.revoke({ gateId: "gate", revocationHash: revoked.revocationHash, contractRoot: root, publishRoot }) };
+    }
+
+    it("blocks only the revoked credential, once, and keeps issuance working", async () => {
+      const tree = await treeWithTwoCredentials();
+      await expect(tree.revoke()).resolves.toBe("revoked");
+      const witness = (credentialCommitment: string) => tree.store.witnessForCredential({ gateId: "gate", credentialCommitment, expectedRoot: tree.root() });
+      await expect(witness(field(1))).resolves.toBeNull();
+      await expect(witness(field(2))).resolves.toMatchObject({ credentialRoot: tree.root() });
+
+      const rootAfterRevocation = tree.root();
+      await expect(tree.revoke()).resolves.toBe("already_revoked");
+      expect(tree.root()).toBe(rootAfterRevocation);
+      await tree.store.issue({ gateId: "gate", epoch: 1, credentialCommitment: field(3), credentialSalt: field(9), expiresAt: expiry, expectedRoot: tree.root(), publishRoot: tree.publishRoot });
+      await expect(witness(field(1))).resolves.toBeNull();
+    });
+
+    it("finishes an interrupted revocation without publishing again", async () => {
+      const tree = await treeWithTwoCredentials();
+      let published = "";
+      await expect(tree.store.revoke({ gateId: "gate", revocationHash: tree.revoked.revocationHash, contractRoot: tree.root(), publishRoot: async (next) => { published = next; throw new Error("connection lost after publishing"); } })).rejects.toThrow("connection lost");
+      const publishRoot = async () => { throw new Error("must not publish twice"); };
+      await expect(tree.store.revoke({ gateId: "gate", revocationHash: tree.revoked.revocationHash, contractRoot: published, publishRoot })).resolves.toBe("revoked");
+    });
+
+    it("refuses an unknown credential or a tree that does not match the contract", async () => {
+      const tree = await treeWithTwoCredentials();
+      await expect(tree.store.revoke({ gateId: "other", revocationHash: tree.revoked.revocationHash, contractRoot: tree.root(), publishRoot: tree.publishRoot })).resolves.toBe("not_found");
+      await expect(tree.store.revoke({ gateId: "gate", revocationHash: tree.revoked.revocationHash, contractRoot: field(5), publishRoot: tree.publishRoot })).rejects.toThrow("out of sync");
+      await expect(tree.store.revocationHashes("gate")).resolves.toHaveLength(2);
+    });
+  });
 });

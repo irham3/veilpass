@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       credentialSalt: parsed.data.credentialSalt,
       expiresAt,
       expectedRoot: policy.credentialRoot,
-      publishRoot: async (root) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, newRoot: root }),
+      publishRoot: async (newRoot, currentRoot) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, currentRoot, newRoot }),
     });
   } catch (error) {
     const stage = error instanceof CredentialTreeIssueError ? error.stage : "unknown";

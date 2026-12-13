@@ -79,7 +79,7 @@ describe("POST /api/proof/simulate", () => {
         issuerSignature: Buffer.from("signature").toString("base64"),
         ...overrides.credential,
       },
-      derived: { privateAppId: "6".repeat(64), loginNullifier: "7".repeat(64), revocationHash: "5".repeat(64) },
+      derived: { privateAppId: "6".repeat(64), loginNullifier: "7".repeat(64) },
     };
   }
 
@@ -153,7 +153,6 @@ describe("POST /api/proof/simulate", () => {
         origin,
         gateId: "premium-holder",
         epoch: 1,
-        credentialCommitment: "1".repeat(64),
         privateAppId: payload.derived.privateAppId,
         loginNullifier: payload.derived.loginNullifier,
       }),

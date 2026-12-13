@@ -14,7 +14,7 @@ import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { fieldHexFromDigest } from "@/packages/shared/src/field";
 import { z } from "zod";
 
-const schema = z.object({ challenge: challengeResponseSchema, credential: issuedCredentialSchema, derived: z.object({ privateAppId: z.string().min(1).max(256), loginNullifier: z.string().min(1).max(256), revocationHash: z.string().min(1).max(256) }).strict() }).strict();
+const schema = z.object({ challenge: challengeResponseSchema, credential: issuedCredentialSchema, derived: z.object({ privateAppId: z.string().min(1).max(256), loginNullifier: z.string().min(1).max(256) }).strict() }).strict();
 
 export async function POST(request: NextRequest) {
   const id = requestId();
@@ -36,6 +36,6 @@ export async function POST(request: NextRequest) {
   const challengeHash = fieldHexFromDigest(createHash("sha256").update(Buffer.from(challenge.challenge, "base64url")).digest());
   const proofCreatedAt = new Date().toISOString();
   const proofExpiresAt = new Date(Math.min(Date.parse(challenge.expiresAt), Date.now() + 5 * 60_000)).toISOString();
-  const proof = createSimulatedProof({ challengeId: challenge.challengeId, key, publicInputs: { gateId: challenge.gateId, epoch: policy.epoch, origin: challenge.origin, challengeHash, credentialCommitment: credential.commitment, credentialRoot: policy.credentialRoot, privateAppId: derived.privateAppId, loginNullifier: derived.loginNullifier, revocationHash: derived.revocationHash, proofCreatedAt, proofExpiresAt } });
+  const proof = createSimulatedProof({ challengeId: challenge.challengeId, key, publicInputs: { gateId: challenge.gateId, epoch: policy.epoch, origin: challenge.origin, challengeHash, credentialRoot: policy.credentialRoot, privateAppId: derived.privateAppId, loginNullifier: derived.loginNullifier, proofCreatedAt, proofExpiresAt } });
   return NextResponse.json(proof, { headers: { "Cache-Control": "no-store" } });
 }

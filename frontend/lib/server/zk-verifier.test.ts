@@ -49,21 +49,21 @@ describe("pinned Noir verifier", () => {
       let root = await hash([commitment, gateIdHash, "01".padStart(64, "0"), fieldHexFromBytes(numberBytes(expiry)), leafNonce, revocationHash]);
       for (let index = 0; index < 16; index += 1) root = await hash([root, "00".repeat(32)]);
       const privateAppId = await hash([subjectSecret, gateIdHash, originHash]);
-      const loginNullifier = await hash([subjectSecret, challengeHash]);
+      const loginNullifier = await hash([Buffer.from("veilpass-nullifier").toString("hex").padStart(64, "0"), subjectSecret, challengeHash, originHash]);
       const noir = new Noir(circuit as never);
       await noir.init();
       const execution = await noir.execute({
-        subject_secret: fieldHexToNoir(subjectSecret), credential_salt: fieldHexToNoir(credentialSalt), credential_expiry: expiry, leaf_nonce: fieldHexToNoir(leafNonce), merkle_path: Array.from({ length: 16 }, () => fieldHexToNoir("00".repeat(32))), path_is_right: Array.from({ length: 16 }, () => false), credential_commitment: fieldHexToNoir(commitment), credential_root: fieldHexToNoir(root), gate_id_hash: fieldHexToNoir(gateIdHash), epoch, normalized_origin_hash: fieldHexToNoir(originHash), challenge_hash: fieldHexToNoir(challengeHash), proof_expiry: seconds(proofExpiresAt), current_time: seconds(proofCreatedAt), private_app_id: fieldHexToNoir(privateAppId), login_nullifier: fieldHexToNoir(loginNullifier), revocation_hash: fieldHexToNoir(revocationHash),
+        subject_secret: fieldHexToNoir(subjectSecret), credential_salt: fieldHexToNoir(credentialSalt), credential_expiry: expiry, leaf_nonce: fieldHexToNoir(leafNonce), merkle_path: Array.from({ length: 16 }, () => fieldHexToNoir("00".repeat(32))), path_is_right: Array.from({ length: 16 }, () => false), credential_root: fieldHexToNoir(root), gate_id_hash: fieldHexToNoir(gateIdHash), epoch, normalized_origin_hash: fieldHexToNoir(originHash), challenge_hash: fieldHexToNoir(challengeHash), proof_expiry: seconds(proofExpiresAt), current_time: seconds(proofCreatedAt), private_app_id: fieldHexToNoir(privateAppId), login_nullifier: fieldHexToNoir(loginNullifier), revocation_hash: fieldHexToNoir(revocationHash),
       });
       const generated = await new UltraHonkBackend(circuit.bytecode, api).generateProof(execution.witness);
       const verificationKey = new Uint8Array(await readFile(join(process.cwd(), "public", "proof", "veilpass_membership.vk")));
       expect(await new UltraHonkVerifierBackend(api).verifyProof({ ...generated, verificationKey })).toBe(true);
-      const expected = [commitment, root, gateIdHash, u64ToFieldHex(epoch), originHash, challengeHash, u64ToFieldHex(seconds(proofExpiresAt)), u64ToFieldHex(seconds(proofCreatedAt)), privateAppId, loginNullifier, revocationHash];
+      const expected = [root, gateIdHash, u64ToFieldHex(epoch), originHash, challengeHash, u64ToFieldHex(seconds(proofExpiresAt)), u64ToFieldHex(seconds(proofCreatedAt)), privateAppId, loginNullifier];
       expect(generated.publicInputs).toEqual(expected.map((value) => `0x${value}`));
       const proofResult = {
         challengeId: issuedChallenge.challengeId,
         proof: Buffer.from(generated.proof).toString("base64"),
-        publicInputs: { gateId, epoch, origin, challengeHash, credentialCommitment: commitment, credentialRoot: root, privateAppId, loginNullifier, revocationHash, proofCreatedAt, proofExpiresAt },
+        publicInputs: { gateId, epoch, origin, challengeHash, credentialRoot: root, privateAppId, loginNullifier, proofCreatedAt, proofExpiresAt },
       };
       await expect(verifyNoirMembershipProof(proofResult)).resolves.toBe(true);
       await expect(verifyNoirMembershipProof({ ...proofResult, publicInputs: { ...proofResult.publicInputs, origin: "http://app-b.localhost:3000" } })).resolves.toBe(false);
@@ -72,7 +72,7 @@ describe("pinned Noir verifier", () => {
         expectedOrigin: origin,
         expectedGateId: gateId,
         store,
-        policy: { active: true, epoch, credentialRoot: root, isRevoked: async () => false },
+        policy: { active: true, epoch, credentialRoot: root },
         verifyProof: verifyNoirMembershipProof,
         now: () => now,
         requestId: "real-proof-test",
@@ -82,7 +82,6 @@ describe("pinned Noir verifier", () => {
       await expect(verify()).resolves.toMatchObject({ ok: false, error: "CHALLENGE_SPENT" });
       await expect(verify({ expectedOrigin: "http://app-b.localhost:3000" })).resolves.toMatchObject({ ok: false, error: "ORIGIN_MISMATCH" });
       await expect(verify({ now: () => now + 121_000 })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_EXPIRED" });
-      await expect(verify({ policy: { active: true, epoch, credentialRoot: root, isRevoked: async () => true } })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_REVOKED" });
     } finally {
       await api.destroy();
     }

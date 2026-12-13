@@ -21,6 +21,5 @@ export async function getGatePolicy(gateId) {
     epoch: gate.epoch,
     owner: gate.owner,
     credentialRoot: Buffer.from(gate.credential_root).toString("hex"),
-    isRevoked: (revocationHash) => read("is_revoked", nativeToScVal(gateId), nativeToScVal(Buffer.from(revocationHash, "hex"))),
   };
 }

@@ -2,6 +2,24 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [0.3.0] - Unreleased
+
+### Privacy fix (breaking)
+
+- Two hosts that compared request bodies could match the same holder, although `privateAppId` differs per origin. The credential commitment and revocation hash are now private circuit inputs, and the login nullifier includes the origin.
+- The proof always expires with the host's challenge. The login page refuses a challenge valid for more than 10 minutes, which could otherwise reveal the credential's own expiry. `proofCreatedAt` is rounded down to the second.
+- `publicInputsSchema` no longer has `credentialCommitment` and `revocationHash`, and `GatePolicy.isRevoked` is gone. Versions 0.2.x and 0.3.x reject each other's payloads, so upgrade `@veilpass/shared`, `@veilpass/sdk`, `@veilpass/server` and the three files in `proof/` together.
+- Existing credentials and private app IDs keep working. Nobody needs to enroll again.
+
+### Revocation
+
+- `npm run credential:revoke` removes a credential from the gate's tree and publishes the new root. The contract's `revoke` list is no longer read, and the dashboard form for it is gone. The command loads no `.env` file: set the target's `DATABASE_URL`, `VEILPASS_GATE_OWNER_SECRET` and public contract variables in the shell, so it cannot reach production by accident.
+- Operators upgrading from 0.2.x must run `npm run credential:revoke -- --gate <gate> --from-contract` before deploying. Otherwise credentials revoked through the contract work again.
+
+### Packages
+
+- `@veilpass/shared/network` exports Testnet and Mainnet settings, re-exported by the SDK and server packages.
+
 ## [Unreleased]
 
 ### Gate dashboard

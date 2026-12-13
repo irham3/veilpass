@@ -110,13 +110,13 @@ Start a new login for an expired or spent challenge. For `SERVICE_UNAVAILABLE`, 
 4. The SDK checks popup origin, window source, state, and strict payload schema, then posts the proof to the host's `POST /api/verify`.
 5. The host server verifies the proof and returns the minimized result. The host API—not the browser SDK—must bind a server session to the verified result.
 
-The host does not receive the wallet address in the verification payload or success result. The host's verification endpoint **does receive the raw proof and public inputs**, including the credential commitment/root, login nullifier, revocation hash, challenge digest, origin, and timestamps. Treat the full body as sensitive transient data: disable request-body logging, tracing capture, analytics, and error-report attachment; never persist it. The issuer sees the address during enrollment. IP, browser/device fingerprint, timing, issuer knowledge, and later chain activity are outside the privacy boundary.
+The host does not receive the wallet address in the verification payload or success result. The host's verification endpoint **does receive the raw proof and public inputs**, including the credential root, login nullifier, challenge digest, origin, and timestamps. Treat the full body as sensitive transient data: disable request-body logging, tracing capture, analytics, and error-report attachment; never persist it. The issuer sees the address during enrollment. IP, browser/device fingerprint, timing, issuer knowledge, and later chain activity are outside the privacy boundary.
 
 ## Security checklist for host integrators
 
 - Bind the configured HTTPS host origin and allowed gate on the server; do not trust an arbitrary body/header origin.
 - Use unpredictable one-use challenges with short expiry, bind challenge to origin and gate, and consume challenge plus nullifier atomically across concurrent requests.
-- Re-check active contract root, epoch, expiry, revocation, and proof validity server-side on every attempt.
+- Re-check active contract root, epoch, expiry, and proof validity server-side on every attempt.
 - Use the exact pinned production verification key. Do not accept `simulated.ts`, `/api/proof/simulate`, or a browser-only eligibility verdict.
 - Reject unknown fields, oversized bodies, wrong content types, and cross-origin requests. Apply rate limits to challenge issuance and verification.
 - Set your own opaque session cookie only after server verification; use `Secure`, `HttpOnly`, an appropriate `SameSite`, path, and expiry.

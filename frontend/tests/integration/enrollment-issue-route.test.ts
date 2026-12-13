@@ -198,8 +198,8 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
       gateId: input.gateId,
       issuerPublicKey: input.issuerPublicKey,
     } as never));
-    issueCredential.mockImplementationOnce(async (input: { publishRoot: (root: string) => Promise<void> }) => {
-      await input.publishRoot("1".repeat(64));
+    issueCredential.mockImplementationOnce(async (input: { publishRoot: (newRoot: string, currentRoot: string) => Promise<void> }) => {
+      await input.publishRoot("1".repeat(64), "0".repeat(64));
       return { credentialRoot: "1".repeat(64), leafNonce: "3".repeat(64), revocationHash: "4".repeat(64) };
     });
     const wallet = Keypair.random();
@@ -207,7 +207,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     const signedCredential = await response.json();
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(publishCredentialRoot).toHaveBeenCalledWith({ gateId: "premium-holder", expectedEpoch: 1, newRoot: "1".repeat(64) });
+    expect(publishCredentialRoot).toHaveBeenCalledWith({ gateId: "premium-holder", expectedEpoch: 1, currentRoot: "0".repeat(64), newRoot: "1".repeat(64) });
     expect(Keypair.fromPublicKey(signedCredential.issuerPublicKey).verify(
       createHash("sha256").update("canonical-credential").digest(),
       Buffer.from(signedCredential.issuerSignature, "base64"),

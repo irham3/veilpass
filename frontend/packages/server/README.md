@@ -33,7 +33,6 @@ type GatePolicy = {
   epoch: number;
   credentialRoot: string;
   owner?: string;
-  isRevoked?: (revocationHash: string) => Promise<boolean>;
 };
 
 type ProofVerifier = (proofResult: ProofResult) => Promise<boolean> | boolean;
@@ -91,11 +90,10 @@ The verifier performs these checks before returning success:
 2. Normalized exact expected origin and expected gate ID.
 3. Proof creation time (with a limited five-minute future clock-skew allowance) and proof expiry.
 4. Active gate, matching epoch, and credential root.
-5. Optional per-credential revocation lookup.
-6. Your `verifyProof` callback, which must perform actual cryptographic verification using the pinned verification key for the deployed circuit.
-7. `store.consume`, which must atomically bind and consume the challenge and nullifier.
+5. Your `verifyProof` callback, which must perform actual cryptographic verification using the pinned verification key for the deployed circuit.
+6. `store.consume`, which must atomically bind and consume the challenge and nullifier.
 
-The function does not itself query a chain. `GatePolicy` must come from a trusted current policy source and must fail closed if the policy read fails or is stale. Set `active: false` when the whole gate is disabled; implement `isRevoked` against current trusted revocation state for every production gate that permits credential-level revocation. If the callback is omitted, this primitive does not detect per-credential revocations. Do not derive policy or expected origin from untrusted proof inputs.
+The function does not itself query a chain. `GatePolicy` must come from a trusted current policy source and must fail closed if the policy read fails or is stale. Set `active: false` when the whole gate is disabled. Read the root from the chain on every login: revoking a credential publishes a new root, so a cached root keeps accepting revoked credentials. Do not derive policy or expected origin from untrusted proof inputs.
 
 ## Critical persistence contract
 
@@ -141,7 +139,7 @@ Failures resolve to `{ ok: false, error, requestId }`; they are not thrown by `v
 
 ## Privacy boundary
 
-The successful response contains eligibility and origin-scoped identity fields; it excludes the Stellar wallet address. The host's verification endpoint still receives proof bytes and public inputs, including the commitment, root, nullifier, revocation hash, and challenge binding. Treat these as sensitive transient values and do not persist, log, attach to traces, or expose them to browser application code. VeilPass does not hide IP address, timing, browser/device fingerprint, issuer-side enrollment knowledge, or later on-chain activity.
+The successful response contains eligibility and origin-scoped identity fields; it excludes the Stellar wallet address. The host's verification endpoint still receives proof bytes and public inputs, including the root, private app ID, nullifier, and challenge binding. Treat these as sensitive transient values and do not persist, log, attach to traces, or expose them to browser application code. VeilPass does not hide IP address, timing, browser/device fingerprint, issuer-side enrollment knowledge, or later on-chain activity.
 
 ## Compatibility, testing, and release
 

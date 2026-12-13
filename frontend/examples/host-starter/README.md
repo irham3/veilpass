@@ -25,7 +25,7 @@ Open http://localhost:3000. If you have not enrolled yet, use the Enroll link on
 | --- | --- |
 | `server.mjs` | `POST /api/challenges`, `POST /api/verify`, `GET /api/session`. Only the exact `HOST_ORIGIN` may call the POST routes. |
 | `lib/store.mjs` | Issues challenges and spends challenge and nullifier in one Postgres transaction, so a proof cannot be replayed. |
-| `lib/policy.mjs` | Reads the gate root, epoch and revocation state from the Soroban contract. If the read fails, login fails closed. |
+| `lib/policy.mjs` | Reads the gate root and epoch from the Soroban contract. A revoked credential is no longer under the root. If the read fails, login fails closed. |
 | `lib/zk.mjs` | Verifies the UltraHonk proof against the pinned key in `proof/`. |
 | `lib/session.mjs` | A signed, HttpOnly cookie holding the scoped ID. |
 | `src/client.js` | The browser side: `@veilpass/sdk` `login()` from a click. |

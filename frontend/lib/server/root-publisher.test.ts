@@ -15,7 +15,7 @@ import { publishCredentialRoot } from "./root-publisher";
 const owner = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9));
 const root = "1".repeat(64);
 const initialRoot = "0".repeat(64);
-const input = { gateId: "premium-holder", expectedEpoch: 1, newRoot: root };
+const input = { gateId: "premium-holder", expectedEpoch: 1, currentRoot: initialRoot, newRoot: root };
 const state = (credentialRoot: string, epoch = 1, publicKey = owner.publicKey()) => ({
   owner: publicKey,
   epoch,
@@ -42,7 +42,7 @@ describe("gate root publisher", () => {
     expect(readGateState).toHaveBeenCalledTimes(2);
   });
 
-  it("does not send a transaction when config, ownership, or epoch is wrong", async () => {
+  it("does not send a transaction when config, ownership, epoch, or current root is wrong", async () => {
     vi.stubEnv("VEILPASS_GATE_OWNER_SECRET", "");
     await expect(publishCredentialRoot(input)).rejects.toThrow("not configured");
     vi.stubEnv("VEILPASS_GATE_OWNER_SECRET", owner.secret());
@@ -52,6 +52,9 @@ describe("gate root publisher", () => {
 
     readGateState.mockReset().mockResolvedValue(state(initialRoot, 2));
     await expect(publishCredentialRoot(input)).rejects.toThrow("epoch changed");
+
+    readGateState.mockReset().mockResolvedValue(state("2".repeat(64)));
+    await expect(publishCredentialRoot(input)).rejects.toThrow("root changed");
     expect(updateRoot).not.toHaveBeenCalled();
   });
 

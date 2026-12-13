@@ -62,7 +62,7 @@ Origins must be absolute HTTP(S) URLs without credentials, wildcard hostnames, p
 
 ## Proof request data is sensitive
 
-`proofResultSchema` validates the payload sent from the hosted login to the **host's** `POST /api/verify` endpoint. It includes proof bytes and public inputs such as gate, epoch, origin, challenge hash, credential commitment/root, private app ID, one-time login nullifier, revocation hash, and timestamps. The schema excludes the wallet address, but these proof/public-input values are still sensitive and may be linkable within their documented scope. Do not log, persist, trace, or attach the request body to analytics or error reporting.
+`proofResultSchema` validates the payload sent from the hosted login to the **host's** `POST /api/verify` endpoint. It includes proof bytes and public inputs such as gate, epoch, origin, challenge hash, credential root, private app ID, one-time login nullifier, and timestamps. The schema excludes the wallet address, the credential commitment and the revocation hash. Since 0.3.0 no public input repeats across apps for the same holder, so cooperating hosts cannot match users by comparing proof data. They may still correlate logins by IP address, timing or browser fingerprint. The values are still sensitive. Do not log, persist, trace, or attach the request body to analytics or error reporting.
 
 The successful result deliberately omits the proof and those public inputs. It does not claim to hide IP address, timing, browser/device fingerprint, issuer-side enrollment knowledge, or later on-chain activity.
 
