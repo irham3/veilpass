@@ -56,7 +56,9 @@ describe("PostgreSQL credential Merkle tree", () => {
   it("locks a gate, publishes before persisting, returns the witness, and reloads it", async () => {
     const persistedNodes: Array<{ level: number; node_index: number; node_value: string }> = [];
     txUnsafe.mockImplementation(async (query: string, params: unknown[]) => {
-      if (query.includes("credential_tree_nodes")) persistedNodes.push({ level: Number(params[1]), node_index: Number(params[2]), node_value: String(params[3]) });
+      if (query.includes("credential_tree_nodes")) {
+        for (let at = 1; at < params.length; at += 3) persistedNodes.push({ level: Number(params[at]), node_index: Number(params[at + 1]), node_value: String(params[at + 2]) });
+      }
       return [];
     });
     sql.unsafe.mockImplementation(async (query: string) => query.includes("credential_tree_nodes") ? persistedNodes : []);
@@ -71,6 +73,10 @@ describe("PostgreSQL credential Merkle tree", () => {
     expect(txUnsafe.mock.calls.at(-1)?.[0]).toContain("credential_merkle_credentials");
     expect(connectionUnsafe.mock.calls.at(-1)?.[0]).toContain("pg_advisory_unlock");
     expect(sql.connection.release).toHaveBeenCalledOnce();
+
+    // One statement for the leaf-to-root path. Writing nodes one by one took minutes against a remote database.
+    expect(txUnsafe).toHaveBeenCalledTimes(2);
+    expect(persistedNodes.map((node) => node.level)).toEqual(Array.from({ length: CREDENTIAL_TREE_DEPTH + 1 }, (_, level) => level));
 
     const [credentialInsert] = txUnsafe.mock.calls.at(-1)!;
     const values = txUnsafe.mock.calls.at(-1)![1] as unknown[];
@@ -142,7 +148,7 @@ describe("PostgreSQL credential Merkle tree", () => {
     await expect(store.revoke(input)).resolves.toBe("revoked");
     expect(connectionUnsafe.mock.calls[0][0]).toContain("pg_advisory_lock");
     expect(publishRoot).toHaveBeenCalledExactlyOnceWith(`${"00".repeat(31)}01`, top.node_value);
-    expect(txUnsafe.mock.calls.some(([, values]) => JSON.stringify(values) === JSON.stringify(["premium-holder", 0, 0, "00".repeat(32)]))).toBe(true);
+    expect(txUnsafe.mock.calls[0][1].slice(0, 4)).toEqual(["premium-holder", 0, 0, "00".repeat(32)]);
 
     publishRoot.mockClear();
     sql.begin.mockRejectedValueOnce(new Error("database write failed"));

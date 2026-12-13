@@ -263,7 +263,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       // using the pool client for the short atomic persistence transaction.
       await this.sql.begin(async (tx) => {
         await writeLeaf(nodes, leafIndex, leaf);
-        await saveNodes(tx, input.gateId, nodes);
+        await saveLeafPath(tx, input.gateId, nodes, leafIndex);
         await tx.unsafe(
           "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, credential_salt, leaf_nonce, revocation_hash, leaf_index, credential_root) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
           [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), canonicalFieldHex(input.credentialSalt), leafNonce, revocationHash, leafIndex, witness.credentialRoot],
@@ -303,7 +303,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       if (!record) return "not_found";
       const nodes = await loadNodes(connection, input.gateId);
       if (!await publishZeroedLeaf(nodes, record.leaf_index, input)) return "already_revoked";
-      await this.sql.begin(async (tx) => saveNodes(tx, input.gateId, nodes));
+      await this.sql.begin(async (tx) => saveLeafPath(tx, input.gateId, nodes, record.leaf_index));
       return "revoked";
     } finally {
       if (locked) await connection.unsafe("select pg_advisory_unlock(hashtext($1))", [input.gateId]).catch(() => undefined);
@@ -340,14 +340,22 @@ async function loadNodes(sql: { unsafe: ReturnType<typeof postgres>["unsafe"] },
   return new Map(rows.map((row) => [nodeKey(row.level, row.node_index), canonicalFieldHex(row.node_value)]));
 }
 
-async function saveNodes(sql: { unsafe: ReturnType<typeof postgres>["unsafe"] }, gateId: string, nodes: NodeMap): Promise<void> {
-  for (const [key, value] of nodes) {
-    const [level, index] = key.split(":").map(Number);
-    await sql.unsafe(
-      "insert into veilpass.credential_tree_nodes (gate_id, level, node_index, node_value) values ($1, $2, $3, $4) on conflict (gate_id, level, node_index) do update set node_value = excluded.node_value",
-      [gateId, level, index, value],
-    );
+/**
+ * Saves the nodes from a leaf up to the root, the only ones a leaf change touches. A single statement
+ * keeps the gap between publishing a root and storing it short, however large the tree is.
+ */
+async function saveLeafPath(sql: { unsafe: ReturnType<typeof postgres>["unsafe"] }, gateId: string, nodes: NodeMap, leafIndex: number): Promise<void> {
+  const params: Array<string | number> = [gateId];
+  const rows: string[] = [];
+  for (let level = 0; level <= CREDENTIAL_TREE_DEPTH; level += 1) {
+    const index = Math.floor(leafIndex / 2 ** level);
+    const last = params.push(level, index, nodeValue(nodes, level, index));
+    rows.push(`($1, $${last - 2}, $${last - 1}, $${last})`);
   }
+  await sql.unsafe(
+    `insert into veilpass.credential_tree_nodes (gate_id, level, node_index, node_value) values ${rows.join(", ")} on conflict (gate_id, level, node_index) do update set node_value = excluded.node_value`,
+    params,
+  );
 }
 
 async function deterministicGateIdHash(gateId: string): Promise<string> {
