@@ -2,7 +2,7 @@
 
 Server-side proof-verification policy primitive for host applications integrating VeilPass. The library checks a submitted proof result against explicit host-owned origin/gate policy, a challenge-store callback, and a proof-verifier callback. It does **not** connect to PostgreSQL, issue challenges, read Soroban, load a verification key, configure rate limits, or create application sessions for you.
 
-> **Product scope:** This package targets VeilPass's Stellar Testnet deployment and is not a mainnet security certification. It remains a verification primitive rather than a turnkey auth server: host applications must provide secure database, chain-policy, verifier-key, HTTP, abuse-control, and session adapters. Check [npm version history](https://www.npmjs.com/package/@veilpass/server?activeTab=versions) for the current published patch.
+> **Product scope:** This package verifies logins for gates on Stellar Testnet and Mainnet. The Mainnet release is a beta. It has not had a formal security audit. It remains a verification primitive rather than a turnkey auth server: host applications must provide secure database, chain-policy, verifier-key, HTTP, abuse-control, and session adapters. Check [npm version history](https://www.npmjs.com/package/@veilpass/server?activeTab=versions) for the current published patch.
 
 ## Install
 
@@ -82,6 +82,8 @@ import { resolveStellarNetwork } from "@veilpass/server";
 const network = resolveStellarNetwork(process.env.STELLAR_NETWORK, process.env.STELLAR_RPC_URL);
 ```
 
+A Soroban RPC simulates a read for any caller. Compare the `passphrase` from its `getNetwork` method with `network.passphrase` before you trust a policy. [Testnet and Mainnet](https://veilpass.dev/docs/networks) lists the settings of both networks.
+
 ## What the verifier checks
 
 The verifier performs these checks before returning success:
@@ -131,7 +133,7 @@ For the SDK to work, the host serves both endpoints on the same origin as the pa
 - Return the safe `VerifyResult` union with `Cache-Control: no-store`.
 - On success only, create your own opaque server session and set a host-only `Secure`, `HttpOnly`, `SameSite=Lax` cookie with expiry no later than the proof.
 
-The current `0.2.x` browser SDK calls exactly `/api/challenges` and `/api/verify`; those paths are not configurable.
+The current `0.3.x` browser SDK calls exactly `/api/challenges` and `/api/verify`; those paths are not configurable.
 
 ## Error results
 

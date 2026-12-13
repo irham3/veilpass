@@ -38,7 +38,7 @@ User wallet
 
 VeilPass handles:
 
-- Freighter Testnet enrollment.
+- Freighter enrollment.
 - Stellar asset eligibility checks.
 - Issuer-signed credentials.
 - Origin-specific private app IDs.
@@ -248,6 +248,7 @@ Required production variables:
 VEILPASS_HOST_ORIGIN=
 VEILPASS_LOGIN_ORIGIN=
 NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN=
+# TESTNET, or PUBLIC for Mainnet. PUBLIC needs your own RPC URL.
 NEXT_PUBLIC_STELLAR_NETWORK=TESTNET
 NEXT_PUBLIC_STELLAR_RPC_URL=https://soroban-testnet.stellar.org
 NEXT_PUBLIC_VEILPASS_CONTRACT_ID=
@@ -290,6 +291,8 @@ Soroban workspace:
 ```text
 contracts/veilpass-gate
 ```
+
+VeilPass has no public Mainnet gate yet. The Mainnet release is a beta. It has not had a formal security audit. [Testnet and Mainnet](https://veilpass.dev/docs/networks) compares the settings and shows an XLM rule and an issued-asset rule.
 
 Current Testnet deployment:
 
@@ -468,9 +471,9 @@ veilpass/
 
 ## MVP Boundaries
 
-- Stellar Network.
+- Stellar only. The public service runs on Testnet. The Mainnet release is a beta. It has not had a formal security audit.
 - Freighter only.
-- Eligibility is based on the configured testnet asset and gate policy.
+- Eligibility is based on the configured asset and gate policy.
 - The enrollment issuer sees the wallet address.
 - The host verifier must not receive the wallet address.
 - The hosted login produces a local Noir/UltraHonk membership proof; the verifier uses the pinned VK.

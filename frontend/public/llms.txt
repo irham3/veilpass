@@ -28,6 +28,7 @@ The published `@veilpass/sdk` is a browser popup client, not a hosted backend. T
 
 - Home and privacy overview: https://veilpass.dev/
 - Full developer documentation: https://veilpass.dev/docs
+- Testnet and Mainnet settings: https://veilpass.dev/docs/networks
 - Quickstart and host prerequisites: https://veilpass.dev/docs/quickstart
 - Client SDK contract: https://veilpass.dev/docs/client
 - Server verifier and atomic-store contract: https://veilpass.dev/docs/server

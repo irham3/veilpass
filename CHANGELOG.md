@@ -27,6 +27,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ### Packages
 
+- The READMEs and a new [Testnet and Mainnet](https://veilpass.dev/docs/networks) docs page describe both networks.
 - `@veilpass/shared/network` exports Testnet and Mainnet settings, re-exported by the SDK and server packages.
 
 ## [Unreleased]
