@@ -19,8 +19,8 @@ it("publishes the revoked root against the live root and epoch", async () => {
   await expect(revokeCredential("gate", "aa")).resolves.toBe("revoked");
   const input = revoke.mock.calls[0][0];
   expect(input).toMatchObject({ gateId: "gate", revocationHash: "aa", contractRoot: "0102" });
-  await input.publishRoot("new-root");
-  expect(publishCredentialRoot).toHaveBeenCalledWith({ gateId: "gate", expectedEpoch: 4, newRoot: "new-root" });
+  await input.publishRoot("new-root", "0102");
+  expect(publishCredentialRoot).toHaveBeenCalledWith({ gateId: "gate", expectedEpoch: 4, currentRoot: "0102", newRoot: "new-root" });
 });
 
 it("removes only credentials the contract lists as revoked", async () => {

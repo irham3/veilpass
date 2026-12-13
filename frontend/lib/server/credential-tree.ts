@@ -26,7 +26,7 @@ export type CredentialTreeIssueInput = {
   expiresAt: string;
   expectedRoot: string;
   /** Publish exactly this proposed root before the issuer makes it usable. */
-  publishRoot: (root: string) => Promise<void>;
+  publishRoot: (newRoot: string, currentRoot: string) => Promise<void>;
 };
 
 /** A safe, server-log-only marker for the exact durable issuance step that failed. */
@@ -42,7 +42,7 @@ export type CredentialRevokeInput = {
   revocationHash: string;
   /** The root the contract holds now. */
   contractRoot: string;
-  publishRoot: (root: string) => Promise<void>;
+  publishRoot: (newRoot: string, currentRoot: string) => Promise<void>;
 };
 export type CredentialRevokeResult = "revoked" | "already_revoked" | "not_found";
 
@@ -130,7 +130,7 @@ async function publishZeroedLeaf(nodes: NodeMap, leafIndex: number, { contractRo
   const revokedRoot = nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0);
   if (revokedRoot === liveRoot) return true;
   if (treeRoot !== liveRoot) throw new Error("Credential tree is out of sync with the contract root");
-  await publishRoot(revokedRoot);
+  await publishRoot(revokedRoot, liveRoot);
   return true;
 }
 
@@ -182,7 +182,7 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
         revocationHash,
       });
       const witness = await merkleWitnessForLeaf(nodes, leafIndex, leaf);
-      await input.publishRoot(witness.credentialRoot);
+      await input.publishRoot(witness.credentialRoot, input.expectedRoot);
       await writeLeaf(nodes, leafIndex, leaf);
       this.nodesByGate.set(input.gateId, nodes);
       const record: CredentialRecord = { ...witness, leafNonce, revocationHash, credentialCommitment: canonicalFieldHex(input.credentialCommitment), credentialSalt: canonicalFieldHex(input.credentialSalt), expiresAt: input.expiresAt, epoch: input.epoch };
@@ -237,6 +237,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
     // open across the network boundary: managed Postgres services can abort an
     // idle transaction and leave the client with a generic issuance failure.
     let stage = "reserve_connection";
+    let publishedRoot = "";
     let connection: Awaited<ReturnType<typeof this.sql.reserve>> | undefined;
     let locked = false;
     try {
@@ -254,7 +255,8 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       const leaf = await credentialLeaf({ credentialCommitment: input.credentialCommitment, gateIdHash: await deterministicGateIdHash(input.gateId), epoch: input.epoch, credentialExpirySeconds: expirySeconds(input.expiresAt), leafNonce, revocationHash });
       const witness = await merkleWitnessForLeaf(nodes, leafIndex, leaf);
       stage = "publish_contract_root";
-      await input.publishRoot(witness.credentialRoot);
+      await input.publishRoot(witness.credentialRoot, input.expectedRoot);
+      publishedRoot = witness.credentialRoot;
       stage = "persist_tree";
       // `reserve()` returns a dedicated query connection, not the postgres.js
       // client API that owns `.begin()`. Keep its session-level gate lock while
@@ -276,7 +278,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       if (stage === "persist_tree") {
         stage = "rollback_contract_root";
         try {
-          await input.publishRoot(canonicalFieldHex(input.expectedRoot));
+          await input.publishRoot(canonicalFieldHex(input.expectedRoot), publishedRoot);
           stage = "persist_tree";
         } catch {
           // The stage marker below intentionally records the more serious

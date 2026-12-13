@@ -101,7 +101,7 @@ describe("PostgreSQL credential Merkle tree", () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     sql.begin.mockRejectedValueOnce(new Error("database write failed"));
     await expect(store.issue(issueInput)).rejects.toMatchObject({ name: "CredentialTreeIssueError", stage: "persist_tree", reason: "database write failed" });
-    expect(issueInput.publishRoot).toHaveBeenNthCalledWith(2, issueInput.expectedRoot);
+    expect(issueInput.publishRoot).toHaveBeenNthCalledWith(2, issueInput.expectedRoot, expect.stringMatching(/^[0-9a-f]{64}$/));
     expect(connectionUnsafe.mock.calls.at(-1)?.[0]).toContain("pg_advisory_unlock");
     expect(sql.connection.release).toHaveBeenCalledOnce();
 
@@ -141,7 +141,7 @@ describe("PostgreSQL credential Merkle tree", () => {
     const input = { gateId: "premium-holder", revocationHash: `${"00".repeat(31)}07`, contractRoot: top.node_value, publishRoot };
     await expect(store.revoke(input)).resolves.toBe("revoked");
     expect(connectionUnsafe.mock.calls[0][0]).toContain("pg_advisory_lock");
-    expect(publishRoot).toHaveBeenCalledExactlyOnceWith(`${"00".repeat(31)}01`);
+    expect(publishRoot).toHaveBeenCalledExactlyOnceWith(`${"00".repeat(31)}01`, top.node_value);
     expect(txUnsafe.mock.calls.some(([, values]) => JSON.stringify(values) === JSON.stringify(["premium-holder", 0, 0, "00".repeat(32)]))).toBe(true);
 
     publishRoot.mockClear();

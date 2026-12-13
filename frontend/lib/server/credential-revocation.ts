@@ -20,7 +20,7 @@ export async function revokeCredential(gateId: string, revocationHash: string): 
     gateId,
     revocationHash,
     contractRoot: Buffer.from(state.credential_root).toString("hex"),
-    publishRoot: (root) => publishCredentialRoot({ gateId, expectedEpoch: state.epoch, newRoot: root }),
+    publishRoot: (newRoot, currentRoot) => publishCredentialRoot({ gateId, expectedEpoch: state.epoch, currentRoot, newRoot }),
   });
 }
 
