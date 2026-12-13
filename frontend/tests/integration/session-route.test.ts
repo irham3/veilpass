@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cookieValue, readSession } = vi.hoisted(() => ({ cookieValue: vi.fn(), readSession: vi.fn() }));
+const { cookieValue, readSession, deleteSession } = vi.hoisted(() => ({ cookieValue: vi.fn(), readSession: vi.fn(), deleteSession: vi.fn() }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: cookieValue }) }));
-vi.mock("@/lib/server/session-store", () => ({ sessionStore: { read: readSession } }));
+vi.mock("@/lib/server/session-store", () => ({ sessionStore: { read: readSession, delete: deleteSession } }));
 
-import { GET } from "@/app/api/session/route";
+import { DELETE, GET } from "@/app/api/session/route";
 
 describe("GET /api/session", () => {
   beforeEach(() => {
@@ -29,5 +29,22 @@ describe("GET /api/session", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({ authenticated: false });
     expect(readSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/session", () => {
+  it("removes the stored session and expires the cookie", async () => {
+    cookieValue.mockReturnValue({ value: "opaque-token" });
+    const response = await DELETE();
+    expect(response.status).toBe(204);
+    expect(deleteSession).toHaveBeenCalledWith("opaque-token");
+    expect(response.headers.get("set-cookie")).toMatch(/^vp_session=;/);
+  });
+
+  it("succeeds without touching the store when nobody is signed in", async () => {
+    cookieValue.mockReturnValue(undefined);
+    deleteSession.mockReset();
+    expect((await DELETE()).status).toBe(204);
+    expect(deleteSession).not.toHaveBeenCalled();
   });
 });

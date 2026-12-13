@@ -29,6 +29,14 @@ class SessionStore {
     if (!value || value.expiresAtMs <= Date.now()) return null;
     return value;
   }
+  async delete(token: string): Promise<void> {
+    const digest = hash(token);
+    if (process.env.DATABASE_URL) {
+      const sql = postgres(process.env.DATABASE_URL, { max: 2, prepare: false });
+      await sql`delete from veilpass.demo_sessions where token_digest = ${digest}`;
+      await sql.end();
+    } else { this.sessions.delete(digest); }
+  }
 }
 
 function hash(token: string): string { return createHash("sha256").update(token).digest("hex"); }

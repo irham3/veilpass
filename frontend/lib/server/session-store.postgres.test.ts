@@ -42,6 +42,11 @@ describe("PostgreSQL host session adapter", () => {
 
     sql.mockResolvedValueOnce([]);
     await expect(sessionStore.read(token)).resolves.toBeNull();
+
+    sql.mockClear();
+    await sessionStore.delete(token);
+    expect(String(sql.mock.calls[0][0])).toContain("delete from veilpass.demo_sessions");
+    expect(sql.mock.calls[0]).not.toContain(token);
   });
 
   it("does not persist its singleton on a production serverless runtime", async () => {
