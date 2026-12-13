@@ -16,6 +16,11 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - `npm run credential:revoke` removes a credential from the gate's tree and publishes the new root. The contract's `revoke` list is no longer read, and the dashboard form for it is gone. The command loads no `.env` file: set the target's `DATABASE_URL`, `VEILPASS_GATE_OWNER_SECRET` and public contract variables in the shell, so it cannot reach production by accident.
 - Operators upgrading from 0.2.x must run `npm run credential:revoke -- --gate <gate> --from-contract` before deploying. Otherwise credentials revoked through the contract work again.
 
+### Host starter
+
+- `STELLAR_NETWORK` selects Testnet or Mainnet. The server does not start on `PUBLIC` without `STELLAR_RPC_URL`, or when the RPC serves the other network. `LOGIN_ORIGIN` is now required.
+- A request with malformed JSON no longer prints its body, which could contain a proof, to the log. The SDK now receives a readable error code.
+
 ### Packages
 
 - `@veilpass/shared/network` exports Testnet and Mainnet settings, re-exported by the SDK and server packages.
