@@ -131,4 +131,40 @@ describe("PostgreSQL credential Merkle tree", () => {
     await expect(store.issue(issueInput)).resolves.toMatchObject({ credentialRoot: `${"00".repeat(31)}01` });
     expect(sql.connection.release).toHaveBeenCalledOnce();
   });
+
+  it("revokes under the gate lock and leaves the published root in place when saving fails", async () => {
+    const leaf = { level: 0, node_index: 0, node_value: `${"00".repeat(31)}02` };
+    const top = { level: CREDENTIAL_TREE_DEPTH, node_index: 0, node_value: `${"00".repeat(31)}03` };
+    connectionUnsafe.mockImplementation(async (query: string) => query.includes("select leaf_index") ? [{ leaf_index: 0 }] : query.includes("credential_tree_nodes") ? [leaf, top] : []);
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    const publishRoot = vi.fn(async () => undefined);
+    const input = { gateId: "premium-holder", revocationHash: `${"00".repeat(31)}07`, contractRoot: top.node_value, publishRoot };
+    await expect(store.revoke(input)).resolves.toBe("revoked");
+    expect(connectionUnsafe.mock.calls[0][0]).toContain("pg_advisory_lock");
+    expect(publishRoot).toHaveBeenCalledExactlyOnceWith(`${"00".repeat(31)}01`);
+    expect(txUnsafe.mock.calls.some(([, values]) => JSON.stringify(values) === JSON.stringify(["premium-holder", 0, 0, "00".repeat(32)]))).toBe(true);
+
+    publishRoot.mockClear();
+    sql.begin.mockRejectedValueOnce(new Error("database write failed"));
+    connectionUnsafe.mockImplementationOnce(async () => []);
+    await expect(store.revoke(input)).rejects.toThrow("database write failed");
+    expect(publishRoot).toHaveBeenCalledOnce();
+    expect(connectionUnsafe.mock.calls.at(-1)?.[0]).toContain("pg_advisory_unlock");
+    expect(sql.connection.release).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports unknown and already revoked credentials without publishing", async () => {
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    const publishRoot = vi.fn(async () => undefined);
+    const input = { gateId: "premium-holder", revocationHash: `${"00".repeat(31)}07`, contractRoot: "00".repeat(32), publishRoot };
+    connectionUnsafe.mockRejectedValueOnce(new Error("lock unavailable"));
+    await expect(store.revoke(input)).rejects.toThrow("lock unavailable");
+    connectionUnsafe.mockImplementation(async (query: string) => query.includes("pg_advisory_unlock") ? Promise.reject(new Error("connection closed")) : []);
+    await expect(store.revoke(input)).resolves.toBe("not_found");
+    connectionUnsafe.mockImplementation(async (query: string) => query.includes("select leaf_index") ? [{ leaf_index: 0 }] : []);
+    await expect(store.revoke(input)).resolves.toBe("already_revoked");
+    expect(publishRoot).not.toHaveBeenCalled();
+    sql.unsafe.mockResolvedValueOnce([{ revocation_hash: "aa" }]);
+    await expect(store.revocationHashes("premium-holder")).resolves.toEqual(["aa"]);
+  });
 });

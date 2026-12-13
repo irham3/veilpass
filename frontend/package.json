@@ -32,6 +32,7 @@
     "proof:runtime": "node scripts/noir-runtime-check.mjs",
     "env:local": "node scripts/local-env.mjs",
     "env:validate": "node scripts/validate-runtime-env.mjs",
+    "credential:revoke": "tsup scripts/revoke-credentials.ts --format esm --out-dir node_modules/.cache/veilpass --silent && node --conditions=react-server node_modules/.cache/veilpass/revoke-credentials.mjs",
     "asset:issue": "node scripts/issue-testnet-asset.mjs",
     "asset:seed": "node scripts/seed-testnet-asset.mjs",
     "asset:liquidity": "node scripts/ensure-testnet-liquidity.mjs",
