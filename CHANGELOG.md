@@ -2,7 +2,7 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-13
 
 ### Privacy fix (breaking)
 
@@ -41,11 +41,9 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - The READMEs and a new [Testnet and Mainnet](https://veilpass.dev/docs/networks) docs page describe both networks.
 - `@veilpass/shared/network` exports Testnet and Mainnet settings, re-exported by the SDK and server packages.
 
-## [Unreleased]
-
 ### Gate dashboard
 
-- One form per operation with its own fields; create now takes a policy hash and a credential root separately, hex inputs start empty, and revocation needs an explicit confirmation.
+- One form per operation with its own fields; create now takes a policy hash and a credential root separately, hex inputs start empty.
 - Live status, copy and explorer links for on-chain values, an early wrong-owner check, and a refresh control.
 
 ### Fixed
