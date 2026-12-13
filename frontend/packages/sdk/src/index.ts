@@ -3,6 +3,11 @@ import { validatePopupMessage } from "./channel";
 
 export { resolveStellarNetwork, stellarNetworks, type StellarNetwork, type StellarNetworkName } from "@veilpass/shared";
 
+/** Long enough for a first-time visitor to enroll inside the login window before logging in. */
+const DEFAULT_TIMEOUT_MS = 600_000;
+/** The login window asks again after enrollment. By then the first challenge may have expired, so fetch a new one. */
+const CHALLENGE_REUSE_MS = 60_000;
+
 export class VeilPassError extends Error {
   constructor(public readonly code: string, message: string) { super(message); this.name = "VeilPassError"; }
 }
@@ -11,7 +16,7 @@ export class VeilPass {
   private readonly loginOrigin: string;
   constructor({ loginOrigin }: { loginOrigin: string }) { this.loginOrigin = normalizeOrigin(loginOrigin); }
 
-  async login({ gateId, timeoutMs = 120_000 }: { gateId: string; timeoutMs?: number }): Promise<VerifiedLogin> {
+  async login({ gateId, timeoutMs = DEFAULT_TIMEOUT_MS }: { gateId: string; timeoutMs?: number }): Promise<VerifiedLogin> {
     const createChallenge = async () => {
       const challengeResponse = await fetch("/api/challenges", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gateId }) });
       return challengeResponseSchema.parse(await challengeResponse.json());
@@ -34,8 +39,12 @@ export class VeilPass {
         window.clearTimeout(timeout);
         window.clearInterval(closedPoll);
       };
+      let challengeRequestedAt = 0;
       const sendChallenge = () => {
-        challengePromise ??= createChallenge();
+        if (!challengePromise || Date.now() - challengeRequestedAt > CHALLENGE_REUSE_MS) {
+          challengeRequestedAt = Date.now();
+          challengePromise = createChallenge();
+        }
         void challengePromise.then((challenge) => {
           if (!settled && !popup.closed) popup.postMessage({ type: "veilpass:challenge", state, challenge }, this.loginOrigin);
         }).catch((error) => {
