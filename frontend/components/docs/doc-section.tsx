@@ -13,7 +13,7 @@ function Table({ label, table }: { label: string; table: DocTable }) {
             <tr key={row[0]} className="border-t border-line-dark align-top">
               {row.map((cell, index) => index === 0
                 ? <th key={index} scope="row" className="px-4 py-2.5 font-medium text-paper-50">{cell}</th>
-                : <td key={index} className="px-4 py-2.5 text-paper-200">{cell}</td>)}
+                : <td key={index} className="min-w-32 px-4 py-2.5 text-paper-200 [overflow-wrap:anywhere]">{cell}</td>)}
             </tr>
           ))}
         </tbody>
