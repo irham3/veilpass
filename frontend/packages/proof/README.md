@@ -1,6 +1,6 @@
 # VeilPass proof package
 
-The production boundary is the Noir membership circuit under `circuits/membership`. It binds credential membership, gate epoch, normalized origin, challenge, expiry, private app ID, login nullifier, and revocation hash to one subject secret.
+The production boundary is the Noir membership circuit under `circuits/membership`. It binds credential membership, gate epoch, normalized origin, challenge, expiry, private app ID, and login nullifier to one subject secret. The credential commitment and revocation hash are private inputs, because a public value that stays the same across logins would let two hosts match a holder.
 
 The checked-in TypeScript `simulated.ts` adapter is only a deterministic integration fixture. It is forgeable and must never be presented as a zero-knowledge proof.
 

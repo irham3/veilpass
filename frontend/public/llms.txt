@@ -15,14 +15,14 @@ VeilPass is a Stellar Testnet MVP for origin-scoped, eligibility-gated login. It
 - The enrollment issuer sees the public Stellar wallet address and checks its eligibility during enrollment.
 - The host application does not receive that wallet address in the login result or proof request.
 - The host browser's SDK receives the proof message from the login popup and sends it to the host's own `POST /api/verify` route. The host server, reverse proxy, request logger, and observability tooling can therefore process the raw proof and public inputs transiently.
-- Public inputs include the gate, epoch, origin, challenge binding, credential commitment and root, private app ID, one-time login nullifier, revocation hash, and timestamps. These fields are sensitive and may be linkable within their intended scope. Never log, persist, trace, or attach the `/api/verify` body to analytics or support reports.
+- Public inputs include the gate, epoch, origin, challenge binding, credential root, private app ID, one-time login nullifier, and timestamps. These fields are sensitive. Since 0.3.0 no public input repeats across apps for the same holder, so cooperating hosts cannot match users by comparing proof data. They may still correlate logins by IP address, timing or browser fingerprint. Never log, persist, trace, or attach the `/api/verify` body to analytics or support reports.
 - A successful verifier result is minimized to `ok`, `eligible`, `privateAppId`, `gateId`, `epoch`, `origin`, and `expiresAt`; it excludes wallet address and proof data.
 - `privateAppId` is scoped to a credential, origin, and gate epoch. It is not global anonymous identity and may change after credential or policy rotation.
 - VeilPass does not hide IP address, timing, browser/device fingerprint, endpoint state, issuer-side enrollment knowledge, or later on-chain activity.
 
 ## Developer integration boundary
 
-The published `@veilpass/sdk` is a browser popup client, not a hosted backend. The current `0.2.x` API uses fixed same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`. An integrator must build these routes and provide exact-origin/gate policy, durable atomic challenge and nullifier consumption, current policy/root/revocation reads, a real pinned proof-verification callback, request size/rate limits, sensitive-data logging exclusions, and the host application's session. `@veilpass/server` supplies only a verifier primitive; it does not supply database, chain, HTTP, key-loading, or session adapters.
+The published `@veilpass/sdk` is a browser popup client, not a hosted backend. The current `0.3.x` API uses fixed same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`. An integrator must build these routes and provide exact-origin/gate policy, durable atomic challenge and nullifier consumption, current policy and root reads, a real pinned proof-verification callback, request size/rate limits, sensitive-data logging exclusions, and the host application's session. `@veilpass/server` supplies only a verifier primitive; it does not supply database, chain, HTTP, key-loading, or session adapters.
 
 ## Documentation
 

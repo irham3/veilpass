@@ -74,7 +74,7 @@ The production review path uses the three public origins:
 
 1. On the landing page, explain that the issuer sees the wallet address during enrollment, but the host does not receive it from the login verifier.
 2. Open the privacy model and threat model from the landing footer or the docs sidebar.
-3. State the limit accurately: the host's `/api/verify` receives a proof and public inputs, including commitment, root, challenge binding, login nullifier, and revocation hash. These are sensitive transient values; do not log or persist them. VeilPass is not an anonymity or network-privacy product.
+3. State the limit accurately: the host's `/api/verify` receives a proof and public inputs, including the credential root, private app ID, challenge binding, and login nullifier. These are sensitive transient values; do not log or persist them. VeilPass is not an anonymity or network-privacy product.
 
 ### B. Inspect the gate and enroll
 
@@ -140,7 +140,7 @@ Use only a disposable Testnet credential, and record the request ID plus error c
 
 - **Replay:** a consumed host challenge must return `CHALLENGE_SPENT`; a fresh attempt requires a new server challenge.
 - **Expiry:** an unused proof sent after its `proofExpiresAt` must return `CREDENTIAL_EXPIRED`. If the shorter server challenge expires first, `CHALLENGE_EXPIRED` is also a correct fail-closed result. Record the times and returned code to distinguish them.
-- **Revocation:** the gate owner submits the revocation through Freighter, verifies the Testnet transaction and `is_revoked` state, then starts a fresh login. It must return `CREDENTIAL_REVOKED`. Existing host sessions may remain valid until their own expiry; revocation blocks new proof acceptance, not retroactive cookie invalidation.
+- **Revocation:** the gate operator runs `npm run credential:revoke -- --gate <gate> --hash <revocation hash>`, which removes the credential from the tree and publishes the new root. Verify the Testnet transaction, then start a fresh login. It must return `CREDENTIAL_REVOKED`. Existing host sessions may remain valid until their own expiry; revocation blocks new proof acceptance, not retroactive cookie invalidation.
 - **Origin/gate mismatch:** an origin outside the exact allowlist must be rejected. Public acceptance sends an untrusted challenge request and expects HTTP 403; no login popup is required for that check.
 
 The current live acceptance already records successful App A repeat login, App B domain separation, replay, expiry, revocation, root update transaction, and a redacted host request/response summary. It does not contain a review recording of that live browser sequence.

@@ -31,7 +31,7 @@ The current binding methods are:
 | `create_gate` | Owner transaction | Initialize a gate with policy hash and root |
 | `update_root` | Owner transaction | Update the root only at the expected epoch |
 | `rotate_epoch` | Owner transaction | Advance epoch and install a replacement root |
-| `revoke` | Owner transaction | Revoke a credential hash for a gate |
+| `revoke` | Owner transaction | Record a revocation hash. Verifiers from 0.3.0 do not read it; revoke by publishing a root without the credential |
 
 Generated write methods build and simulate an `AssembledTransaction`; a state change occurs only after a transaction is signed and sent. Do not expose the owner secret in browser code, source control, package examples, build logs, or client-side environment variables. Keep owner operations in a restricted operator service and verify the network, contract, gate, current epoch, and proposed values before signing.
 

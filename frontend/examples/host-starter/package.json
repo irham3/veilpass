@@ -12,9 +12,9 @@
   "dependencies": {
     "@aztec/bb.js": "5.0.0-nightly.20260522",
     "@stellar/stellar-sdk": "^16.2.0",
-    "@veilpass/sdk": "^0.2.2",
-    "@veilpass/server": "^0.2.2",
-    "@veilpass/shared": "^0.2.2",
+    "@veilpass/sdk": "^0.3.0",
+    "@veilpass/server": "^0.3.0",
+    "@veilpass/shared": "^0.3.0",
     "express": "^5.1.0",
     "postgres": "^3.4.8"
   },

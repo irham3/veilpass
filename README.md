@@ -86,7 +86,7 @@ sequenceDiagram
   VeilPass->>VeilPass: Issue witness and retain subject secret in IndexedDB
   Host->>VeilPass: Create exact-origin challenge
   VeilPass->>VeilPass: Refresh Merkle witness and produce a local Noir proof
-  VeilPass->>Contract: Check root, epoch, and revocation state
+  VeilPass->>Contract: Check root and epoch
   VeilPass-->>Host: Return private app ID and minimized policy verdict
 ```
 
@@ -172,7 +172,7 @@ flowchart LR
 
 The table lists this repository's demo/login service routes, not a backend automatically supplied by the npm SDK. The browser SDK makes same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`; every third-party host app must implement those routes, durable atomic challenge/nullifier storage, chain/policy reads, a pinned cryptographic verifier, rate/body limits, and its own session boundary. See [Quickstart](https://veilpass.dev/docs/quickstart), [server integration](https://veilpass.dev/docs/server), and the [package READMEs](frontend/packages/).
 
-The host's `/api/verify` receives proof bytes and public inputs (including commitment/root, one-time nullifier, revocation hash, origin, and challenge binding). The SDK does not return those fields to application code, but the host's server, reverse proxy, and observability stack can see them. Treat the request body as sensitive transient data: **do not log, trace, persist, or attach it to analytics/support reports**. The no-wallet-address claim is not a claim that proof data is anonymous or non-sensitive.
+The host's `/api/verify` receives proof bytes and public inputs (including the credential root, private app ID, one-time nullifier, origin, and challenge binding). The SDK does not return those fields to application code, but the host's server, reverse proxy, and observability stack can see them. Treat the request body as sensitive transient data: **do not log, trace, persist, or attach it to analytics/support reports**. Since 0.3.0 no public input repeats across apps for the same holder, so cooperating hosts cannot match users by comparing proof data. They may still correlate logins by IP address, timing or browser fingerprint. This is not a claim of network anonymity.
 
 ### Published npm packages
 

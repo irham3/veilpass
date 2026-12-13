@@ -57,8 +57,7 @@ describe("published and hosted docs stay aligned with the implementation", () =>
     expect(landingPrivacy).toContain("never log");
     expect(structuredFaq).toContain("host's POST /api/verify endpoint");
     expect(llmsText).not.toContain("host does not receive the wallet address, raw proof");
-    expect(hostedDocs).toContain("credentialCommitment");
-    expect(hostedDocs).toContain("revocationHash");
+    expect(hostedDocs).toMatch(/cannot match users by comparing proof data.*IP address, timing/);
     expect(hostedDocs).toContain("loginNullifier");
     expect(hostedDocs).toContain("POST /api/challenges");
     expect(hostedDocs).toContain("POST /api/verify");
