@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { publicAppLinks } from "@/lib/public-app-links";
 
 import { HostDemo } from "./host-demo";
 
@@ -12,155 +14,96 @@ vi.mock("@veilpass/sdk", () => ({
   VeilPassError: class extends Error { constructor(readonly code: string) { super(code); } },
 }));
 
+const signedOut = () => new Response(JSON.stringify({ authenticated: false }), { status: 401 });
+const session = (privateAppId: string) => new Response(JSON.stringify({ authenticated: true, privateAppId }), { status: 200 });
+const loginButton = () => screen.findByRole("button", { name: "Login with VeilPass" });
+
+beforeEach(() => {
+  login.mockReset();
+  window.location.hash = "";
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-const props = { label: "App A", purpose: "Holder dashboard", accent: "Private access" };
-
-describe("host session display", () => {
-  it("shows the browser's actual HTTPS host origin instead of a local SSR fallback", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
-
-    render(<HostDemo {...props} />);
-
-    await waitFor(() => expect(screen.getByText(window.location.origin)).toBeInTheDocument());
-    expect(screen.queryByText("http://app-a.localhost:3000")).not.toBeInTheDocument();
+describe("demo host app", () => {
+  it("renders on the server without the carried ID, which only the browser can see", () => {
+    window.location.hash = "other-id=vp_app_a_id";
+    expect(renderToString(<HostDemo app="app-b" />)).not.toContain("vp_app_a_id");
   });
 
-  it("restores the server session state after a page reload", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: true, privateAppId: "vp_app_1", gateId: "premium-holder" }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
+  it("shows what an existing session holds and the next step, without offering login again", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(session("vp_app_a_1")));
+    render(<HostDemo app="app-a" />);
 
-    render(<HostDemo {...props} />);
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Host session verified"));
-    expect(fetchMock).toHaveBeenCalledWith("/api/session", { credentials: "same-origin", cache: "no-store" });
+    expect(await screen.findByTestId("private-id")).toHaveTextContent("vp_app_a_1");
+    expect(screen.getByText("Not received")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Login with VeilPass" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Next: log in to App B" })).toHaveAttribute("href", `${publicAppLinks.appB}/#other-id=vp_app_a_1`);
   });
 
-  it("shows an honest signed-out state for a missing cookie", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
+  it("compares the ID carried from the other app and ignores a malformed one", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => session("vp_app_b_1")));
+    window.location.hash = "#other-id=vp_app_a_1";
+    render(<HostDemo app="app-b" />);
+    expect(await screen.findByTestId("other-id")).toHaveTextContent("vp_app_a_1");
+    cleanup();
 
-    render(<HostDemo {...props} />);
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No host session"));
+    window.location.hash = "#other-id=call%20this%20number";
+    render(<HostDemo app="app-b" />);
+    await screen.findByTestId("private-id");
+    expect(screen.queryByTestId("other-id")).not.toBeInTheDocument();
   });
 
-  it("uses a safe server origin placeholder and reports session transport failures", async () => {
-    expect(renderToStaticMarkup(<HostDemo {...props} />)).toContain("Detecting host origin…");
+  it("signs in once for a double click and waits for the session check first", async () => {
+    let finishSession!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finishSession = resolve; })));
+    let finishLogin!: (value: { privateAppId: string }) => void;
+    login.mockImplementation(() => new Promise((resolve) => { finishLogin = resolve; }));
+    render(<HostDemo app="app-a" />);
+    expect(await loginButton()).toBeDisabled();
+    await act(async () => finishSession(signedOut()));
+
+    const button = await loginButton();
+    act(() => { fireEvent.click(button); fireEvent.click(button); });
+    expect(login).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status")).toHaveTextContent("Finish in the VeilPass window");
+    await act(async () => finishLogin({ privateAppId: "vp_new_login" }));
+    expect(screen.getByTestId("private-id")).toHaveTextContent("vp_new_login");
+  });
+
+  it("still offers login when the session check cannot reach the server", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    render(<HostDemo {...props} />);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Session status unavailable"));
+    render(<HostDemo app="app-a" />);
+    await waitFor(async () => expect(await loginButton()).toBeEnabled());
   });
 
-  it("ignores a session response after its host page unmounts", async () => {
-    let resolve!: (response: Response) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
-    const { unmount } = render(<HostDemo {...props} />);
-    unmount();
-    resolve(new Response(JSON.stringify({ authenticated: true, privateAppId: "vp_late" }), { status: 200 }));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    let reject!: (error: unknown) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((_resolve, failed) => { reject = failed; })));
-    const failedLate = render(<HostDemo {...props} />);
-    failedLate.unmount();
-    reject(new Error("late offline request"));
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-
-  it("keeps a completed SDK login when a late signed-out session check finishes", async () => {
-    let resolve!: (response: Response) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
-    login.mockReset().mockResolvedValue({ ok: true, privateAppId: "vp_private_2", gateId: "premium-holder" });
-    render(<HostDemo {...props} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Host session verified");
-    resolve(new Response(JSON.stringify({ authenticated: false }), { status: 200 }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Host session verified"));
-  });
-
-  it("keeps a completed SDK login when a late session transport error finishes", async () => {
-    let reject!: (error: unknown) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((_resolve, failed) => { reject = failed; })));
-    login.mockReset().mockResolvedValue({ ok: true, privateAppId: "vp_private_3", gateId: "premium-holder" });
-    render(<HostDemo {...props} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Host session verified");
-    reject(new Error("late offline response"));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Host session verified"));
-  });
-
-  it("shows a scoped login result and the SDK error code", async () => {
-    login.mockReset().mockResolvedValueOnce({ ok: true, privateAppId: "vp_private_1", gateId: "premium-holder" });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
-    render(<HostDemo {...props} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Host session verified");
-    expect(screen.getByText(/vp_private_1/)).toBeInTheDocument();
-    expect(login).toHaveBeenCalledWith({ gateId: "premium-holder" });
-
-    login.mockRejectedValueOnce(Object.assign(new Error("wallet denied"), { code: "WALLET_REJECTED", name: "VeilPassError" }));
-    fireEvent.click(screen.getByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("SERVICE_UNAVAILABLE");
-    expect(screen.queryByText(/vp_private_1/)).not.toBeInTheDocument();
-    expect(screen.queryByTestId("session-verified-icon")).not.toBeInTheDocument();
-  });
-
-  it("shows a revoked new login without displaying the previous successful payload", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
-    login.mockReset().mockResolvedValueOnce({ ok: true, privateAppId: "vp_private_old", gateId: "premium-holder" });
-    render(<HostDemo {...props} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Host session verified");
-    login.mockRejectedValueOnce(new (await import("@veilpass/sdk")).VeilPassError("CREDENTIAL_REVOKED", "revoked"));
-    fireEvent.click(screen.getByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("CREDENTIAL_REVOKED");
-    expect(screen.queryByText(/vp_private_old/)).not.toBeInTheDocument();
-    expect(screen.queryByTestId("session-verified-icon")).not.toBeInTheDocument();
-    expect(screen.getByText(/existing host session may remain active/i)).toBeInTheDocument();
-  });
-
-  it("shows the SDK's typed failure code and generic runtime fallback", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
-    render(<HostDemo {...props} />);
-    login.mockReset().mockRejectedValueOnce(new (await import("@veilpass/sdk")).VeilPassError("POPUP_BLOCKED", "blocked"));
-    fireEvent.click(await screen.findByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("POPUP_BLOCKED");
+  it("explains a failed login in words and lets the visitor retry", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(signedOut()));
+    login.mockRejectedValueOnce(new (await import("@veilpass/sdk")).VeilPassError("POPUP_CLOSED", "closed"));
+    render(<HostDemo app="app-a" />);
+    await waitFor(async () => expect(await loginButton()).toBeEnabled());
+    fireEvent.click(await loginButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("The login window was closed before login finished");
 
     login.mockRejectedValueOnce("unexpected");
-    fireEvent.click(screen.getByRole("button", { name: "Login with VeilPass" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("SERVICE_UNAVAILABLE");
+    fireEvent.click(await loginButton());
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The login service is not responding"));
   });
 
-  it("blocks a second login while the first popup is still pending", async () => {
-    let finish!: (value: { ok: true; privateAppId: string; gateId: string }) => void;
-    login.mockReset().mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: false }), { status: 401 })));
-    render(<HostDemo {...props} />);
-    const button = await screen.findByRole("button", { name: "Login with VeilPass" });
-
-    act(() => {
-      fireEvent.click(button);
-      fireEvent.click(button);
-    });
-
-    expect(login).toHaveBeenCalledOnce();
-    expect(button).toBeDisabled();
-    await act(async () => finish({ ok: true, privateAppId: "vp_private_pending", gateId: "premium-holder" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Host session verified");
-  });
-
-  it("restores the authenticated marker from the server session without an SDK result", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ authenticated: true, privateAppId: "vp_restored" }), { status: 200 })));
-    const { container } = render(<HostDemo {...props} />);
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Host session verified"));
-    expect(screen.queryByText(/vp_restored/)).not.toBeInTheDocument();
-    expect(container.querySelector('[data-testid="session-restored"]')).toBeNull();
-    expect(screen.getByTestId("session-verified-icon")).toBeInTheDocument();
+  it("signs out only after the server confirms it", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(session("vp_app_a_1"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<HostDemo app="app-a" />);
+    const signOut = await screen.findByRole("button", { name: "Sign out" });
+    fireEvent.click(signOut);
+    expect(await screen.findByRole("alert")).toHaveTextContent("You are still signed in");
+    fireEvent.click(signOut);
+    expect(await loginButton()).toBeEnabled();
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/session", { method: "DELETE", credentials: "same-origin" });
   });
 });

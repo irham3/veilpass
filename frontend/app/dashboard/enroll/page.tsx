@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EnrollmentFlow } from "@/components/enrollment/enrollment-flow";
-import { publicAppLinks } from "@/lib/public-app-links";
+import { demoGuideUrl } from "@/lib/public-app-links";
 import { stellarNetwork } from "@/lib/stellar/network";
 
 export const metadata: Metadata = {
@@ -32,30 +32,15 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
   };
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-ink-950 text-paper-50">
-      <main className="aperture-field relative px-5 py-10 lg:px-8 lg:py-14">
-        <div aria-hidden="true" className="aperture-ring absolute right-[-12rem] top-4 size-[30rem] rounded-full opacity-30" />
-        <div className="relative mx-auto max-w-5xl">
-          <div>
-            <Link href={returnTo ?? publicAppLinks.home} className="smooth-link text-sm text-paper-200 hover:text-paper-50">
-              {returnTo ? "Back to private login" : "Back to VeilPass"}
-            </Link>
-            <div className="mt-7 max-w-2xl">
-              <p className="eyebrow">Stellar {stellarNetwork.label} enrollment</p>
-              <h1 className="mt-3 text-4xl font-semibold leading-[0.96] tracking-[-0.05em] text-balance sm:text-5xl">
-                Create a local credential.
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-7 text-paper-200 sm:text-lg">
-                Freighter will ask for a wallet connection and then one message signature. Keep this tab open until it says <strong className="font-semibold text-paper-50">Credential stored</strong>; the host still gets no wallet address.
-              </p>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-paper-200">Already authorized VeilPass before? The connection prompt may be skipped. Watch the on-page progress panel for the exact active step.</p>
-            </div>
-          </div>
-          <div className="mt-6">
-            <EnrollmentFlow assetRule={assetRule} returnTo={returnTo} />
-          </div>
-        </div>
-      </main>
-    </div>
+    <main className="mx-auto w-full max-w-2xl px-5 py-10 text-paper-50 sm:py-16">
+      <Link href={returnTo ?? demoGuideUrl} className="inline-flex min-h-11 items-center text-sm text-paper-200 underline underline-offset-4 hover:text-paper-50">
+        {returnTo ? "Back to login" : "Back to the demo guide"}
+      </Link>
+      <h1 className="mt-4 text-4xl font-medium tracking-[-0.02em] text-balance sm:text-5xl">Enroll this browser</h1>
+      <p className="mb-8 mt-4 text-lg leading-8 text-paper-200">
+        You do this once. Freighter proves the wallet is yours, then VeilPass saves a credential in this browser that logs you in to apps without showing them the wallet.
+      </p>
+      <EnrollmentFlow assetRule={assetRule} returnTo={returnTo} />
+    </main>
   );
 }

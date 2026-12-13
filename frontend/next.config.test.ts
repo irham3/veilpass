@@ -16,7 +16,7 @@ describe("Next runtime configuration", () => {
     const rewrites = await config.rewrites?.();
     const hosts = rewrites && "beforeFiles" in rewrites && rewrites.beforeFiles ? rewrites.beforeFiles : [];
     expect(hosts).toHaveLength(4);
-    expect(hosts.map((rule) => rule.destination)).toEqual(["/host/app-a", "/host/app-b", "/host/app-a", "/host/app-b"]);
+    expect(hosts.map((rule) => rule.destination)).toEqual(["/host/app-a", "/host/app-a", "/host/app-b", "/host/app-b"]);
     const headers = await config.headers?.();
     expect(headers?.map((rule) => rule.source)).toEqual(["/:path*", "/login", "/dashboard/enroll"]);
     expect(headers?.[0]?.headers.some((header) => header.key === "X-Content-Type-Options" && header.value === "nosniff")).toBe(true);

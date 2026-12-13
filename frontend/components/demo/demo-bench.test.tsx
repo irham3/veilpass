@@ -11,11 +11,10 @@ describe("DemoBench", () => {
   it("compares the standard payload, successful scoped logins, replay, and revocation", async () => {
     render(<DemoBench />);
 
-    expect(screen.getByText("No host session yet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing received yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Replay last challenge/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Standard wallet login/ }));
-    expect(screen.getByText("Standard wallet login at App A")).toBeInTheDocument();
-    expect(screen.getByText("REJECT")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-payload")).toHaveTextContent("walletAddress");
 
     fireEvent.click(screen.getByRole("button", { name: /Login with VeilPass/ }));
     expect(screen.getByText("VeilPass login at App A")).toBeInTheDocument();
@@ -24,7 +23,7 @@ describe("DemoBench", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Replay last challenge/ }));
     expect(screen.getByText("Replayed challenge")).toBeInTheDocument();
-    expect(screen.getAllByText("REJECT").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("REJECT")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Revoke credential/ }));
     expect(screen.getByText("Credential revoked")).toBeInTheDocument();
@@ -46,7 +45,7 @@ describe("DemoBench", () => {
     expect(screen.getByText("Credential revoked")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Reset bench/ }));
     expect(screen.getByText("Credential active")).toBeInTheDocument();
-    expect(screen.getByText("Actions appear here with minimized outcomes. No wallet address is written to this log.")).toBeInTheDocument();
+    expect(screen.getByText("Each VeilPass login, replay and rejection is listed here.")).toBeInTheDocument();
     expect(screen.queryByText("VeilPass login at App B")).not.toBeInTheDocument();
   });
 

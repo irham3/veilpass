@@ -1,7 +1,6 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import Link from "next/link";
 
-import { DemoBench } from "@/components/demo/demo-bench";
 import { EnrollmentSteps } from "@/components/marketing/enrollment-steps";
 import { HostDocument } from "@/components/marketing/host-document";
 import { LandingFaq } from "@/components/marketing/landing-faq";
@@ -65,9 +64,9 @@ const homeJsonLd = [
 ] as const;
 
 const appChecks = [
-  ["Switch from App A to App B.", "Each host gets its own private ID."],
-  ["Replay a spent challenge.", "It hits the spent path and no session is created."],
-  ["Revoke the credential.", "Verification fails on both apps."],
+  ["Enroll this browser once.", "Freighter asks you to connect, then to sign a message."],
+  ["Log in to App A.", "It receives a private ID and no wallet address."],
+  ["Log in to App B.", "It receives a different ID for the same wallet."],
 ] as const;
 
 const docLinks = [
@@ -115,9 +114,9 @@ export default function Home() {
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
                 <Button asChild size="lg" className={primaryButton}>
-                  <a href={enrollmentUrl}>Start enrollment <Arrow /></a>
+                  <Link href="/demo">Try the demo <Arrow /></Link>
                 </Button>
-                <a href="#two-app-demo" className={textLink}>Try App A and App B</a>
+                <Link href="/docs" className={textLink}>Read the docs</Link>
               </div>
               <p className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
                 Needs Freighter on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
@@ -131,13 +130,13 @@ export default function Home() {
 
         <PayloadComparison />
 
-        {/* Two apps: the scoped ID made visible, then the live bench */}
+        {/* Two apps: the scoped ID made visible, then the way into the guided demo */}
         <section id="two-app-demo" aria-labelledby="apps-title" className={landingSection}>
           <div className="mx-auto max-w-7xl">
             <div className="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
               <div>
                 <h2 id="apps-title" className={landingTitle}>One wallet, two apps, two IDs</h2>
-                <p className={`mt-5 ${landingLead}`}>Log in to both demo hosts with the same Freighter account and compare what each one stores.</p>
+                <p className={`mt-5 ${landingLead}`}>Log in to both demo apps with the same Freighter account and compare the ID each one gets.</p>
                 <ol className="mt-9">
                   {appChecks.map(([action, result], index) => (
                     <li key={action} className="grid grid-cols-[2.5rem_1fr] gap-2 border-t border-paper-50/8 py-4 text-paper-200">
@@ -146,16 +145,14 @@ export default function Home() {
                     </li>
                   ))}
                 </ol>
-                <Link href="/docs/identity" className={`mt-4 ${textLink}`}>How scoped IDs work</Link>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+                  <Button asChild size="lg" className={primaryButton}>
+                    <Link href="/demo">Start the demo</Link>
+                  </Button>
+                  <Link href="/docs/identity" className={textLink}>How scoped IDs work</Link>
+                </div>
               </div>
               <TwoAppDiagram />
-            </div>
-            <div className="mt-16 border-t border-paper-50/8 pt-12 sm:mt-20">
-              <h3 className="text-2xl font-medium">Try it without leaving the page</h3>
-              <p className="mb-8 mt-3 max-w-2xl text-base leading-[1.625rem] text-paper-200">
-                Switch between the two host tabs, compare the payloads, replay a challenge and revoke the simulated credential. Use the live link only when you want to test the production origin.
-              </p>
-              <DemoBench />
             </div>
           </div>
         </section>
@@ -224,13 +221,13 @@ export default function Home() {
             <h2 id="close-title" className="max-w-[18ch] font-display text-[2.5rem] leading-[1.04] tracking-[-0.03em] text-balance sm:text-6xl lg:text-7xl">
               One wallet. Two apps. Two private host IDs.
             </h2>
-            <p className={`mt-6 ${landingLead}`}>Open the bench, replay a spent challenge, then revoke the gate and watch verification fail.</p>
+            <p className={`mt-6 ${landingLead}`}>The demo runs on two live sites and takes three steps.</p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className={primaryButton}>
-                <a href={enrollmentUrl}>Start enrollment</a>
+                <Link href="/demo">Try the demo</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className={quietButton}>
-                <Link href="/demo">Open the demo <Arrow /></Link>
+                <Link href="/docs">Read the docs <Arrow /></Link>
               </Button>
             </div>
             <p className="mt-6 text-sm leading-[1.375rem] text-ink-400">

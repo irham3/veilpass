@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, saveCredential, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
+const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
   const transaction = { toXDR: () => "unsigned-xdr" };
   const builder = {
     addOperation: vi.fn().mockReturnThis(),
@@ -25,6 +25,7 @@ const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransact
     signMessage: vi.fn(),
     signTransaction: vi.fn(),
     changeTrust: vi.fn((value) => ({ type: "changeTrust", ...value })),
+    loadCredential: vi.fn(),
     saveCredential: vi.fn(),
     createCredentialSecrets: vi.fn(),
     replace: vi.fn(),
@@ -43,7 +44,7 @@ vi.mock("@stellar/stellar-sdk", () => ({
   TransactionBuilder: mockTransactionBuilder,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("@/packages/credential/src/store", () => ({ saveCredential }));
+vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets }));
 
 import { enrollmentButtonLabel, enrollmentIssueMessage, FREIGHTER_INSTALL_URL, isFreighterMissing } from "./enrollment-flow";
@@ -69,15 +70,14 @@ describe("Freighter enrollment recovery", () => {
     expect(enrollmentIssueMessage("UNKNOWN")).toContain("fresh request");
   });
 
-  it("explains why the enrollment button cannot be clicked and what happens while it runs", () => {
-    expect(enrollmentButtonLabel({ disclosed: false, complete: false, busy: false, phase: "ready", usesNativeXlm: true })).toBe("Check the box above to continue");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: true, phase: "connecting", usesNativeXlm: true })).toBe("Waiting for Freighter…");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: true, phase: "signing", usesNativeXlm: true })).toBe("Approve the message in Freighter…");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: true, phase: "issuing", usesNativeXlm: true })).toBe("Finishing enrollment…");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: true, phase: "saving", usesNativeXlm: false })).toBe("Finishing enrollment…");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: true, phase: "checking", usesNativeXlm: true })).toBe("Checking wallet…");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: false, busy: false, phase: "ready", usesNativeXlm: false })).toBe("Enroll this wallet");
-    expect(enrollmentButtonLabel({ disclosed: true, complete: true, busy: false, phase: "complete", usesNativeXlm: true })).toBe("Credential enrolled");
+  it("names the step the enrollment button is waiting on", () => {
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "connecting", usesNativeXlm: true })).toBe("Waiting for Freighter…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "signing", usesNativeXlm: true })).toBe("Approve the message in Freighter…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "issuing", usesNativeXlm: true })).toBe("Finishing enrollment…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "saving", usesNativeXlm: false })).toBe("Finishing enrollment…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "checking", usesNativeXlm: true })).toBe("Checking wallet…");
+    expect(enrollmentButtonLabel({ complete: false, busy: false, phase: "ready", usesNativeXlm: false })).toBe("Enroll this wallet");
+    expect(enrollmentButtonLabel({ complete: true, busy: false, phase: "complete", usesNativeXlm: true })).toBe("Credential enrolled");
   });
 });
 
@@ -119,6 +119,7 @@ beforeEach(() => {
   builder.build.mockClear();
   mockTransactionBuilder.mockClear();
   mockTransactionBuilder.fromXDR.mockClear();
+  loadCredential.mockReset().mockResolvedValue(null);
   saveCredential.mockReset().mockResolvedValue(undefined);
   createCredentialSecrets.mockReset().mockResolvedValue({ subjectSecret: "secret", credentialSalt: "2".repeat(64), commitment: "1".repeat(64) });
   replace.mockReset();
@@ -128,10 +129,31 @@ afterEach(() => cleanup());
 describe("enrollment interaction", () => {
   it("requires the privacy disclosure before enabling enrollment", () => {
     render(<EnrollmentFlow assetRule={nativeRule} />);
-    expect(screen.getByRole("button", { name: "Check the box above to continue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeDisabled();
     approveDisclosure();
     expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeEnabled();
-    expect(screen.getByText("This demo checks for at least 1 XLM on Stellar Testnet. No custom asset, trustline, swap, or purchase is required.")).toBeInTheDocument();
+    expect(screen.getByText("A wallet with at least 1 XLM on Stellar Testnet. No swap, purchase or custom asset.")).toBeInTheDocument();
+  });
+
+  it("sends an enrolled browser onward instead of asking it to enroll again", async () => {
+    loadCredential.mockResolvedValue({ expiresAt: "2099-01-01T00:00:00.000Z" });
+    render(<EnrollmentFlow assetRule={nativeRule} returnTo="/login?state=1" />);
+    expect(await screen.findByRole("heading", { name: "This browser is already enrolled" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue to login" })).toHaveAttribute("href", "/login?state=1");
+  });
+
+  it("still offers enrollment when browser storage cannot be read", async () => {
+    loadCredential.mockRejectedValue(new Error("blocked"));
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    await act(async () => undefined);
+    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeInTheDocument();
+  });
+
+  it("does not trust an expired credential", async () => {
+    loadCredential.mockResolvedValue({ expiresAt: "2020-01-01T00:00:00.000Z" });
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    await act(async () => undefined);
+    expect(screen.queryByRole("heading", { name: "This browser is already enrolled" })).not.toBeInTheDocument();
   });
 
   it("gives an actionable missing-wallet error without calling the issuer", async () => {
@@ -241,7 +263,7 @@ describe("enrollment interaction", () => {
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
 
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/enrollment/eligibility",
@@ -419,13 +441,13 @@ describe("enrollment interaction", () => {
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));
 
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/enrollment/eligibility",
       "/api/enrollment/challenge",
       "/api/enrollment/issue",
     ]);
-    expect(screen.getByText(/This demo checks for at least 1 VPT/)).toBeInTheDocument();
+    expect(screen.getByText(/At least 1 VPT, a free Testnet asset/)).toBeInTheDocument();
     expect(screen.getByText("VPT:GISSUER")).toBeInTheDocument();
   });
 
@@ -460,7 +482,7 @@ describe("enrollment interaction", () => {
     render(<EnrollmentFlow assetRule={creditRule} />);
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(saveCredential).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledTimes(6);
   });
@@ -476,7 +498,7 @@ describe("enrollment interaction", () => {
     render(<EnrollmentFlow assetRule={creditRule} />);
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
@@ -514,7 +536,7 @@ describe("enrollment interaction", () => {
     render(<EnrollmentFlow assetRule={creditRule} />);
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/demo-asset/issue", expect.objectContaining({ body: expect.stringContaining(Buffer.from("wallet claim").toString("base64")) }));
   });
 
@@ -615,7 +637,7 @@ describe("enrollment interaction", () => {
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));
 
-    expect(await screen.findByText("Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(server.loadAccount).toHaveBeenCalledWith(address);
     expect(changeTrust).toHaveBeenCalledWith({ asset: expect.objectContaining({ code: "VPT", issuer: "GISSUER" }) });
     expect(mockTransactionBuilder).toHaveBeenCalledWith({ account: "fixture" }, expect.objectContaining({ networkPassphrase: "Test SDF Network ; September 2015" }));

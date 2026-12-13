@@ -3,13 +3,10 @@
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
-import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
-import { WalletIcon } from "@phosphor-icons/react/Wallet";
 import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/freighter-api";
 import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,7 +15,7 @@ import { publicAppLinks } from "@/lib/public-app-links";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
-import { saveCredential } from "@/packages/credential/src/store";
+import { loadCredential, saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
@@ -31,10 +28,10 @@ type ClaimChallenge = { challengeId: string; message: string };
 type EnrollmentPhase = "ready" | "connecting" | "checking" | "preparing" | "signing" | "issuing" | "saving" | "complete";
 
 const enrollmentSteps = [
-  { label: "Connect wallet", detail: "Allow address access" },
-  { label: "Check eligibility", detail: `Confirm ${stellarNetwork.label} and balance` },
-  { label: "Sign message", detail: "Approve the off-chain request" },
-  { label: "Save credential", detail: "Wait for local confirmation" },
+  { label: "Connect Freighter", detail: "First prompt: share your address with VeilPass" },
+  { label: "Check the wallet", detail: `VeilPass confirms ${stellarNetwork.label} and the balance` },
+  { label: "Sign a message", detail: "Second prompt: not a transaction, moves no funds" },
+  { label: "Save the credential", detail: "It is stored only in this browser" },
 ] as const;
 
 function phaseStep(phase: EnrollmentPhase) {
@@ -45,8 +42,7 @@ function phaseStep(phase: EnrollmentPhase) {
   return -1;
 }
 
-export function enrollmentButtonLabel(input: { disclosed: boolean; complete: boolean; busy: boolean; phase: EnrollmentPhase; usesNativeXlm: boolean }) {
-  if (!input.disclosed) return "Check the box above to continue";
+export function enrollmentButtonLabel(input: { complete: boolean; busy: boolean; phase: EnrollmentPhase; usesNativeXlm: boolean }) {
   if (input.complete) return "Credential enrolled";
   if (!input.busy) return input.usesNativeXlm ? "Connect Freighter and enroll" : "Enroll this wallet";
   if (input.phase === "connecting") return "Waiting for Freighter…";
@@ -97,16 +93,26 @@ function assertExpectedSigner(expectedAddress: string, signerAddress: string) {
 export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; returnTo?: string }) {
   const router = useRouter();
   const [disclosed, setDisclosed] = useState(false);
-  const [status, setStatus] = useState("Check the disclosure box, then connect Freighter.");
+  const [status, setStatus] = useState("Not started");
   const [complete, setComplete] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busyAction, setBusyAction] = useState<"prepare" | "enroll" | null>(null);
   const [phase, setPhase] = useState<EnrollmentPhase>("ready");
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
+  const [alreadyEnrolled, setAlreadyEnrolled] = useState(false);
   const usesNativeXlm = assetRule.type === "native";
   // The faucet mints a Testnet fixture. On Mainnet the holder must already own the configured asset.
   const offersDemoAsset = !usesNativeXlm && !stellarNetwork.isMainnet;
+
+  useEffect(() => {
+    let active = true;
+    // Unreadable storage is reported when enrollment tries to save, so here it only means "not enrolled".
+    void loadCredential(defaultGateId).then((credential) => {
+      if (active && credential && Date.parse(credential.expiresAt) > Date.now()) setAlreadyEnrolled(true);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   async function copyAssetDetails() {
     try {
@@ -218,7 +224,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       await completeEnrollment(address);
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Enrollment failed.");
-      setStatus("Enrollment paused. Follow the recovery message below, then start again with a fresh request.");
+      setStatus("Stopped. The message above says what to do.");
     } finally {
       setBusyAction(null);
     }
@@ -285,7 +291,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       await completeEnrollment(address);
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Demo wallet setup failed.");
-      setStatus("Wallet setup paused. Follow the recovery message below, then start again.");
+      setStatus("Stopped. The message above says what to do.");
     } finally {
       setBusyAction(null);
     }
@@ -293,94 +299,100 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
 
   const disabled = !disclosed || complete || busyAction !== null;
   const activeStep = phaseStep(phase);
-  const enrollLabel = enrollmentButtonLabel({ disclosed, complete, busy: busyAction === "enroll", phase, usesNativeXlm });
+  const enrollLabel = enrollmentButtonLabel({ complete, busy: busyAction === "enroll", phase, usesNativeXlm });
+
+  const ruleText = usesNativeXlm
+    ? `A wallet with at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. No swap, purchase or custom asset.`
+    : !offersDemoAsset
+      ? `A wallet that already holds at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}. VeilPass does not issue or sell this asset.`
+      : `At least ${assetRule.minimum} ${assetRule.code}, a free ${stellarNetwork.label} asset made for this demo. “Prepare demo wallet” sets it up for you.`;
+  const started = phase !== "ready";
+  const actionButton = "h-12 rounded-[0.625rem] px-5 text-base";
 
   return (
-    <section className="rounded-[1.75rem] border border-paper-50/10 bg-paper-50/[0.035] p-1.5 shadow-[0_28px_90px_rgba(0,0,0,0.24)] sm:rounded-[2rem]">
-      <div className="rounded-[1.35rem] bg-ink-900/92 p-5 sm:rounded-[1.6rem] sm:p-8">
-        <div className="flex flex-col gap-5 border-b border-paper-50/10 pb-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-signal-400/10 text-signal-400"><WalletIcon aria-hidden="true" size={22} weight="duotone" /></span>
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">Prepare a {stellarNetwork.label} wallet, then enroll.</h2>
-              <p className="mt-2 text-sm leading-6 text-paper-200 sm:text-base sm:leading-7">VeilPass stores a new credential only in this browser after Freighter proves control of an eligible account.</p>
-            </div>
-          </div>
-          <span className="w-fit rounded-full border border-paper-50/12 px-3 py-1.5 font-mono text-xs text-paper-200">Stellar {stellarNetwork.label}</span>
-        </div>
-
-        <section aria-labelledby="wallet-requirements" className="mt-6 rounded-[1.35rem] border border-signal-400/22 bg-signal-400/[0.055] p-5 sm:p-6">
-          <div className="flex gap-3">
-            <ShieldCheckIcon aria-hidden="true" size={22} weight="duotone" className="mt-0.5 shrink-0 text-signal-400" />
-            <div>
-              <h3 id="wallet-requirements" className="text-lg font-semibold tracking-[-0.025em]">One {stellarNetwork.label} eligibility rule</h3>
-              <p className="mt-1 text-sm leading-6 text-paper-200">{usesNativeXlm ? `This demo checks for at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. No custom asset, trustline, swap, or purchase is required.` : !offersDemoAsset ? `This gate checks for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}. VeilPass does not issue or sell this asset.` : `This demo checks for at least ${assetRule.minimum} ${assetRule.code}. It is a ${stellarNetwork.label} fixture for the gate, not a VeilPass token sale or a requirement for host dApps.`}</p>
-            </div>
-          </div>
-          <ol className="mt-5 grid gap-4 text-sm leading-6 text-paper-200 sm:grid-cols-3">
-            <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">1. Use {stellarNetwork.label}</strong>Switch Freighter to Stellar {stellarNetwork.label} before connecting.</li>
-            <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">2. {usesNativeXlm ? "Fund XLM" : offersDemoAsset ? "Prepare demo wallet" : `Hold ${assetRule.code}`}</strong>{usesNativeXlm ? `Keep at least ${assetRule.minimum} XLM in the ${stellarNetwork.label} account. No trustline is needed.` : !offersDemoAsset ? `Use an account that already holds at least ${assetRule.minimum} ${assetRule.code}.` : "Approve one custom-asset trustline and a one-time wallet-bound claim."}</li>
-            <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">3. Enroll privately</strong>VeilPass issues the local credential; host apps never receive the wallet address.</li>
-          </ol>
-          {usesNativeXlm ? <div className="mt-5 rounded-xl border border-paper-50/10 bg-ink-950/60 p-3"><p className="font-mono text-xs text-paper-200">Native {stellarNetwork.label} balance</p><p className="mt-1 font-mono text-xs leading-5 text-paper-50">XLM ≥ {assetRule.minimum}</p></div> : <div className="mt-5 grid gap-3 rounded-xl border border-paper-50/10 bg-ink-950/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div className="min-w-0"><p className="font-mono text-xs text-paper-200">{stellarNetwork.label} custom asset</p><p className="mt-1 break-all font-mono text-xs leading-5 text-paper-50">{assetRule.code}:{assetRule.issuer}</p></div>
-            <Button type="button" variant="outline" size="default" onClick={copyAssetDetails} className="min-h-11 rounded-full border-paper-50/18 bg-transparent px-4 hover:bg-paper-50/8">{copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}{copied ? "Copied" : "Copy asset"}</Button>
-          </div>}
+    <div className="grid gap-4">
+      {alreadyEnrolled && !started ? (
+        <section aria-labelledby="already-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
+          <h2 id="already-title" className="text-lg font-medium">This browser is already enrolled</h2>
+          <p className="mt-2 leading-7 text-paper-200">You can skip this page. Enroll again only to use a different wallet.</p>
+          <NextApps returnTo={returnTo} />
         </section>
+      ) : null}
 
-        <Alert className="mt-5 rounded-[1.35rem] border-paper-50/12 bg-ink-950/50 p-5 text-paper-50">
-          <AlertTitle>What enrollment reveals</AlertTitle>
-          <AlertDescription className="mt-2 leading-6 text-paper-200">The issuer sees your Stellar address to verify wallet control and its public {stellarNetwork.label} balance. {usesNativeXlm ? `The gate requires at least ${assetRule.minimum} XLM.` : !offersDemoAsset ? `The gate requires at least ${assetRule.minimum} ${assetRule.code}.` : `The demo balance is fixed at ${assetRule.minimum} ${assetRule.code}, once per wallet.`} Host apps do not receive that address. Clearing site data removes this browser credential.</AlertDescription>
+      <section aria-labelledby="enroll-action-title" className="rounded-2xl border border-paper-50/12 bg-ink-900 p-5 sm:p-6">
+        <h2 id="enroll-action-title" className="sr-only">Enroll with Freighter</h2>
+        <dl className="text-sm leading-6">
+          <dt className="text-paper-200">You need</dt>
+          <dd className="mt-1 text-base text-paper-50">{ruleText}</dd>
+        </dl>
+        {!usesNativeXlm ? (
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 break-all font-mono text-xs leading-5 text-paper-200">{assetRule.code}:{assetRule.issuer}</p>
+            <Button type="button" variant="outline" onClick={copyAssetDetails} className="min-h-11 shrink-0 rounded-[0.625rem] border-paper-50/18 bg-transparent px-4 hover:bg-paper-50/8">{copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}{copied ? "Copied" : "Copy asset"}</Button>
+          </div>
+        ) : null}
+
+        <hr className="my-6 border-paper-50/12" />
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg leading-7 text-paper-200 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ring">
+          <Checkbox checked={disclosed} onCheckedChange={(value) => setDisclosed(value === true)} className="mt-1.5" />
+          <span>I understand that VeilPass sees my wallet address and balance during enrollment. The apps I log in to do not. This does not hide my IP address or other network activity.</span>
+        </label>
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          {offersDemoAsset ? <Button type="button" size="lg" className={`${actionButton} disabled:opacity-60`} disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}>{complete ? "Enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button> : null}
+          <Button type="button" size="lg" variant={offersDemoAsset ? "outline" : "default"} className={`${actionButton} disabled:opacity-60 ${offersDemoAsset ? "border-paper-50/18 bg-transparent hover:bg-paper-50/8" : ""}`} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button>
+          {!disclosed ? <p id="enrollment-button-help" className="text-sm leading-6 text-paper-200">Tick the box first.</p> : null}
+        </div>
+      </section>
+
+      {issue ? (
+        <Alert variant="destructive" className="rounded-2xl border-alert-400/35 bg-alert-400/[0.08] p-5">
+          <AlertTitle>Enrollment could not continue</AlertTitle>
+          <AlertDescription className="mt-2 leading-6">{issue}</AlertDescription>
+          {isFreighterMissing(issue) ? <a href={FREIGHTER_INSTALL_URL} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-paper-50 underline underline-offset-4">Install or download Freighter</a> : null}
         </Alert>
+      ) : null}
 
-        <section aria-labelledby="enrollment-progress-title" className="mt-6 rounded-[1.35rem] border border-paper-50/12 bg-ink-950/55 p-4 sm:p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
-            <div>
-              <h3 id="enrollment-progress-title" className="font-semibold tracking-[-0.02em]">What happens after you click</h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-paper-200">Keep this tab open. Freighter may show a connection approval, then a message-signing approval. If the connection was approved before, it can go straight to the signature request.</p>
-            </div>
-            {walletLabel ? <span className="w-fit shrink-0 rounded-full border border-paper-50/12 px-3 py-1.5 font-mono text-xs text-paper-200">Account {walletLabel}</span> : null}
-          </div>
-
-          <ol className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {enrollmentSteps.map((step, index) => {
-              const done = phase === "complete" || index < activeStep;
-              const current = index === activeStep && phase !== "complete";
-              return (
-                <li key={step.label} aria-current={current ? "step" : undefined} className={`rounded-xl border p-3 transition-colors duration-150 ${done ? "border-signal-400/28 bg-signal-400/[0.07]" : current ? "border-signal-400/45 bg-signal-400/[0.1]" : "border-paper-50/8 bg-paper-50/[0.025]"}`}>
-                  <div className="flex items-center gap-2">
-                    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? "bg-signal-400 text-ink-950" : current ? "border border-signal-400 text-signal-400" : "border border-paper-50/20 text-paper-200"}`}>{done ? <CheckIcon aria-hidden="true" size={14} weight="bold" /> : index + 1}</span>
-                    <strong className="text-sm text-paper-50">{step.label}</strong>
-                  </div>
-                  <p className="mt-2 text-xs leading-5 text-paper-200">{step.detail}</p>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div role="status" aria-live="assertive" className={`mt-4 rounded-xl border px-4 py-3 ${busyAction ? "border-signal-400/35 bg-signal-400/[0.08]" : "border-paper-50/8 bg-paper-50/[0.025]"}`}>
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-signal-400">Current status</p>
-            <p className="mt-1 text-sm leading-6 text-paper-50">{status}</p>
-          </div>
-        </section>
-
-        {issue ? <Alert variant="destructive" className="mt-5 rounded-[1.35rem] border-alert-400/35 bg-alert-400/[0.08] p-5"><AlertTitle>Enrollment could not continue</AlertTitle><AlertDescription className="mt-2 leading-6">{issue}</AlertDescription>{isFreighterMissing(issue) ? <a href={FREIGHTER_INSTALL_URL} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center rounded-full border border-paper-50/20 px-4 py-2 text-sm font-medium text-paper-50 underline-offset-4 transition-colors hover:border-paper-50/40 hover:bg-paper-50/10 hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring">Install or download Freighter ↗</a> : null}</Alert> : null}
-
-        {complete && !returnTo ? <Alert className="mt-5 rounded-[1.35rem] border-signal-400/35 bg-signal-400/[0.08] p-5 text-paper-50"><AlertTitle>Credential stored in this browser</AlertTitle><AlertDescription className="mt-2 leading-6 text-paper-200">Enrollment is complete. Continue to either host app; each app receives its own private ID and never receives this wallet address.</AlertDescription><div className="mt-4 flex flex-wrap gap-3"><Button asChild size="default" className="rounded-full"><a href={publicAppLinks.appA}>Continue to App A</a></Button><Button asChild size="default" variant="outline" className="rounded-full border-paper-50/18 bg-transparent text-paper-50 hover:bg-paper-50/8"><a href={publicAppLinks.appB}>Continue to App B</a></Button></div></Alert> : null}
-
-        <div className="mt-6 rounded-[1.35rem] border border-paper-50/12 bg-ink-950/40 p-4 sm:p-5">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl text-sm leading-6 text-paper-200 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ring">
-            <Checkbox checked={disclosed} onCheckedChange={(value) => setDisclosed(value === true)} className="mt-1" />
-            <span>I understand what the issuer can observe and that this does not provide network anonymity.</span>
-          </label>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {offersDemoAsset ? <Button type="button" size="lg" className="mt-4 min-h-12 rounded-full px-5 disabled:opacity-100 disabled:border-transparent disabled:bg-paper-200/10 disabled:text-paper-200/70" disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}><SparkleIcon aria-hidden="true" />{complete ? "Credential enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button> : null}
-            <Button type="button" size="lg" variant={offersDemoAsset ? "outline" : "default"} className={`mt-4 min-h-12 rounded-full px-5 disabled:cursor-not-allowed disabled:opacity-100 disabled:border-paper-50/8 disabled:bg-paper-200/8 disabled:text-paper-200/65 ${offersDemoAsset ? "border-paper-50/18 bg-transparent hover:bg-paper-50/8" : ""}`} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button>
-          </div>
-          {!disclosed ? <p id="enrollment-button-help" className="mt-3 text-sm leading-6 text-signal-400">First, check the disclosure box above this button. The button will then become available.</p> : <p className="mt-3 text-sm leading-6 text-paper-200">After clicking, watch the Current status panel above and complete any Freighter request before returning to this tab.</p>}
-          <p className="mt-1 text-xs leading-5 text-paper-300">{usesNativeXlm ? `A ${stellarNetwork.label} XLM balance is all this gate checks; no asset trustline, swap, or purchase is required.` : !offersDemoAsset ? `Enrollment only reads the ${assetRule.code} balance. It does not move funds.` : `No XLM-to-${assetRule.code} swap or ${assetRule.code} purchase is required for this ${stellarNetwork.label} demo.`}</p>
+      <section aria-labelledby="enrollment-progress-title" className="rounded-2xl border border-paper-50/12 bg-ink-900 p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 id="enrollment-progress-title" className="text-lg font-medium">What happens</h2>
+          {walletLabel ? <p className="font-mono text-xs text-paper-200">{walletLabel}</p> : null}
         </div>
-      </div>
-    </section>
+        <ol className="mt-4 divide-y divide-paper-50/10 border-t border-paper-50/10">
+          {enrollmentSteps.map((step, index) => {
+            const done = phase === "complete" || index < activeStep;
+            const current = index === activeStep && phase !== "complete";
+            return (
+              <li key={step.label} aria-current={current ? "step" : undefined} className="grid grid-cols-[1.5rem_1fr] gap-x-3 py-3">
+                <span className={`grid h-6 place-items-center font-mono text-sm ${done || current ? "text-signal-400" : "text-paper-200"}`}>{done ? <CheckIcon aria-hidden="true" size={16} weight="bold" /> : index + 1}</span>
+                <span>
+                  <strong className={`font-medium ${current ? "text-signal-400" : "text-paper-50"}`}>{step.label}</strong>
+                  <span className="block text-sm leading-6 text-paper-200">{step.detail}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p role="status" aria-live="polite" className={started ? "mt-3 border-t border-paper-50/10 pt-4 leading-7 text-paper-50" : "sr-only"}>{status}</p>
+      </section>
+
+      {complete && !returnTo ? (
+        <section aria-labelledby="complete-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
+          <h2 id="complete-title" className="text-lg font-medium">You are enrolled</h2>
+          <p className="mt-2 leading-7 text-paper-200">Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential.</p>
+          <NextApps />
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function NextApps({ returnTo }: { returnTo?: string }) {
+  if (returnTo) return <Button asChild size="lg" className="mt-5 h-12 rounded-[0.625rem] px-5 text-base"><a href={returnTo}>Continue to login</a></Button>;
+  return (
+    <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+      <Button asChild size="lg" className="h-12 rounded-[0.625rem] px-5 text-base"><a href={publicAppLinks.appA}>Continue to App A</a></Button>
+      <Button asChild size="lg" variant="outline" className="h-12 rounded-[0.625rem] border-paper-50/18 bg-transparent px-5 text-base text-paper-50 hover:bg-paper-50/8"><a href={publicAppLinks.appB}>Continue to App B</a></Button>
+    </div>
   );
 }

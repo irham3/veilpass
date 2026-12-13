@@ -18,6 +18,19 @@ export const publicAppLinks = {
 
 export const enrollmentUrl = `${publicAppLinks.login}/dashboard/enroll`;
 
+export const demoGuideUrl = `${publicAppLinks.home}/demo`;
+
+/** Hostnames that serve each demo app: the local development name, then the configured deployment. */
+export const demoHostnames = {
+  "app-a": ["app-a.localhost", new URL(publicAppLinks.appA).hostname],
+  "app-b": ["app-b.localhost", new URL(publicAppLinks.appB).hostname],
+} as const;
+
+export function isDemoHost(host: string | null): boolean {
+  const hostname = host?.replace(/:\d+$/, "");
+  return Object.values(demoHostnames).flat().some((name) => name === hostname);
+}
+
 // Developer feedback form (Google Forms). Not a VeilPass origin, so it lives outside publicAppLinks.
 export const feedbackFormUrl =
   "https://docs.google.com/forms/d/e/1FAIpQLSewaIgpgMqC2saIaeUbdYmHr-5mqgTqzYRb6Flz72kFOPqDEQ/viewform";

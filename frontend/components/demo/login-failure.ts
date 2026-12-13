@@ -1,0 +1,16 @@
+const messages: Record<string, string> = {
+  POPUP_BLOCKED: "Your browser blocked the login window. Allow pop-ups for this site, then try again.",
+  POPUP_CLOSED: "The login window was closed before login finished. Nothing was shared with this app.",
+  TIMEOUT: "The login window was open for 10 minutes without a result. Try again.",
+  CHALLENGE_EXPIRED: "This login request expired. Try again to get a new one.",
+  CHALLENGE_SPENT: "This login request was already used. Try again to get a new one.",
+  CREDENTIAL_EXPIRED: "Your VeilPass credential has expired. Enroll again, then log in.",
+  CREDENTIAL_REVOKED: "Your VeilPass credential was revoked, so this app cannot let you in.",
+  STALE_EPOCH: "The gate moved to a new period. Enroll again, then log in.",
+  PROOF_INVALID: "The proof did not pass this app's check. Try again, or enroll again if it keeps failing.",
+};
+
+/** Turns an SDK error code into a sentence a visitor can act on. */
+export function loginFailureMessage(code: string): string {
+  return messages[code] ?? "The login service is not responding. Wait a moment, then try again.";
+}

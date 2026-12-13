@@ -25,6 +25,13 @@ describe("in-memory session store", () => {
     await expect(sessionStore.read(token)).resolves.toEqual(input);
   });
 
+  it("forgets a session after sign-out", async () => {
+    delete process.env.DATABASE_URL;
+    const token = await sessionStore.create({ privateAppId: "vp_signed_out", gateId: "premium-holder", expiresAtMs: Date.now() + 60_000 });
+    await sessionStore.delete(token);
+    await expect(sessionStore.read(token)).resolves.toBeNull();
+  });
+
   it("fails closed for unknown and expired tokens", async () => {
     delete process.env.DATABASE_URL;
     await expect(sessionStore.read("unknown-token")).resolves.toBeNull();

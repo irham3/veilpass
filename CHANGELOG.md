@@ -26,6 +26,16 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - `STELLAR_NETWORK` selects Testnet or Mainnet. The server does not start on `PUBLIC` without `STELLAR_RPC_URL`, or when the RPC serves the other network. `LOGIN_ORIGIN` is now required.
 - A request with malformed JSON no longer prints its body, which could contain a proof, to the log. The SDK now receives a readable error code.
 
+### SDK
+
+- `login()` waits 10 minutes by default instead of 2. The shorter limit closed the window while a first-time visitor was still enrolling. A challenge older than a minute is replaced when the window asks again, so login works right after a slow enrollment.
+
+### Demo
+
+- `/demo` is now one guided path on the live apps: enroll, log in to App A, log in to App B, compare the two IDs. The simulation moved below it for visitors without a wallet.
+- App A and App B show the session they hold, what they know about the visitor, the next step and a sign-out button. Errors are written as sentences.
+- The enrollment page starts with the action and recognizes a browser that is already enrolled.
+
 ### Packages
 
 - The READMEs and a new [Testnet and Mainnet](https://veilpass.dev/docs/networks) docs page describe both networks.

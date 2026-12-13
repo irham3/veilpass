@@ -1,20 +1,19 @@
 "use client";
 
 import { ListIcon } from "@phosphor-icons/react/List";
+import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { enrollmentUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
+import { demoGuideUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
 
 const links = [
-  { href: `${publicAppLinks.home}/#host`, label: "What hosts see" },
-  { href: `${publicAppLinks.home}/#two-app-demo`, label: "Two-app demo" },
   { href: `${publicAppLinks.home}/docs`, label: "Docs" },
   { href: `${publicAppLinks.login}/dashboard`, label: "Gate dashboard" },
   { href: githubRepoUrl, label: "GitHub" },
 ];
 
-const primaryAction = { href: enrollmentUrl, label: "Enroll with Freighter" };
+const primaryAction = { href: demoGuideUrl, label: "Try the demo" };
 
 /** Inline mark so the wordmark renders in the page's own type, never an SVG font fallback. */
 function BrandMark() {
@@ -28,6 +27,9 @@ function BrandMark() {
 }
 
 export function SiteHeader() {
+  // The login page opens in a small window; a link out of it would abandon the login.
+  if (usePathname() === "/login") return null;
+
   return (
     <header className="sticky top-0 z-50 border-b border-paper-50/8 bg-ink-950/94">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-5 sm:px-8">
@@ -51,10 +53,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <Button asChild size="sm" className="ml-auto h-9 rounded-[0.625rem] px-3.5 lg:ml-0">
-          <a href={primaryAction.href} aria-label={primaryAction.label}>
-            <span className="sm:hidden">Enroll</span>
-            <span className="hidden sm:inline">{primaryAction.label}</span>
-          </a>
+          <a href={primaryAction.href}>{primaryAction.label}</a>
         </Button>
         <Sheet>
           <SheetTrigger asChild className="lg:hidden">

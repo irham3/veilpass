@@ -1,17 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const { HostDemo, notFound } = vi.hoisted(() => ({ HostDemo: vi.fn((props: { label: string }) => <div>{props.label}</div>), notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }) }));
-vi.mock("@/components/demo/host-demo", () => ({ HostDemo }));
+const { notFound } = vi.hoisted(() => ({ notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }) }));
+vi.mock("@/components/demo/host-demo", () => ({ HostDemo: ({ app }: { app: string }) => <div>{app}</div> }));
 vi.mock("next/navigation", () => ({ notFound }));
 
-import HostPage from "./page";
+import HostPage, { generateMetadata } from "./page";
 
 describe("private host routes", () => {
   it("renders the matching controlled app fixture", async () => {
-    const page = await HostPage({ params: Promise.resolve({ host: "app-b" }) });
-    expect(renderToStaticMarkup(page)).toContain("App B");
-    expect(HostDemo).toHaveBeenLastCalledWith(expect.objectContaining({ label: "App B" }), undefined);
+    expect(renderToStaticMarkup(await HostPage({ params: Promise.resolve({ host: "app-b" }) }))).toContain("app-b");
+    expect(await generateMetadata({ params: Promise.resolve({ host: "app-b" }) })).toMatchObject({ title: { absolute: "App B, VeilPass demo site" }, robots: { index: false } });
+    expect(await generateMetadata({ params: Promise.resolve({ host: "app-a" }) })).toMatchObject({ title: { absolute: "App A, VeilPass demo site" } });
   });
 
   it("does not accept an unrecognized host identifier", async () => {

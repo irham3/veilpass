@@ -50,7 +50,7 @@ loginButton.addEventListener("click", async () => {
   try {
     const result = await veilpass.login({
       gateId: "premium-holder",
-      timeoutMs: 120_000, // optional; default is 120 seconds
+      timeoutMs: 600_000, // optional; default is 10 minutes, so a first-time visitor can enroll in the window
     });
 
     // The host's POST /api/verify has already verified the proof. That route
@@ -72,7 +72,7 @@ loginButton.addEventListener("click", async () => {
 });
 ```
 
-The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `120_000` ms.
+The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `600_000` ms, because a first-time visitor enrolls inside the same window.
 
 ### Stellar network
 

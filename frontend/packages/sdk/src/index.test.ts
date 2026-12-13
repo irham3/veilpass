@@ -107,6 +107,34 @@ describe("VeilPass browser login", () => {
     expect(popup.close).toHaveBeenCalledOnce();
   });
 
+  it("keeps the window open through enrollment and then issues a fresh challenge", async () => {
+    vi.useFakeTimers();
+    const popup = { postMessage: vi.fn(), close: vi.fn(), closed: false } as unknown as Window;
+    let openedUrl = "";
+    vi.spyOn(window, "open").mockImplementation((url) => { openedUrl = String(url); return popup; });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...challenge, challengeId: "challenge-2" }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = new VeilPass({ loginOrigin: "https://login.example" }).login({ gateId: "premium-holder" }).catch((error: unknown) => error);
+    const state = new URL(openedUrl).searchParams.get("state");
+    const announceReady = () => window.dispatchEvent(new MessageEvent("message", { origin: "https://login.example", source: popup, data: { type: "veilpass:ready", state } }));
+    announceReady();
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(popup.close).not.toHaveBeenCalled();
+
+    announceReady();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(popup.postMessage).toHaveBeenLastCalledWith(
+      { type: "veilpass:challenge", state, challenge: { ...challenge, challengeId: "challenge-2" } },
+      "https://login.example",
+    );
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(await result).toMatchObject({ code: "TIMEOUT" });
+  });
+
   it("normalizes public errors into a typed VeilPassError", () => {
     const error = new VeilPassError("PROOF_INVALID", "Invalid proof");
     expect(error).toBeInstanceOf(Error);
