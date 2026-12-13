@@ -1,7 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { Address, xdr } from "@stellar/stellar-sdk";
-import { decodeContractId, decodeEd25519PublicKey, encodeEd25519PublicKey, readGateState, readRevocationState } from "./contract";
+import { StellarNetworkMismatchError, decodeContractId, decodeEd25519PublicKey, encodeEd25519PublicKey, readGateState, readRevocationState } from "./contract";
+
+const passphrase = "Test SDF Network ; September 2015";
+const reply = (result: unknown) => ({ ok: true, json: async () => ({ result }) });
+const simulation = (value: xdr.ScVal) => reply({ results: [{ xdr: value.toXDR("base64").toString() }] });
+
+/** Answers getNetwork as Testnet and returns the mock that handles simulateTransaction. */
+function stubRpc() {
+  const simulate = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, { body }: { body: string }) => JSON.parse(body).method === "getNetwork" ? reply({ passphrase }) : simulate(JSON.parse(body))));
+  return simulate;
+}
 
 describe("Stellar contract read helpers", () => {
   test("decodes a contract StrKey into the 32-byte contract address payload", () => {
@@ -39,38 +50,39 @@ describe("Stellar contract read helpers", () => {
       ["policy_hash", xdr.ScVal.scvBytes(Buffer.from("22".repeat(32), "hex"))],
       ["updated_at", xdr.ScVal.scvU64(xdr.Uint64.fromString("123456789"))],
     ].map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(String(key)), val: val as xdr.ScVal })));
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ result: { results: [{ xdr: value.toXDR("base64").toString() }] } }) });
-    vi.stubGlobal("fetch", fetchMock);
+    const simulate = stubRpc().mockResolvedValue(simulation(value));
 
-    await expect(readGateState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: owner })).resolves.toEqual({
+    await expect(readGateState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", networkPassphrase: passphrase, sourceAccount: owner })).resolves.toEqual({
       owner,
       policy_hash: Buffer.from("22".repeat(32), "hex"),
       credential_root: Buffer.from("11".repeat(32), "hex"),
       epoch: 7,
       updated_at: BigInt("123456789"),
     });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ method: "simulateTransaction", params: { transaction: expect.any(String) } });
+    expect(simulate.mock.calls[0][0]).toMatchObject({ method: "simulateTransaction", params: { transaction: expect.any(String) } });
 
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ result: { results: [{ xdr: xdr.ScVal.scvBool(true).toXDR("base64").toString() }] } }) });
-    await expect(readRevocationState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", revocationHash: "33".repeat(32), sourceAccount: owner })).resolves.toBe(true);
+    simulate.mockResolvedValueOnce(simulation(xdr.ScVal.scvBool(true)));
+    await expect(readRevocationState({ contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", networkPassphrase: passphrase, revocationHash: "33".repeat(32), sourceAccount: owner })).resolves.toBe(true);
   });
 
   test("fails closed for RPC, XDR, and malformed contract responses", async () => {
-    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
-    vi.stubGlobal("fetch", vi.fn()
+    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", networkPassphrase: passphrase, sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    stubRpc()
       .mockResolvedValueOnce({ ok: false, status: 503 })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ error: { code: -1 } }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ result: { results: [{ xdr: xdr.ScVal.scvBool(false).toXDR("base64").toString() }] } }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ result: { results: [{ xdr: xdr.ScVal.scvU32(1).toXDR("base64").toString() }] } }) }));
+      .mockResolvedValueOnce(reply({ results: [] }))
+      .mockResolvedValueOnce(simulation(xdr.ScVal.scvBool(false)))
+      .mockResolvedValueOnce(simulation(xdr.ScVal.scvU32(1)));
 
-    await expect(readGateState(input)).rejects.toThrow("RPC simulation failed with HTTP 503");
+    await expect(readGateState(input)).rejects.toThrow("RPC simulateTransaction failed with HTTP 503");
+    await expect(readGateState(input)).rejects.toThrow("RPC simulateTransaction failed");
     await expect(readGateState(input)).rejects.toThrow("Contract simulation failed");
     await expect(readGateState(input)).rejects.toThrow("Gate state return value is not a map");
     await expect(readRevocationState({ ...input, revocationHash: "00".repeat(32) })).rejects.toThrow("Boolean return value expected");
   });
 
   test("rejects missing or mistyped gate fields and non-account owners", async () => {
-    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://rpc.example", networkPassphrase: passphrase, sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
     const owner = Address.fromString(input.sourceAccount).toScVal();
     const contractOwner = Address.fromString(input.contractId).toScVal();
     const value = (overrides: Record<string, xdr.ScVal> = {}) => xdr.ScVal.scvMap(Object.entries({
@@ -81,7 +93,8 @@ describe("Stellar contract read helpers", () => {
       updated_at: xdr.ScVal.scvU64(xdr.Uint64.fromString("1")),
       ...overrides,
     }).map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val })));
-    const simulate = (result: xdr.ScVal) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ result: { results: [{ xdr: result.toXDR("base64").toString() }] } }) }));
+    const rpc = stubRpc();
+    const simulate = (result: xdr.ScVal) => rpc.mockResolvedValue(simulation(result));
 
     simulate(xdr.ScVal.scvMap([]));
     await expect(readGateState(input)).rejects.toThrow("missing required fields");
@@ -99,5 +112,22 @@ describe("Stellar contract read helpers", () => {
 
     simulate(value({ owner: contractOwner }));
     await expect(readGateState(input)).rejects.toThrow("not an account address");
+  });
+
+  test("never reads a contract through an RPC server of another network", async () => {
+    const simulate = stubRpc();
+    const mainnet = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://mixed-up.example", networkPassphrase: "Public Global Stellar Network ; September 2015", sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    await expect(readGateState(mainnet)).rejects.toThrow(StellarNetworkMismatchError);
+    await expect(readRevocationState({ ...mainnet, revocationHash: "00".repeat(32) })).rejects.toThrow(StellarNetworkMismatchError);
+    expect(simulate).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("retries the network check after a failed answer", async () => {
+    const input = { contractId: "CC7FUOFBIZ7UIOG7J66QJZCWU3L2MM4GW2HZUHMSF4ZBKOGCVZ4UYJZY", gateId: "premium-holder", rpcUrl: "https://flaky.example", networkPassphrase: passphrase, sourceAccount: "GCUSQB6ZWO633HV7M3EF6BCWSYQMTA65RJU4OMQ435OAQ3WJRIVA43VM" };
+    stubRpc().mockResolvedValue(simulation(xdr.ScVal.scvBool(true)));
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ result: { friendbotUrl: "" } }));
+    await expect(readRevocationState({ ...input, revocationHash: "00".repeat(32) })).rejects.toThrow("no passphrase");
+    await expect(readRevocationState({ ...input, revocationHash: "00".repeat(32) })).resolves.toBe(true);
   });
 });

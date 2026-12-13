@@ -128,28 +128,55 @@ function parseBoolean(value: xdr.ScVal): boolean {
   return value.b();
 }
 
-async function simulateContractCall({ contractId, functionName, args, rpcUrl, sourceAccount }: { contractId: string; functionName: string; args: xdr.ScVal[]; rpcUrl: string; sourceAccount: string }) {
+/** Where to read the gate contract, and the network the RPC server there must belong to. */
+export type ContractReadTarget = { contractId: string; rpcUrl: string; networkPassphrase: string; sourceAccount: string };
+
+export class StellarNetworkMismatchError extends Error {
+  override name = "StellarNetworkMismatchError";
+}
+
+async function callRpc<Result>(rpcUrl: string, method: string, params?: object): Promise<Result> {
   const response = await fetch(rpcUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "simulateTransaction",
-      params: { transaction: buildReadOnlyTransactionXdr({ contractId, functionName, args, sourceAccount }) },
-    }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
-  if (!response.ok) throw new Error(`RPC simulation failed with HTTP ${response.status}`);
-  const json = await response.json() as { error?: unknown; result?: { results?: Array<{ xdr?: string }> } };
-  const resultXdr = json.result?.results?.[0]?.xdr;
-  if (json.error || !resultXdr) throw new Error("Contract simulation failed");
+  if (!response.ok) throw new Error(`RPC ${method} failed with HTTP ${response.status}`);
+  const json = await response.json() as { error?: unknown; result?: Result };
+  if (json.error || !json.result) throw new Error(`RPC ${method} failed`);
+  return json.result;
+}
+
+const passphraseByRpcUrl = new Map<string, string>();
+
+/**
+ * An RPC server simulates a read whatever network the caller had in mind. Without this check, a Testnet RPC URL on
+ * a Mainnet deployment would let Testnet credentials log in. A server does not change network, so ask it once.
+ */
+async function assertRpcNetwork(rpcUrl: string, expected: string): Promise<void> {
+  let passphrase = passphraseByRpcUrl.get(rpcUrl);
+  if (passphrase === undefined) {
+    ({ passphrase } = await callRpc<{ passphrase?: string }>(rpcUrl, "getNetwork"));
+    if (!passphrase) throw new Error("RPC getNetwork returned no passphrase");
+    passphraseByRpcUrl.set(rpcUrl, passphrase);
+  }
+  if (passphrase !== expected) throw new StellarNetworkMismatchError("The RPC server belongs to a different Stellar network");
+}
+
+async function simulateContractCall({ contractId, rpcUrl, networkPassphrase, sourceAccount }: ContractReadTarget, functionName: string, args: xdr.ScVal[]) {
+  await assertRpcNetwork(rpcUrl, networkPassphrase);
+  const simulation = await callRpc<{ results?: Array<{ xdr?: string }> }>(rpcUrl, "simulateTransaction", {
+    transaction: buildReadOnlyTransactionXdr({ contractId, functionName, args, sourceAccount }),
+  });
+  const resultXdr = simulation.results?.[0]?.xdr;
+  if (!resultXdr) throw new Error("Contract simulation failed");
   return xdr.ScVal.fromXDR(resultXdr, "base64");
 }
 
-export async function readGateState({ contractId, gateId, rpcUrl, sourceAccount }: { contractId: string; gateId: string; rpcUrl: string; sourceAccount: string }): Promise<GateState> {
-  return parseGateState(await simulateContractCall({ contractId, functionName: "get_gate", args: [nativeToScVal(gateId)], rpcUrl, sourceAccount }));
+export async function readGateState({ gateId, ...target }: ContractReadTarget & { gateId: string }): Promise<GateState> {
+  return parseGateState(await simulateContractCall(target, "get_gate", [nativeToScVal(gateId)]));
 }
 
-export async function readRevocationState({ contractId, gateId, revocationHash, rpcUrl, sourceAccount }: { contractId: string; gateId: string; revocationHash: string; rpcUrl: string; sourceAccount: string }): Promise<boolean> {
-  return parseBoolean(await simulateContractCall({ contractId, functionName: "is_revoked", args: [nativeToScVal(gateId), nativeToScVal(Buffer.from(revocationHash, "hex"))], rpcUrl, sourceAccount }));
+export async function readRevocationState({ gateId, revocationHash, ...target }: ContractReadTarget & { gateId: string; revocationHash: string }): Promise<boolean> {
+  return parseBoolean(await simulateContractCall(target, "is_revoked", [nativeToScVal(gateId), nativeToScVal(Buffer.from(revocationHash, "hex"))]));
 }

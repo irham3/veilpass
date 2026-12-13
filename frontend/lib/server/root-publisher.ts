@@ -18,11 +18,11 @@ export const gateRootPublisherConfigured = Boolean(process.env.VEILPASS_GATE_OWN
 export async function publishCredentialRoot({ gateId, expectedEpoch, currentRoot, newRoot }: { gateId: string; expectedEpoch: number; currentRoot: string; newRoot: string }): Promise<void> {
   const ownerSecret = process.env.VEILPASS_GATE_OWNER_SECRET;
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
-  const rpcUrl = getStellarNetwork().rpcUrl;
+  const { label, rpcUrl, passphrase: networkPassphrase } = getStellarNetwork();
   if (!ownerSecret || !contractId) throw new Error("Gate root publisher is not configured");
 
   const owner = Keypair.fromSecret(ownerSecret);
-  const state = await readGateState({ contractId, gateId, rpcUrl, sourceAccount: owner.publicKey() });
+  const state = await readGateState({ contractId, gateId, rpcUrl, networkPassphrase, sourceAccount: owner.publicKey() });
   if (state.owner !== owner.publicKey()) throw new Error("Configured root signer does not own this gate");
   if (state.epoch !== expectedEpoch) throw new Error("Gate epoch changed before root publication");
   // The contract compares only the epoch. Without this check, a caller that read the root before a
@@ -32,9 +32,9 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, currentRoot
   const client = new Client({
     contractId,
     rpcUrl,
-    networkPassphrase: getStellarNetwork().passphrase,
+    networkPassphrase,
     publicKey: owner.publicKey(),
-    signTransaction: basicNodeSigner(owner, getStellarNetwork().passphrase).signTransaction,
+    signTransaction: basicNodeSigner(owner, networkPassphrase).signTransaction,
   });
   const transaction = await client.update_root({
     owner: owner.publicKey(),
@@ -46,8 +46,8 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, currentRoot
   const result = submitted.result;
   if (result.isErr()) throw new Error(`Gate root update was rejected: ${result.unwrapErr().message}`);
 
-  const updated = await readGateState({ contractId, gateId, rpcUrl, sourceAccount: owner.publicKey() });
+  const updated = await readGateState({ contractId, gateId, rpcUrl, networkPassphrase, sourceAccount: owner.publicKey() });
   if (updated.epoch !== expectedEpoch || Buffer.from(updated.credential_root).toString("hex") !== canonicalFieldHex(newRoot)) {
-    throw new Error(`Gate root update was not confirmed on ${getStellarNetwork().label}`);
+    throw new Error(`Gate root update was not confirmed on ${label}`);
   }
 }
