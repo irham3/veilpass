@@ -50,7 +50,7 @@ The published `@veilpass/sdk` is a browser popup client, not a hosted backend. T
 
 ## Demo distinctions
 
-- `/demo` is a visibly labeled UI simulation for explaining concepts; its fixed simulated IDs and failures are not proof/login acceptance evidence.
+- `/demo` lists the three live steps (enroll, log in to App A, log in to App B). The section below them is a visibly labeled simulation; its fixed IDs and failures are not proof/login acceptance evidence.
 - The live holder path is Testnet enrollment with Freighter followed by browser-local proof generation and host-origin server verification.
 - `POST /api/proof/simulate` is a non-production compatibility fixture; production rejects it and `POST /api/verify` never accepts it.
 

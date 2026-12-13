@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { publicAppLinks } from "./lib/public-app-links";
+import { demoHostnames } from "./lib/public-app-links";
 import { popupOpenerHeaders, securityHeaders } from "./lib/security/headers";
 
 /** Serves a demo host page at the root of its own hostname. */
@@ -25,10 +25,8 @@ const nextConfig: NextConfig = {
         // Next.js matches `has.type = host` against the hostname (without the
         // development port). Keep the port out of these expressions so the
         // same rewrites work in local development and behind a HTTPS proxy.
-        demoHost("app-a.localhost", "/host/app-a"),
-        demoHost("app-b.localhost", "/host/app-b"),
-        demoHost(new URL(publicAppLinks.appA).hostname, "/host/app-a"),
-        demoHost(new URL(publicAppLinks.appB).hostname, "/host/app-b"),
+        ...demoHostnames["app-a"].map((hostname) => demoHost(hostname, "/host/app-a")),
+        ...demoHostnames["app-b"].map((hostname) => demoHost(hostname, "/host/app-b")),
       ],
     };
   },

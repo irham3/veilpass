@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
+import { demoGuideUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
+
+const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
+vi.mock("next/navigation", () => ({ usePathname }));
 
 import { SiteHeader } from "./site-header";
 
@@ -11,10 +14,8 @@ describe("SiteHeader", () => {
   it("keeps the product navigation concise and sends visitors to the dedicated origins", () => {
     render(<SiteHeader />);
 
-    expect(screen.queryByText("Live apps")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "VeilPass home" })).toHaveAttribute("href", publicAppLinks.home);
-    expect(screen.getAllByRole("link", { name: "What hosts see" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/#host`);
-    expect(screen.getAllByRole("link", { name: "Two-app demo" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/#two-app-demo`);
+    expect(screen.getAllByRole("link", { name: "Docs" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/docs`);
     expect(screen.getAllByRole("link", { name: "Gate dashboard" })[0]).toHaveAttribute("href", `${publicAppLinks.login}/dashboard`);
   });
 
@@ -31,13 +32,16 @@ describe("SiteHeader", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("keeps the enrollment call to action stable on every route", () => {
+  it("sends every route to the one guided demo", () => {
     render(<SiteHeader />);
 
-    for (const link of screen.getAllByRole("link", { name: /Enroll/ })) {
-      expect(link).toHaveAttribute("href", `${publicAppLinks.login}/dashboard/enroll`);
-    }
-    expect(screen.getByRole("link", { name: "Enroll with Freighter" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Open App A" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Try the demo" })[0]).toHaveAttribute("href", demoGuideUrl);
+  });
+
+  it("stays out of the login window", () => {
+    usePathname.mockReturnValueOnce("/login");
+    const { container } = render(<SiteHeader />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -1,68 +1,89 @@
 import type { Metadata } from "next";
 import { DemoBench } from "@/components/demo/demo-bench";
-import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
 import { stellarNetwork } from "@/lib/stellar/network";
 
+const description =
+  "Enroll once with Freighter, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
+const socialTitle = "VeilPass demo: one wallet, two apps, two private IDs";
+
 export const metadata: Metadata = {
-  title: "Two-origin wallet privacy demo",
-  description:
-    "Run App A and App B to see how VeilPass returns different private IDs for the same Stellar credential while withholding the wallet address.",
+  title: "Private wallet login demo",
+  description,
   alternates: {
     canonical: "/demo",
   },
   openGraph: {
-    title: "VeilPass two-origin privacy demo",
-    description:
-      "Inspect the exact host payload for origin-scoped Stellar wallet login.",
+    title: socialTitle,
+    description,
     url: "/demo",
     siteName: siteConfig.name,
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: siteConfig.ogImageAlt }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "VeilPass two-origin privacy demo",
-    description:
-      "Inspect the exact host payload for origin-scoped Stellar wallet login.",
+    title: socialTitle,
+    description,
     images: [{ url: absoluteUrl("/twitter-image"), alt: siteConfig.ogImageAlt }],
   },
 };
 
+const steps = [
+  {
+    title: "Enroll this browser",
+    text: "Connect Freighter and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
+    action: { label: "Enroll with Freighter", href: enrollmentUrl },
+  },
+  {
+    title: "Log in to App A",
+    text: "Press “Login with VeilPass” and continue in the small window. App A then shows everything it knows about you: a private ID, and no wallet address.",
+    action: { label: "Open App A", href: publicAppLinks.appA },
+  },
+  {
+    title: "Log in to App B and compare",
+    text: "Follow the link at the bottom of App A. App B gives you a different ID and puts both side by side.",
+    action: { label: "Open App B", href: publicAppLinks.appB },
+  },
+] as const;
+
 export default function DemoPage() {
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-ink-950 text-paper-50">
-      <main className="aperture-field relative overflow-hidden px-5 py-12 lg:px-8 lg:py-16">
-        <div aria-hidden="true" className="aperture-ring absolute right-[-13rem] top-[-9rem] size-[32rem] rounded-full opacity-35" />
-        <div className="relative mx-auto max-w-[90rem]">
-          <Reveal className="mb-8 grid gap-6 lg:grid-cols-[0.74fr_1.26fr] lg:items-end">
-            <div>
-              <p className="eyebrow">Controlled test bench</p>
-              <h1 className="mt-4 max-w-3xl text-5xl font-semibold leading-[0.92] tracking-[-0.06em] text-balance sm:text-7xl">
-                Watch one credential split clean.
-              </h1>
-            </div>
-            <p className="max-w-2xl text-lg leading-8 text-paper-200 lg:justify-self-end">
-              App A and App B receive different private IDs. Replay and revocation fail in the open.
-            </p>
-          </Reveal>
+    <main className="min-h-[100dvh] bg-ink-950 px-5 text-paper-50 sm:px-8">
+      <div className="mx-auto max-w-5xl py-14 sm:py-20">
+        <h1 className="max-w-3xl font-display text-[2.5rem] leading-[1.06] tracking-[-0.02em] text-balance sm:text-6xl">
+          Log in to two apps. Neither sees your wallet.
+        </h1>
+        <p className="mt-6 max-w-2xl text-lg leading-8 text-paper-200">
+          Three steps on live sites, about five minutes. Bring a desktop browser with the{" "}
+          <a href="https://freighter.app/" target="_blank" rel="noopener noreferrer" className="text-paper-50 underline underline-offset-4">Freighter wallet<span className="sr-only"> (opens in a new tab)</span></a>{" "}
+          set to Stellar {stellarNetwork.label}.
+        </p>
 
-          <Reveal delay="short" className="rounded-[2.35rem] border border-paper-50/10 bg-paper-50/[0.035] p-2 shadow-[0_40px_120px_rgba(0,0,0,0.34)]">
-            <DemoBench />
-          </Reveal>
+        <ol className="mt-12 border-t border-paper-50/12">
+          {steps.map((step, index) => (
+            <li key={step.title} className="grid gap-x-6 gap-y-5 border-b border-paper-50/12 py-8 sm:grid-cols-[2.5rem_1fr_auto] sm:items-center">
+              <span aria-hidden="true" className="hidden self-start font-display text-4xl leading-none text-signal-400 sm:block">{index + 1}</span>
+              <div>
+                <h2 className="text-xl font-medium"><span className="sm:sr-only">{index + 1}. </span>{step.title}</h2>
+                <p className="mt-2 max-w-xl leading-7 text-paper-200">{step.text}</p>
+              </div>
+              <Button asChild size="lg" variant={index === 0 ? "default" : "outline"} className={`h-12 rounded-[0.625rem] px-5 text-base sm:min-w-52 ${index === 0 ? "" : "border-paper-50/20 bg-transparent text-paper-50 hover:bg-paper-50/8"}`}>
+                <a href={step.action.href}>{step.action.label}</a>
+              </Button>
+            </li>
+          ))}
+        </ol>
+      </div>
 
-          <Reveal delay="medium" className="mt-8 rounded-[1.65rem] border border-signal-400/24 bg-signal-400/[0.07] p-5 text-sm leading-7 text-paper-200">
-            <strong className="text-paper-50">Ready for the live path?</strong>
-            <p className="mt-2">Enroll once on the hosted login origin, then open each separate host origin. Contract reads use the deployed Stellar {stellarNetwork.label} gate.</p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Button asChild size="default" className="min-h-11 rounded-full px-4"><a href={enrollmentUrl}>Enroll with Freighter</a></Button>
-              <Button asChild size="default" variant="outline" className="min-h-11 rounded-full border-paper-50/20 bg-transparent px-4"><a href={publicAppLinks.appA}>Open App A</a></Button>
-              <Button asChild size="default" variant="outline" className="min-h-11 rounded-full border-paper-50/20 bg-transparent px-4"><a href={publicAppLinks.appB}>Open App B</a></Button>
-            </div>
-          </Reveal>
-        </div>
-      </main>
-    </div>
+      <section aria-labelledby="simulation-title" className="mx-auto max-w-7xl border-t border-paper-50/12 py-14 sm:py-20">
+        <h2 id="simulation-title" className="text-3xl font-medium tracking-[-0.02em]">No wallet? Try the simulation</h2>
+        <p className="mb-8 mt-3 max-w-2xl leading-7 text-paper-200">
+          This runs on this page with made-up IDs. No wallet, proof or network is involved. It also shows what happens when a login is replayed or a credential is revoked.
+        </p>
+        <DemoBench />
+      </section>
+    </main>
   );
 }

@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ connection: vi.fn(async () => undefined) }));
-vi.mock("next/server", () => ({ connection: mocks.connection }));
+const mocks = vi.hoisted(() => ({ host: "veilpass.dev" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: mocks.host }) }));
 vi.mock("next/font/local", () => ({ default: ({ variable }: { variable: string }) => ({ variable: `${variable.slice(2)}-class` }) }));
 vi.mock("@/components/motion/route-transition", () => ({ RouteTransition: ({ children }: { children: React.ReactNode }) => <div data-testid="route-transition">{children}</div> }));
 vi.mock("@/components/site-header", () => ({ SiteHeader: () => <header>VeilPass header</header> }));
@@ -25,6 +25,12 @@ describe("root app layout", () => {
     expect(html).toContain("VeilPass header");
     expect(html).toContain("Page content");
     expect(html).toContain("bottom-right");
-    expect(mocks.connection).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the VeilPass navigation off the demo apps, which stand in for someone else's site", async () => {
+    mocks.host = "app-a.localhost:3000";
+    const html = renderToStaticMarkup(await RootLayout({ children: <p>Page content</p> }));
+    expect(html).not.toContain("VeilPass header");
+    expect(html).toContain("Page content");
   });
 });

@@ -28,7 +28,7 @@ const steps = [
   },
   {
     kicker: "Finish",
-    title: "Wait for “Credential stored”",
+    title: "Wait for “You are enrolled”",
     text: "Keep the tab open while VeilPass issues the credential and saves it locally. Then open App A or App B and log in.",
   },
 ] as const;

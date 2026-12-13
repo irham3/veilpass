@@ -1,16 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
+
 import DemoPage, { metadata } from "./page";
 
 describe("demo route", () => {
-  it("renders the interactive two-host walkthrough and its live next steps", () => {
+  it("lists the live steps in order before the labelled simulation", () => {
     const html = renderToStaticMarkup(DemoPage());
-    expect(html).toContain("Watch one credential split clean.");
-    expect(html).toContain("App A and App B receive different private IDs.");
-    expect(html).toContain("Enroll with Freighter");
-    expect(html).toContain("Open App A");
-    expect(html).toContain("Open App B");
+    const order = [enrollmentUrl, `"${publicAppLinks.appA}"`, `"${publicAppLinks.appB}"`, "No wallet? Try the simulation"].map((text) => html.indexOf(text));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(metadata.alternates?.canonical).toBe("/demo");
   });
 });

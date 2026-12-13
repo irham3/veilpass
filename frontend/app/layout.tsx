@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { connection } from "next/server";
+import { headers } from "next/headers";
 
 import { RouteTransition } from "@/components/motion/route-transition";
 import { SiteAnalytics } from "@/components/site-analytics";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isDemoHost } from "@/lib/public-app-links";
 import { absoluteUrl, seoKeywords, siteConfig } from "@/lib/seo";
 
 import "./globals.css";
@@ -119,7 +120,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  await connection();
+  // Reading the host also keeps every page dynamic, which the per-request CSP nonce needs.
+  const onDemoHost = isDemoHost((await headers()).get("host"));
 
   return (
     <html
@@ -128,7 +130,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <TooltipProvider>
-          <SiteHeader />
+          {onDemoHost ? null : <SiteHeader />}
           <RouteTransition>{children}</RouteTransition>
         </TooltipProvider>
         <Toaster richColors position="bottom-right" />

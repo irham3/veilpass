@@ -27,26 +27,29 @@ test("landing explains and demonstrates the narrow privacy boundary", async ({ p
   }
 });
 
-test("landing shows the App A and App B demo before enrollment", async ({ page }) => {
+test("the demo is one path from the landing page to both live apps", async ({ page }) => {
   await page.goto("/");
+  await page.locator("#main-content, main").first().getByRole("link", { name: "Try the demo" }).first().click();
+  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page.getByRole("link", { name: "Enroll with Freighter" })).toHaveAttribute("href", /\/dashboard\/enroll$/);
+  await expect(page.getByRole("link", { name: "Open App A" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open App B" })).toBeVisible();
+});
 
-  const enrollment = page.getByRole("link", { name: "Start guided enrollment" });
-  const demo = page.locator("#two-app-demo");
-  await expect(enrollment).toBeVisible();
-  await expect(demo).toBeVisible();
-  await expect(page.getByRole("tab", { name: /App A/ })).toHaveAttribute("data-state", "active");
-  await expect(page.getByRole("tab", { name: /App B/ })).toBeVisible();
-
-  const enrollmentBox = await enrollment.boundingBox();
-  const demoBox = await demo.boundingBox();
-  expect(enrollmentBox).not.toBeNull();
-  expect(demoBox).not.toBeNull();
-  expect(demoBox!.y).toBeLessThan(enrollmentBox!.y);
-
-  await page.getByRole("tab", { name: /App B/ }).click();
-  await expect(page.getByRole("heading", { name: "Private feedback" })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: "Open live App B" })).toHaveAttribute("target", "_blank");
+test("App B compares the ID a signed-in visitor carries over from App A, then signs out", async ({ page }) => {
+  let signedIn = true;
+  await page.route("**/api/session", (route) => {
+    if (route.request().method() === "DELETE") { signedIn = false; return route.fulfill({ status: 204 }); }
+    return route.fulfill({ status: signedIn ? 200 : 401, contentType: "application/json", body: JSON.stringify(signedIn ? { authenticated: true, privateAppId: "vp_app_b_id" } : { authenticated: false }) });
+  });
+  await page.goto("http://app-b.localhost:3000/#other-id=vp_app_a_id");
+  await expect(page.getByTestId("private-id")).toHaveText("vp_app_b_id");
+  await expect(page.getByTestId("other-id")).toHaveText("vp_app_a_id");
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Login with VeilPass" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Private feedback" })).toBeFocused();
 });
 
 test("landing FAQ opens privacy and deployment answers", async ({ page }) => {
@@ -122,11 +125,10 @@ test("host surfaces exclude a known wallet from private login state", async ({ p
 test("App A and App B resolve as distinct local host origins", async ({ page }) => {
   await page.goto("http://app-a.localhost:3000");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Holder dashboard");
-  await expect(page.getByText("http://app-a.localhost:3000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "VeilPass home" })).toHaveCount(0);
 
   await page.goto("http://app-b.localhost:3000");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Private feedback");
-  await expect(page.getByText("http://app-b.localhost:3000", { exact: true })).toBeVisible();
 });
 
 test("landing examples and footer links match the documented API", async ({ page }) => {
@@ -208,11 +210,11 @@ test("hosted login retains its opener and enables a stored local credential", as
 
   const reloadResponse = await popup.reload();
   expect(reloadResponse?.headers()["cross-origin-opener-policy"]).toBe("unsafe-none");
-  await expect(popup.getByRole("button", { name: "Continue with local credential" })).toBeEnabled();
+  await expect(popup.getByRole("button", { name: "Continue" })).toBeEnabled();
   await popup.close();
 });
 
-for (const route of ["/", "/demo", "/dashboard", "/docs"]) {
+for (const route of ["/", "/demo", "/dashboard", "/dashboard/enroll", "/docs"]) {
   test(`@a11y ${route} has no serious accessibility violations`, async ({ page }) => {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).analyze();
@@ -289,7 +291,7 @@ test("browser enrollment creates a real local commitment with a simulated wallet
   await page.goto("/dashboard/enroll");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Connect Freighter and enroll" }).click();
-  await expect(page.getByText("Credential stored in this browser", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "You are enrolled" })).toBeVisible({ timeout: 60_000 });
 });
 
 test("landing and enrollment explain every Freighter step before the first click", async ({ page }) => {
@@ -299,16 +301,10 @@ test("landing and enrollment explain every Freighter step before the first click
   await expect(page.getByText(/not a transaction, and it cannot move your funds/i)).toBeVisible();
 
   await page.goto("/dashboard/enroll");
-  const header = page.locator("header");
-  await expect(header.locator('a[href$="/dashboard/enroll"]').first()).toHaveAttribute("href", /dashboard\/enroll$/);
-  await expect(header.getByRole("link", { name: "Open App A" })).toHaveCount(0);
-
-  const blockedButton = page.getByRole("button", { name: "Check the box above to continue" });
-  await expect(blockedButton).toBeDisabled();
-  await expect(page.getByText("First, check the disclosure box above this button.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect Freighter and enroll" })).toBeDisabled();
+  await expect(page.getByText("Second prompt: not a transaction, moves no funds")).toBeVisible();
   await page.getByRole("checkbox").click();
   await expect(page.getByRole("button", { name: "Connect Freighter and enroll" })).toBeEnabled();
-  await expect(page.getByText("After clicking, watch the Current status panel above")).toBeVisible();
 });
 
 test("docs navigation stays oriented without replaying route-entry animation", async ({ page }, testInfo) => {
@@ -381,7 +377,7 @@ test("@system landing content survives scrolling, keyboard focus, and viewport c
 
 test("primary surfaces complete an initial render within the server sanity budget", async ({ page }) => {
   await page.goto("/demo");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Watch one credential");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Log in to two apps");
   await page.goto("/demo");
   const duration = await page.evaluate(() => performance.getEntriesByType("navigation").map((entry) => entry.duration)[0] ?? Number.POSITIVE_INFINITY);
   // This is a broad responsiveness guard, not a detailed performance benchmark.

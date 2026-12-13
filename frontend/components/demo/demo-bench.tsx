@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
 import { ProhibitIcon } from "@phosphor-icons/react/Prohibit";
 import { WalletIcon } from "@phosphor-icons/react/Wallet";
@@ -59,19 +58,6 @@ export function DemoBench() {
     setStandard(false);
   }
 
-  function standardLogin(activeApp: DemoApp) {
-    setStandard(true);
-    const result: VerifyResult = {
-      ok: false,
-      error: "SERVICE_UNAVAILABLE",
-      requestId: "standard-payload-below",
-    };
-    setEvents((current) => [
-      { label: `Standard wallet login at ${appDetails[activeApp].label}`, result },
-      ...current,
-    ].slice(0, 6));
-  }
-
   function reset() {
     setState(createDemoState());
     setEvents([]);
@@ -82,8 +68,8 @@ export function DemoBench() {
     <Tabs value={app} onValueChange={selectApp} className="flex-col gap-4">
       <div className="flex flex-col gap-5 rounded-[1.6rem] border border-paper-50/10 bg-ink-900/92 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
-          <h3 className="text-xl font-semibold tracking-[-0.035em] sm:text-2xl">Choose the host you want to inspect</h3>
-          <p className="mt-2 text-sm leading-6 text-paper-200">The demo stays on this page. Switch hosts to compare the origin-scoped result.</p>
+          <h3 className="text-xl font-semibold tracking-[-0.035em] sm:text-2xl">Pick the app you are logging in to</h3>
+          <p className="mt-2 text-sm leading-6 text-paper-200">Log in to one, then switch to the other and compare the private ID each one receives.</p>
         </div>
         <TabsList aria-label="Demo host application" className="grid h-auto w-full grid-cols-2 rounded-[1.2rem] border border-paper-50/10 bg-ink-950/80 p-1.5 lg:w-[30rem]">
           {(Object.keys(appDetails) as DemoApp[]).map((key) => (
@@ -107,7 +93,7 @@ export function DemoBench() {
               <SpotlightCard className="rounded-[1.85rem] border border-paper-50/10 bg-ink-900/92 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.28)] sm:p-7">
                 <div className="relative flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <Badge variant="outline" className="border-signal-400/40 text-signal-400">Interactive simulation</Badge>
+                    <Badge variant="outline" className="border-signal-400/40 text-signal-400">Simulation</Badge>
                     <h4 className="mt-4 text-2xl font-semibold">{details.purpose}</h4>
                     <p className="mt-2 max-w-xl text-sm leading-6 text-paper-200">{details.description}</p>
                     <p className="mt-2 break-all font-mono text-xs text-paper-300">{details.origin}</p>
@@ -121,14 +107,14 @@ export function DemoBench() {
                     <div className="grid min-h-72 place-items-center rounded-[1.35rem] border border-dashed border-paper-50/12 bg-ink-950/70 p-8 text-center">
                       <div>
                         <EyeSlashIcon className="mx-auto text-signal-400" size={34} weight="duotone" />
-                        <p className="mt-4 font-medium">No host session yet</p>
-                        <p className="mt-2 max-w-sm text-sm leading-6 text-paper-200">Compare a public wallet payload with a minimized VeilPass response.</p>
+                        <p className="mt-4 font-medium">Nothing received yet</p>
+                        <p className="mt-2 max-w-sm text-sm leading-6 text-paper-200">Choose a login below to see exactly what this app gets.</p>
                       </div>
                     </div>
                   )}
                   second={(
                     <div className="mt-7 min-h-72 rounded-[1.35rem] border border-paper-50/10 bg-ink-950 p-5">
-                      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-paper-200">Host received</p>
+                      <p className="text-sm text-paper-200">{details.label} received</p>
                       <pre data-testid="demo-payload" aria-live="polite" className="mt-4 overflow-x-auto font-mono text-xs leading-6 text-paper-200"><code>{JSON.stringify(standard ? { walletAddress: "GBRPUBLIC7B5E6K2P", network: "TESTNET", balance: "public via Horizon" } : latest ?? {}, null, 2)}</code></pre>
                     </div>
                   )}
@@ -136,20 +122,13 @@ export function DemoBench() {
                 />
 
                 <div className="relative mt-6 grid gap-3 sm:grid-cols-2">
-                  <Button type="button" size="lg" variant="outline" className="rounded-full" onClick={() => standardLogin(key)}><WalletIcon />Standard wallet login</Button>
+                  <Button type="button" size="lg" variant="outline" className="rounded-full" onClick={() => setStandard(true)}><WalletIcon />Standard wallet login</Button>
                   <Button type="button" size="lg" className="rounded-full" onClick={() => login(key)}><EyeSlashIcon />Login with VeilPass</Button>
                 </div>
                 <div className="relative mt-3 flex flex-wrap gap-2">
                   <Button type="button" size="sm" variant="ghost" disabled={!state.lastChallengeSpent} onClick={() => login(key, true)}><ArrowCounterClockwiseIcon />Replay last challenge</Button>
                   <Button type="button" size="sm" variant="ghost" disabled={state.revoked} onClick={() => setState((current) => ({ ...current, revoked: true }))}><ProhibitIcon />Revoke credential</Button>
                   <Button type="button" size="sm" variant="ghost" onClick={reset}>Reset bench</Button>
-                </div>
-
-                <div className="relative mt-6 flex flex-col gap-4 border-t border-paper-50/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="max-w-xl text-xs leading-5 text-paper-200">The live login opens in a new browser tab because App A and App B need separate origins to prove that their private IDs differ.</p>
-                  <Button asChild size="default" variant="outline" className="shrink-0 rounded-full border-paper-50/18 bg-transparent text-paper-50 hover:bg-paper-50/8">
-                    <a href={details.origin} target="_blank" rel="noreferrer">Open live {details.label}<ArrowSquareOutIcon aria-hidden="true" /></a>
-                  </Button>
                 </div>
               </SpotlightCard>
 
@@ -168,7 +147,7 @@ export function DemoBench() {
                       <p className="mt-2 break-all font-mono text-[0.625rem] text-paper-200">{event.result.ok ? event.result.privateAppId : event.result.error}</p>
                     </li>
                   )) : (
-                    <li className="text-sm leading-6 text-paper-200">Actions appear here with minimized outcomes. No wallet address is written to this log.</li>
+                    <li className="text-sm leading-6 text-paper-200">Each VeilPass login, replay and rejection is listed here.</li>
                   )}
                 </ol>
               </aside>

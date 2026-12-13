@@ -58,7 +58,7 @@ For a reviewer or demo session, the shortest path is:
 
 1. Open [https://veilpass.dev](https://veilpass.dev).
 2. Review the landing page privacy language; it should not claim anonymity.
-3. Open `/demo` for the clearly labeled simulation, then use the live App A and App B origins for acceptance.
+3. Open `/demo` and follow its three live steps: enroll, log in to App A, log in to App B. The simulation below them is labeled and is not acceptance evidence.
 4. Confirm same-origin IDs stay stable while cross-origin IDs differ in the live host results.
 5. Open `/dashboard` to review the gate registry and operator surfaces.
 6. Open `/dashboard/enroll` with Freighter set to Stellar Testnet.
@@ -161,6 +161,7 @@ flowchart LR
 | Host app (each allowed host origin) | `POST` | `/api/challenges` | Host-owned route creates a digest-only challenge bound to that origin and gate |
 | Host app (each allowed host origin) | `POST` | `/api/verify` | Host-owned route consumes the challenge and returns the minimized verifier result |
 | Host app (example adapter) | `GET` | `/api/session` | Reads that host's opaque HTTP-only session after its verifier route creates one |
+| Host app (example adapter) | `DELETE` | `/api/session` | Signs the visitor out of that host |
 | VeilPass login service | `POST` | `/api/credentials/witness` | Refreshes a signed credential's Merkle path at the current contract root |
 | VeilPass login service | `POST` | `/api/proof/simulate` | Non-production compatibility fixture; the verifier never accepts it |
 | VeilPass login service | `POST` | `/api/enrollment/eligibility` | Enrollment preflight against the configured Testnet eligibility rule |

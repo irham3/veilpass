@@ -43,7 +43,7 @@ describe("hosted login recovery action", () => {
     vi.stubGlobal("setInterval", vi.fn(() => 0));
     loadCredential.mockResolvedValue({ gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64) });
     render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     const data = { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } };
     for (const event of [
       { origin: "https://evil.example", source: opener, data },
@@ -53,13 +53,13 @@ describe("hosted login recovery action", () => {
     ]) {
       window.dispatchEvent(new MessageEvent("message", { ...event, source: event.source as Window }));
     }
-    expect(screen.getByRole("status")).toHaveTextContent("Connecting securely to the host app");
-    expect(screen.getByRole("button", { name: "Connecting to host app" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Connecting to the app you came from");
+    expect(screen.getByRole("button", { name: "Connecting" })).toBeDisabled();
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Secure challenge received");
+    expect(await screen.findByRole("status")).toHaveTextContent("Ready. Continue when you are.");
   });
 
   it("offers re-enrollment after a credential is absent from the active witness tree", async () => {
@@ -69,12 +69,12 @@ describe("hosted login recovery action", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "CREDENTIAL_REVOKED" }) }));
 
     render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     const retry = await screen.findByRole("button", { name: "Re-enroll this browser" });
     expect(screen.getByRole("status")).toHaveTextContent("absent from the active gate tree");
     fireEvent.click(retry);
@@ -98,16 +98,16 @@ describe("hosted login recovery action", () => {
     proveMembership.mockResolvedValue(result);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => witness }));
     render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await waitFor(() => expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: result }, "https://app-a.veilpass.dev"));
     expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ ...credential, ...witness }));
     expect(proveMembership).toHaveBeenCalledWith(expect.objectContaining({ credential: expect.objectContaining(witness) }));
-    expect(screen.getByRole("status")).toHaveTextContent("Proof sent to the host verifier");
+    expect(screen.getByRole("status")).toHaveTextContent("Proof sent");
   });
 
   it("does not start a proof twice when the continuation button is activated rapidly", async () => {
@@ -127,12 +127,12 @@ describe("hosted login recovery action", () => {
     let finishProof!: (proof: unknown) => void;
     proveMembership.mockImplementation(() => new Promise((resolve) => { finishProof = resolve; }));
     render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    const continueButton = await screen.findByRole("button", { name: "Continue with local credential" });
+    const continueButton = await screen.findByRole("button", { name: "Continue" });
 
     act(() => {
       fireEvent.click(continueButton);
@@ -152,12 +152,12 @@ describe("hosted login recovery action", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    const continueButton = await screen.findByRole("button", { name: "Continue with local credential" });
+    const continueButton = await screen.findByRole("button", { name: "Continue" });
     Object.defineProperty(window, "opener", { configurable: true, value: null });
     fireEvent.click(continueButton);
 
@@ -170,7 +170,7 @@ describe("hosted login recovery action", () => {
     Object.defineProperty(window, "opener", { configurable: true, value: opener });
     loadCredential.mockResolvedValue({ gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64) });
     const { unmount } = render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "other-gate", origin: "https://app-a.veilpass.dev" } },
@@ -196,7 +196,7 @@ describe("hosted login recovery action", () => {
     loadCredential.mockResolvedValue({ gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64) });
     challengeParse.mockReturnValueOnce({ success: false, data: null } as never);
     render(<LoginSurface gateId="premium-holder" state="state-2" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-2", challenge: null },
@@ -211,23 +211,23 @@ describe("hosted login recovery action", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 7 }) });
     vi.stubGlobal("fetch", fetchMock);
     const { unmount } = render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("status")).toHaveTextContent("credential witness service is unavailable");
     unmount();
 
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
     const second = render(<LoginSurface gateId="premium-holder" state="state-2" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-2", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("status")).toHaveTextContent("witness service returned an invalid response");
     second.unmount();
 
@@ -237,12 +237,12 @@ describe("hosted login recovery action", () => {
     proofParse.mockReturnValueOnce({ success: false, data: null } as never);
     proveMembership.mockResolvedValueOnce({});
     const third = render(<LoginSurface gateId="premium-holder" state="state-3" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-3", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Local proof had an invalid response shape");
     third.unmount();
   });
@@ -253,12 +253,12 @@ describe("hosted login recovery action", () => {
     loadCredential.mockResolvedValue({ gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64) });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => { throw new Error("invalid json"); } }));
     const { unmount } = render(<LoginSurface gateId="premium-holder" state="state-json" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-json", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("status")).toHaveTextContent("credential witness service is unavailable");
     unmount();
 
@@ -289,12 +289,12 @@ describe("hosted login recovery action", () => {
       credentialRoot: "7".repeat(64), leafIndex: 1, leafNonce: "8".repeat(64), merklePath: Array(16).fill("9".repeat(64)), pathIsRight: Array(16).fill(true), revocationHash: "a".repeat(64),
     }) }));
     render(<LoginSurface gateId="premium-holder" state="state-worker-error" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText("Available in IndexedDB");
+    await screen.findByText(/usually takes under a minute/);
     window.dispatchEvent(new MessageEvent("message", {
       origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
       data: { type: "veilpass:challenge", state: "state-worker-error", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue with local credential" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Local proof generation failed");
   });
 });

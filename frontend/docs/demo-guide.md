@@ -18,7 +18,7 @@ This guide describes the repository state and the public Testnet deployment as o
 
 | Path | What it proves | What it does not prove |
 | --- | --- | --- |
-| Landing page interactive bench at `https://veilpass.dev/#two-app-demo` or `/demo` | The UI communicates scoped IDs, replay rejection, and simulated revocation behavior | A Noir proof, wallet enrollment, a server session, or a Soroban transaction. The UI labels this flow **Interactive simulation**. |
+| Simulation at the bottom of `https://veilpass.dev/demo` | The UI communicates scoped IDs, replay rejection, and simulated revocation behavior | A Noir proof, wallet enrollment, a server session, or a Soroban transaction. The UI labels this flow **Simulation**. |
 | Public App A and App B | Real host pages at separate origins; popup SDK wiring, host challenges, server verification, and each origin's session boundary | A fresh enrollment if the holder credential is already stored or has been revoked. |
 | Automated Playwright and package checks | Reproducible browser behavior, rejection paths, accessibility checks, built package artifacts and package import smoke tests | User approval in Freighter or a new owner-authorized Testnet transaction. |
 
@@ -83,15 +83,15 @@ The production review path uses the three public origins:
 3. Read and accept the enrollment disclosure. Select **Connect Freighter and enroll**.
 4. If Freighter asks to share the active public address, approve that request yourself. Confirm the wallet is on Testnet and the eligible native XLM balance is present.
 5. Review the exact enrollment message and approve the off-chain signature yourself. VeilPass stores the subject secret and credential in this browser's IndexedDB; the service issuer knows the wallet address during enrollment.
-6. Wait for the completion state confirming the credential is stored. If root publication or durable storage fails, stop; do not continue with a stale root or an in-memory production adapter.
+6. Wait for **You are enrolled**. If root publication or durable storage fails, stop; do not continue with a stale root or an in-memory production adapter.
 
 ### C. Compare App A and App B
 
 1. In the same profile, open App A and select **Login with VeilPass** from a user gesture so the browser permits the popup.
-2. In the login popup, continue with the local credential. The browser refreshes the current witness and generates the membership proof locally. The host's trusted server verifies it and creates its own HttpOnly session cookie only after success.
+2. In the login popup, select **Continue**. The browser refreshes the current witness and generates the membership proof locally. The host's trusted server verifies it and creates its own HttpOnly session cookie only after success.
 3. Record the minimized result fields: `eligible`, `privateAppId`, `gateId`, `epoch`, `origin`, and `expiresAt`. Do not record or export the raw proof or proof public inputs.
-4. Sign in to App A again with a newly issued challenge. The `privateAppId` must remain the same while the credential and gate epoch stay unchanged.
-5. Open App B in the same browser profile and sign in. Its `privateAppId` must differ from App A's because the normalized host origin is bound into the proof.
+4. Select **Sign out** on App A, then sign in again with a newly issued challenge. The `privateAppId` must remain the same while the credential and gate epoch stay unchanged.
+5. Follow **Next: log in to App B** and sign in there. The link carries App A's ID in the URL fragment, which no server receives, so App B can show both IDs side by side. Its `privateAppId` must differ from App A's because the normalized host origin is bound into the proof.
 6. Verify `/api/session` independently on each host if the developer demo provides it. App A and App B have separate host-only cookies; a VeilPass result is not itself an application session.
 
 ### D. Verify the host boundary
