@@ -1,11 +1,12 @@
 import "server-only";
 
 import type { GatePolicy } from "@/packages/server/src/verifier";
+import { defaultGateId } from "@/lib/gate";
 import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState, readRevocationState } from "@/packages/shared/src/contract";
 
 export function isAllowedGate(gateId: string): boolean {
-  const allowed = (process.env.VEILPASS_GATE_IDS ?? "premium-holder").split(",").map((value) => value.trim()).filter(Boolean);
+  const allowed = (process.env.VEILPASS_GATE_IDS ?? defaultGateId).split(",").map((value) => value.trim()).filter(Boolean);
   return allowed.includes(gateId);
 }
 
@@ -17,7 +18,7 @@ function fallbackPolicy(): GatePolicy {
   };
 }
 
-export async function getGatePolicy(gateId = "premium-holder"): Promise<GatePolicy> {
+export async function getGatePolicy(gateId = defaultGateId): Promise<GatePolicy> {
   const contractId = process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID;
   const sourceAccount = process.env.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT;
   const rpcUrl = getStellarNetwork().rpcUrl;

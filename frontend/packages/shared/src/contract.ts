@@ -146,10 +146,10 @@ async function simulateContractCall({ contractId, functionName, args, rpcUrl, so
   return xdr.ScVal.fromXDR(resultXdr, "base64");
 }
 
-export async function readGateState({ contractId, gateId, rpcUrl = "https://soroban-testnet.stellar.org", sourceAccount }: { contractId: string; gateId: string; rpcUrl?: string; sourceAccount: string }): Promise<GateState> {
+export async function readGateState({ contractId, gateId, rpcUrl, sourceAccount }: { contractId: string; gateId: string; rpcUrl: string; sourceAccount: string }): Promise<GateState> {
   return parseGateState(await simulateContractCall({ contractId, functionName: "get_gate", args: [nativeToScVal(gateId)], rpcUrl, sourceAccount }));
 }
 
-export async function readRevocationState({ contractId, gateId, revocationHash, rpcUrl = "https://soroban-testnet.stellar.org", sourceAccount }: { contractId: string; gateId: string; revocationHash: string; rpcUrl?: string; sourceAccount: string }): Promise<boolean> {
+export async function readRevocationState({ contractId, gateId, revocationHash, rpcUrl, sourceAccount }: { contractId: string; gateId: string; revocationHash: string; rpcUrl: string; sourceAccount: string }): Promise<boolean> {
   return parseBoolean(await simulateContractCall({ contractId, functionName: "is_revoked", args: [nativeToScVal(gateId), nativeToScVal(Buffer.from(revocationHash, "hex"))], rpcUrl, sourceAccount }));
 }

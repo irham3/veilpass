@@ -1,6 +1,8 @@
 import { normalizeOrigin, challengeResponseSchema, verifyResultSchema, type VerifiedLogin } from "@veilpass/shared";
 import { validatePopupMessage } from "./channel";
 
+export { resolveStellarNetwork, stellarNetworks, type StellarNetwork, type StellarNetworkName } from "@veilpass/shared";
+
 export class VeilPassError extends Error {
   constructor(public readonly code: string, message: string) { super(message); this.name = "VeilPassError"; }
 }

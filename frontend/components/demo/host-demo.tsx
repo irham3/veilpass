@@ -6,6 +6,7 @@ import { SealCheckIcon } from "@phosphor-icons/react/SealCheck";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { defaultGateId } from "@/lib/gate";
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 import type { VerifiedLogin } from "@veilpass/shared";
 
@@ -48,7 +49,7 @@ export function HostDemo({ label, purpose, accent }: { label: string; purpose: s
     setLogin(null);
     setStatus("Waiting for the VeilPass popup");
     try {
-      const result = await new VeilPass({ loginOrigin }).login({ gateId: "premium-holder" });
+      const result = await new VeilPass({ loginOrigin }).login({ gateId: defaultGateId });
       setLogin(result);
       setSessionId(result.privateAppId);
       setStatus("Host session verified");

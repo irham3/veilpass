@@ -87,7 +87,7 @@ describe("runtime environment validator", () => {
     ["unknown rule type", { VEILPASS_ASSET_TYPE: "other" }, "VEILPASS_ASSET_RULE"],
     ["unknown Stellar network", { NEXT_PUBLIC_STELLAR_NETWORK: "FUTURENET" }, "STELLAR_NETWORK"],
     ["mainnet without an RPC origin", { NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC" }, "STELLAR_NETWORK"],
-    ["mainnet with the faucet credit asset", { NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC", NEXT_PUBLIC_STELLAR_RPC_URL: "https://rpc.example", VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_CODE: "VPT", VEILPASS_ASSET_ISSUER: "GISSUER" }, "STELLAR_NETWORK"],
+    ["a login gate the server does not serve", { VEILPASS_GATE_IDS: "premium-holder", NEXT_PUBLIC_VEILPASS_GATE_ID: "xlm-holder-mainnet" }, "NEXT_PUBLIC_VEILPASS_GATE_ID"],
   ])("rejects %s", async (_label, overrides, key) => {
     const { text } = await runValidatorWith(overrides);
     expect(process.exitCode).toBe(1);
@@ -108,6 +108,16 @@ describe("runtime environment validator", () => {
 
   it("accepts mainnet with an explicit RPC origin and the native XLM rule", async () => {
     const { text } = await runValidatorWith({ NEXT_PUBLIC_STELLAR_NETWORK: " public ", NEXT_PUBLIC_STELLAR_RPC_URL: "https://rpc.example" });
+    expect(process.exitCode).toBe(originalExitCode);
+    expect(text).toContain("Runtime configuration is structurally valid");
+  });
+
+  it("accepts mainnet with an issued-asset rule and its own gate", async () => {
+    const { text } = await runValidatorWith({
+      NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC", NEXT_PUBLIC_STELLAR_RPC_URL: "https://rpc.example",
+      VEILPASS_GATE_IDS: "premium-holder, xlm-holder-mainnet", NEXT_PUBLIC_VEILPASS_GATE_ID: "xlm-holder-mainnet",
+      VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_CODE: "USDC", VEILPASS_ASSET_ISSUER: "GISSUER",
+    });
     expect(process.exitCode).toBe(originalExitCode);
     expect(text).toContain("Runtime configuration is structurally valid");
   });

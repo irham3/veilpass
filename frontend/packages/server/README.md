@@ -72,6 +72,17 @@ const result = await verifyVeilPassProof({
 
 This code is an API shape example. `gatePolicyStore`, `durableChallengeStore`, `verifyWithPinnedNoirKey`, request parsing, origin resolution, and HTTP response handling are intentionally host-owned integrations. Do not ship a permissive placeholder implementation for any of them.
 
+### Stellar network
+
+The verifier trusts the `GatePolicy` you pass, so your policy reader must use the same network as the login origin. Resolve both from one setting:
+
+```ts
+import { resolveStellarNetwork } from "@veilpass/server";
+
+// TESTNET has a default RPC. PUBLIC (Mainnet) throws unless you name a provider.
+const network = resolveStellarNetwork(process.env.STELLAR_NETWORK, process.env.STELLAR_RPC_URL);
+```
+
 ## What the verifier checks
 
 The verifier performs these checks before returning success:

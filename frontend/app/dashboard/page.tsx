@@ -7,10 +7,10 @@ import { CopyValue } from "@/components/dashboard/copy-value";
 import { Reveal } from "@/components/motion/reveal";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Button } from "@/components/ui/button";
+import { defaultGateId } from "@/lib/gate";
 import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
 
-const GATE_ID = "premium-holder";
 
 export const metadata: Metadata = {
   title: "Operator dashboard",
@@ -29,7 +29,7 @@ const formatUpdated = (date: Date) => `${new Intl.DateTimeFormat("en-GB", { date
 async function loadGate(contractId: string, sourceAccount: string, rpcUrl: string): Promise<{ gate: Gate | null; freshness: string }> {
   if (!contractId || !sourceAccount) return { gate: null, freshness: "Waiting for contract configuration" };
   try {
-    const live = await readGateState({ contractId, sourceAccount, rpcUrl, gateId: GATE_ID });
+    const live = await readGateState({ contractId, sourceAccount, rpcUrl, gateId: defaultGateId });
     const gate = { owner: live.owner, policyHash: Buffer.from(live.policy_hash).toString("hex"), root: Buffer.from(live.credential_root).toString("hex"), epoch: live.epoch, updatedAt: formatUpdated(new Date(Number(live.updated_at) * 1000)) };
     return { gate, freshness: "Read live from Stellar RPC" };
   } catch {
@@ -53,7 +53,7 @@ export default async function DashboardPage() {
         <header className="flex flex-wrap items-end justify-between gap-5">
           <div>
             <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-5xl">Gate registry</h1>
-            <p className="mt-3 text-paper-200"><code className="font-mono text-sm text-paper-50">{GATE_ID}</code> on Stellar {label}</p>
+            <p className="mt-3 text-paper-200"><code className="font-mono text-sm text-paper-50">{defaultGateId}</code> on Stellar {label}</p>
           </div>
           <nav aria-label="Dashboard" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <Link href="/dashboard/enroll" className="text-paper-200 underline-offset-4 hover:text-paper-50 hover:underline">Enrollment</Link>
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
               </dl>
               <p className="mt-4 text-sm leading-6 text-paper-200">Routine login stays off-chain. Freighter is used only for these administrative writes, and no secret key is requested or stored.</p>
             </section>
-            <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={GATE_ID} owner={gate?.owner} epoch={gate?.epoch} />
+            <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={defaultGateId} owner={gate?.owner} epoch={gate?.epoch} />
           </div>
         </Reveal>
       </main>

@@ -74,6 +74,10 @@ loginButton.addEventListener("click", async () => {
 
 The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `120_000` ms.
 
+### Stellar network
+
+The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links.
+
 ## Success contract
 
 The SDK resolves with exactly this minimized result:

@@ -2,8 +2,9 @@
 
 use soroban_sdk::{contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env, String};
 
-const TTL_THRESHOLD: u32 = 17_280;
-const TTL_EXTEND_TO: u32 = 120_960;
+const LEDGERS_PER_DAY: u32 = 17_280;
+const TTL_THRESHOLD: u32 = 30 * LEDGERS_PER_DAY;
+const TTL_EXTEND_TO: u32 = 60 * LEDGERS_PER_DAY;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -39,6 +40,7 @@ impl VeilPassGate {
         let state = GateState { owner: owner.clone(), policy_hash: policy_hash.clone(), credential_root: root.clone(), epoch: 1, updated_at: env.ledger().timestamp() };
         env.storage().persistent().set(&key, &state);
         env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_instance(&env);
         GateCreated { gate_id, policy_hash, credential_root: root, epoch: 1 }.publish(&env);
         Ok(state)
     }
@@ -50,6 +52,7 @@ impl VeilPassGate {
         if state.epoch != expected_epoch { return Err(Error::StaleEpoch); }
         state.credential_root = new_root.clone(); state.updated_at = env.ledger().timestamp();
         env.storage().persistent().set(&key, &state); env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_instance(&env);
         RootUpdated { gate_id, credential_root: new_root, epoch: state.epoch }.publish(&env);
         Ok(state)
     }
@@ -60,6 +63,7 @@ impl VeilPassGate {
         authorize(&owner, &state)?;
         state.epoch = state.epoch.checked_add(1).ok_or(Error::StaleEpoch)?; state.credential_root = new_root.clone(); state.updated_at = env.ledger().timestamp();
         env.storage().persistent().set(&key, &state); env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_instance(&env);
         EpochRotated { gate_id, credential_root: new_root, epoch: state.epoch }.publish(&env);
         Ok(state)
     }
@@ -71,6 +75,7 @@ impl VeilPassGate {
         let key = DataKey::Revoked(gate_id.clone(), revocation_hash.clone());
         env.storage().persistent().set(&key, &true); env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         env.storage().persistent().extend_ttl(&gate_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        extend_instance(&env);
         CredentialRevoked { gate_id, revocation_hash }.publish(&env);
         Ok(())
     }
@@ -89,6 +94,9 @@ impl VeilPassGate {
         revoked
     }
 }
+
+/// Keeps the contract instance and its code live as long as the gate entries, since an archived contract costs its owner a restore.
+fn extend_instance(env: &Env) { env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO); }
 
 fn authorize(owner: &Address, state: &GateState) -> Result<(), Error> { owner.require_auth(); if owner != &state.owner { return Err(Error::NotOwner); } Ok(()) }
 

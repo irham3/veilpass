@@ -253,6 +253,7 @@ NEXT_PUBLIC_STELLAR_RPC_URL=https://soroban-testnet.stellar.org
 NEXT_PUBLIC_VEILPASS_CONTRACT_ID=
 NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT=
 VEILPASS_GATE_IDS=premium-holder
+NEXT_PUBLIC_VEILPASS_GATE_ID=premium-holder
 VEILPASS_GATE_EPOCH=1
 VEILPASS_CREDENTIAL_ROOT=
 VEILPASS_ASSET_TYPE=native
@@ -302,13 +303,19 @@ Current Testnet deployment:
 
 Commands:
 
-```powershell
+```sh
 cd frontend
 npm run contract:test
 npm run contract:smoke
-stellar contract build --manifest-path ../contracts/veilpass-gate/Cargo.toml --locked
-../contracts/veilpass-gate/scripts/deploy-testnet.ps1 -Identity <stellar-cli-identity>
 ```
+
+`contracts/veilpass-gate/scripts/gate.sh` runs `smoke`, `deploy`, `create` and `extend` against a network you name with `--network testnet` or `--network mainnet`. Mainnet also needs `--rpc-url`, and asks for confirmation before it spends XLM. It signs with a Stellar CLI identity and refuses a raw secret key.
+
+```sh
+./contracts/veilpass-gate/scripts/gate.sh deploy --network testnet --source <stellar-cli-identity>
+```
+
+Gate entries and the contract stay live for 60 days after the last write. Run `gate.sh extend` if a gate sees no enrollment for that long. The current Testnet contract predates this and uses 7 days.
 
 Deployment evidence lives in [frontend/docs/evidence/contract.md](frontend/docs/evidence/contract.md).
 

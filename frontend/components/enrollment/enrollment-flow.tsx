@@ -15,12 +15,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { publicAppLinks } from "@/lib/public-app-links";
+import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
 
-const gateId = "premium-holder";
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
 export const FREIGHTER_INSTALL_URL = "https://freighter.app/";
 
@@ -75,6 +75,7 @@ export function enrollmentIssueMessage(error?: string, requestId?: string): stri
   if (error === "CHALLENGE_SPENT") return "This enrollment request has expired or was already used. Connect Freighter again to create a fresh request.";
   if (error === "ORIGIN_MISMATCH") return "This enrollment page was opened from an untrusted origin. Return to VeilPass and try again.";
   if (error === "PROOF_INVALID") return `The enrollment signature did not match the selected Freighter account. Keep the same ${stellarNetwork.label} account selected, then connect again.`;
+  if (error === "RATE_LIMITED") return "The daily enrollment limit for this wallet or gate has been reached. Nothing was enrolled. Try again tomorrow.";
   if (error === "SERVICE_UNAVAILABLE") return `VeilPass could not finish enrollment right now. Your wallet was not enrolled and no funds were moved. Wait a moment, then connect Freighter again.${requestId ? ` Support reference: ${requestId}.` : ""}`;
   return "VeilPass could not finish enrollment. Connect Freighter again to create a fresh request.";
 }
@@ -104,6 +105,8 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   const [phase, setPhase] = useState<EnrollmentPhase>("ready");
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
   const usesNativeXlm = assetRule.type === "native";
+  // The faucet mints a Testnet fixture. On Mainnet the holder must already own the configured asset.
+  const offersDemoAsset = !usesNativeXlm && !stellarNetwork.isMainnet;
 
   async function copyAssetDetails() {
     try {
@@ -164,7 +167,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     setStatus("Wallet is eligible. Creating a credential secret locally in this browser.");
     const { subjectSecret, credentialSalt, commitment } = await createCredentialSecrets();
     setStatus("Creating a fresh one-time enrollment request.");
-    const challengeResponse = await fetch("/api/enrollment/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, gateId }) });
+    const challengeResponse = await fetch("/api/enrollment/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, gateId: defaultGateId }) });
     const challenge = await responseJson<{ challengeId: string; message: string; gateId: string } & ApiError>(challengeResponse);
     if (!challengeResponse.ok || !challenge) {
       if (challenge?.error === "NOT_ELIGIBLE") throw new Error(usesNativeXlm
@@ -210,8 +213,8 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       setPhase("checking");
       setStatus(`Checking this wallet for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}.`);
       if (!(await readEligibility(address)).eligible) throw new Error(usesNativeXlm
-        ? `This wallet needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. Fund it with Friendbot, then try again.`
-        : `This wallet does not yet have ${assetRule.minimum} ${assetRule.code}. Select “Prepare demo wallet” — no swap or purchase is required.`);
+        ? `This wallet needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. ${stellarNetwork.isMainnet ? "Add XLM to it" : "Fund it with Friendbot"}, then try again.`
+        : `This wallet does not yet have ${assetRule.minimum} ${assetRule.code}. ${offersDemoAsset ? "Select “Prepare demo wallet” — no swap or purchase is required." : "Use a wallet that already holds it, then try again."}`);
       await completeEnrollment(address);
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Enrollment failed.");
@@ -311,12 +314,12 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
             <ShieldCheckIcon aria-hidden="true" size={22} weight="duotone" className="mt-0.5 shrink-0 text-signal-400" />
             <div>
               <h3 id="wallet-requirements" className="text-lg font-semibold tracking-[-0.025em]">One {stellarNetwork.label} eligibility rule</h3>
-              <p className="mt-1 text-sm leading-6 text-paper-200">{usesNativeXlm ? `This demo checks for at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. No custom asset, trustline, swap, or purchase is required.` : `This demo checks for at least ${assetRule.minimum} ${assetRule.code}. It is a ${stellarNetwork.label} fixture for the gate, not a VeilPass token sale or a requirement for host dApps.`}</p>
+              <p className="mt-1 text-sm leading-6 text-paper-200">{usesNativeXlm ? `This demo checks for at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. No custom asset, trustline, swap, or purchase is required.` : !offersDemoAsset ? `This gate checks for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}. VeilPass does not issue or sell this asset.` : `This demo checks for at least ${assetRule.minimum} ${assetRule.code}. It is a ${stellarNetwork.label} fixture for the gate, not a VeilPass token sale or a requirement for host dApps.`}</p>
             </div>
           </div>
           <ol className="mt-5 grid gap-4 text-sm leading-6 text-paper-200 sm:grid-cols-3">
             <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">1. Use {stellarNetwork.label}</strong>Switch Freighter to Stellar {stellarNetwork.label} before connecting.</li>
-            <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">2. {usesNativeXlm ? "Fund XLM" : "Prepare demo wallet"}</strong>{usesNativeXlm ? `Keep at least ${assetRule.minimum} XLM in the ${stellarNetwork.label} account. No trustline is needed.` : "Approve one custom-asset trustline and a one-time wallet-bound claim."}</li>
+            <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">2. {usesNativeXlm ? "Fund XLM" : offersDemoAsset ? "Prepare demo wallet" : `Hold ${assetRule.code}`}</strong>{usesNativeXlm ? `Keep at least ${assetRule.minimum} XLM in the ${stellarNetwork.label} account. No trustline is needed.` : !offersDemoAsset ? `Use an account that already holds at least ${assetRule.minimum} ${assetRule.code}.` : "Approve one custom-asset trustline and a one-time wallet-bound claim."}</li>
             <li className="border-t border-paper-50/10 pt-3"><strong className="block text-paper-50">3. Enroll privately</strong>VeilPass issues the local credential; host apps never receive the wallet address.</li>
           </ol>
           {usesNativeXlm ? <div className="mt-5 rounded-xl border border-paper-50/10 bg-ink-950/60 p-3"><p className="font-mono text-xs text-paper-200">Native {stellarNetwork.label} balance</p><p className="mt-1 font-mono text-xs leading-5 text-paper-50">XLM ≥ {assetRule.minimum}</p></div> : <div className="mt-5 grid gap-3 rounded-xl border border-paper-50/10 bg-ink-950/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -327,7 +330,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
 
         <Alert className="mt-5 rounded-[1.35rem] border-paper-50/12 bg-ink-950/50 p-5 text-paper-50">
           <AlertTitle>What enrollment reveals</AlertTitle>
-          <AlertDescription className="mt-2 leading-6 text-paper-200">The issuer sees your Stellar address to verify wallet control and its public {stellarNetwork.label} balance. {usesNativeXlm ? `The gate requires at least ${assetRule.minimum} XLM.` : `The demo balance is fixed at ${assetRule.minimum} ${assetRule.code}, once per wallet.`} Host apps do not receive that address. Clearing site data removes this browser credential.</AlertDescription>
+          <AlertDescription className="mt-2 leading-6 text-paper-200">The issuer sees your Stellar address to verify wallet control and its public {stellarNetwork.label} balance. {usesNativeXlm ? `The gate requires at least ${assetRule.minimum} XLM.` : !offersDemoAsset ? `The gate requires at least ${assetRule.minimum} ${assetRule.code}.` : `The demo balance is fixed at ${assetRule.minimum} ${assetRule.code}, once per wallet.`} Host apps do not receive that address. Clearing site data removes this browser credential.</AlertDescription>
         </Alert>
 
         <section aria-labelledby="enrollment-progress-title" className="mt-6 rounded-[1.35rem] border border-paper-50/12 bg-ink-950/55 p-4 sm:p-5">
@@ -371,11 +374,11 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
             <span>I understand what the issuer can observe and that this does not provide network anonymity.</span>
           </label>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {!usesNativeXlm ? <Button type="button" size="lg" className="mt-4 min-h-12 rounded-full px-5 disabled:opacity-100 disabled:border-transparent disabled:bg-paper-200/10 disabled:text-paper-200/70" disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}><SparkleIcon aria-hidden="true" />{complete ? "Credential enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button> : null}
-            <Button type="button" size="lg" variant={usesNativeXlm ? "default" : "outline"} className={`mt-4 min-h-12 rounded-full px-5 disabled:cursor-not-allowed disabled:opacity-100 disabled:border-paper-50/8 disabled:bg-paper-200/8 disabled:text-paper-200/65 ${usesNativeXlm ? "" : "border-paper-50/18 bg-transparent hover:bg-paper-50/8"}`} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button>
+            {offersDemoAsset ? <Button type="button" size="lg" className="mt-4 min-h-12 rounded-full px-5 disabled:opacity-100 disabled:border-transparent disabled:bg-paper-200/10 disabled:text-paper-200/70" disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}><SparkleIcon aria-hidden="true" />{complete ? "Credential enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button> : null}
+            <Button type="button" size="lg" variant={offersDemoAsset ? "outline" : "default"} className={`mt-4 min-h-12 rounded-full px-5 disabled:cursor-not-allowed disabled:opacity-100 disabled:border-paper-50/8 disabled:bg-paper-200/8 disabled:text-paper-200/65 ${offersDemoAsset ? "border-paper-50/18 bg-transparent hover:bg-paper-50/8" : ""}`} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button>
           </div>
           {!disclosed ? <p id="enrollment-button-help" className="mt-3 text-sm leading-6 text-signal-400">First, check the disclosure box above this button. The button will then become available.</p> : <p className="mt-3 text-sm leading-6 text-paper-200">After clicking, watch the Current status panel above and complete any Freighter request before returning to this tab.</p>}
-          <p className="mt-1 text-xs leading-5 text-paper-300">{usesNativeXlm ? `A ${stellarNetwork.label} XLM balance is all this gate checks; no asset trustline, swap, or purchase is required.` : `No XLM-to-${assetRule.code} swap or ${assetRule.code} purchase is required for this ${stellarNetwork.label} demo.`}</p>
+          <p className="mt-1 text-xs leading-5 text-paper-300">{usesNativeXlm ? `A ${stellarNetwork.label} XLM balance is all this gate checks; no asset trustline, swap, or purchase is required.` : !offersDemoAsset ? `Enrollment only reads the ${assetRule.code} balance. It does not move funds.` : `No XLM-to-${assetRule.code} swap or ${assetRule.code} purchase is required for this ${stellarNetwork.label} demo.`}</p>
         </div>
       </div>
     </section>

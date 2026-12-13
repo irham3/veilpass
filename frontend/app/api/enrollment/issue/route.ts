@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { durableEnrollmentStoreConfigured, enrollmentStore } from "@/lib/server/enrollment-store";
+import { enrollmentQuota } from "@/lib/server/enrollment-quota";
 import { buildIssuedCredentialPayload, issuedCredentialCanonical } from "@/lib/server/credential-issuance";
 import { CredentialTreeIssueError, credentialTreeStore, durableCredentialTreeStoreConfigured } from "@/lib/server/credential-tree";
 import { getGatePolicy } from "@/lib/server/gate-policy";
@@ -39,6 +40,15 @@ export async function POST(request: NextRequest) {
   if (!policy.active) return publicError("CREDENTIAL_REVOKED", id, 400);
   try { canonicalFieldHex(policy.credentialRoot); }
   catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
+  // Issuing publishes a root in a transaction the gate owner pays for, so the quota comes first.
+  let withinQuota;
+  try { withinQuota = await enrollmentQuota.reserve({ address: parsed.data.address, gateId: parsed.data.gateId }); }
+  catch { return unavailable(id, "enrollment_quota"); }
+  if (!withinQuota) {
+    // Many funded wallets can use up the gate limit. That caps the owner's spend, so operators need to see it happen.
+    console.warn(JSON.stringify({ event: "enrollment_quota_reached", requestId: id, gateId: parsed.data.gateId }));
+    return publicError("RATE_LIMITED", id, 429);
+  }
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
   let witness;
   try {

@@ -19,6 +19,7 @@ The package is ESM and CommonJS compatible. Browser-safe asynchronous hash helpe
 | `@veilpass/shared` | All public contracts, schemas, error codes, origin and field helpers |
 | `@veilpass/shared/contracts` | Zod schemas and TypeScript contract types |
 | `@veilpass/shared/origin` | `normalizeOrigin` and `NormalizedOrigin` |
+| `@veilpass/shared/network` | `stellarNetworks` and `resolveStellarNetwork`: passphrase, Horizon, RPC and explorer settings for Testnet and Mainnet |
 
 Package exports are listed in [`package.json`](https://github.com/irham3/veilpass/blob/master/frontend/packages/shared/package.json). Unknown fields are rejected by the proof and result schemas. Parse untrusted network data before using it.
 
