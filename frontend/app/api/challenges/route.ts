@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { challengeStore, durableChallengeStoreConfigured } from "@/lib/server/challenge-store";
 import { isAllowedGate } from "@/lib/server/gate-policy";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 
@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
     let origin: string;
     try {
       origin = resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_HOST_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") });
-    } catch {
-      return publicError("ORIGIN_MISMATCH", id, 403);
+    } catch (error) {
+      return originFailure(error, id);
     }
     const parsed = requestSchema.safeParse(await readJsonLimited(request, 4_096).catch(() => null));
     if (!parsed.success || !isAllowedGate(parsed.data.gateId)) {

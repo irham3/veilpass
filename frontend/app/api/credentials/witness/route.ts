@@ -6,7 +6,7 @@ import { z } from "zod";
 import { issuedCredentialCanonical } from "@/lib/server/credential-issuance";
 import { credentialTreeStore, durableCredentialTreeStoreConfigured } from "@/lib/server/credential-tree";
 import { getGatePolicy, isAllowedGate } from "@/lib/server/gate-policy";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const id = requestId();
   if (process.env.NODE_ENV === "production" && !durableCredentialTreeStoreConfigured) return publicError("SERVICE_UNAVAILABLE", id, 503);
   try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); }
-  catch { return publicError("ORIGIN_MISMATCH", id, 403); }
+  catch (error) { return originFailure(error, id); }
   const parsed = schema.safeParse(await readJsonLimited(request, 64_000).catch(() => null));
   if (!parsed.success || !isAllowedGate(parsed.data.credential.gateId)) return publicError("PROOF_INVALID", id, 400);
   const credential = parsed.data.credential;

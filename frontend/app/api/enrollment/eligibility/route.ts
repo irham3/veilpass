@@ -2,7 +2,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { publicError, requestId } from "@/lib/server/responses";
 import { checkWalletEligibility } from "@/lib/stellar/eligibility";
@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
       requestUrl: request.url,
       originHeader: request.headers.get("origin"),
     });
-  } catch {
-    return publicError("ORIGIN_MISMATCH", id, 403);
+  } catch (error) {
+    return originFailure(error, id);
   }
 
   const parsed = schema.safeParse(await readJsonLimited(request, 4_096).catch(() => null));

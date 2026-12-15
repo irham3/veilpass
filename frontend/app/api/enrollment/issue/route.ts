@@ -9,7 +9,7 @@ import { buildIssuedCredentialPayload, issuedCredentialCanonical } from "@/lib/s
 import { CredentialTreeIssueError, credentialTreeStore, durableCredentialTreeStoreConfigured } from "@/lib/server/credential-tree";
 import { getGatePolicy } from "@/lib/server/gate-policy";
 import { gateRootPublisherConfigured, publishCredentialRoot } from "@/lib/server/root-publisher";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { canonicalFieldHex } from "@/packages/shared/src/field";
@@ -25,7 +25,7 @@ function unavailable(id: string, stage: string) {
 export async function POST(request: NextRequest) {
   const id = requestId();
   if (process.env.NODE_ENV === "production" && (!durableEnrollmentStoreConfigured || !durableCredentialTreeStoreConfigured || !gateRootPublisherConfigured)) return publicError("SERVICE_UNAVAILABLE", id, 503);
-  try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); } catch { return publicError("ORIGIN_MISMATCH", id, 403); }
+  try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); } catch (error) { return originFailure(error, id); }
   const parsed = schema.safeParse(await readJsonLimited(request, 8_192).catch(() => null));
   if (!parsed.success) return publicError("PROOF_INVALID", id, 400);
   if (!verifyStellarMessageSignature(parsed.data)) return publicError("PROOF_INVALID", id, 400);

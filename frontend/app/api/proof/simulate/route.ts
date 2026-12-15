@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getGatePolicy, isAllowedGate } from "@/lib/server/gate-policy";
 import { issuedCredentialCanonical } from "@/lib/server/credential-issuance";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { createSimulatedProof } from "@/packages/proof/src/simulated";
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   const id = requestId();
   if (!simulatedProofsAllowed()) return publicError("SERVICE_UNAVAILABLE", id, 503);
   try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); }
-  catch { return publicError("ORIGIN_MISMATCH", id, 403); }
+  catch (error) { return originFailure(error, id); }
   const parsed = schema.safeParse(await readJsonLimited(request, 64_000).catch(() => null));
   if (!parsed.success) return publicError("PROOF_INVALID", id, 400);
   const { challenge, credential, derived } = parsed.data;

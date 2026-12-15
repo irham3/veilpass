@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { challengeStore, durableChallengeStoreConfigured } from "@/lib/server/challenge-store";
 import { getGatePolicy, isAllowedGate } from "@/lib/server/gate-policy";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { sessionStore } from "@/lib/server/session-store";
 import { readJsonLimited } from "@/lib/server/request-body";
@@ -25,8 +25,8 @@ export async function POST(request: NextRequest) {
     let origin: string;
     try {
       origin = resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_HOST_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") });
-    } catch {
-      return publicError("ORIGIN_MISMATCH", id, 403);
+    } catch (error) {
+      return originFailure(error, id);
     }
     const body = await readJsonLimited(request).catch(() => {
       return null;
