@@ -163,7 +163,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
                 <h2 id="compare-title" className="text-lg font-medium">{other.label} knows you as someone else</h2>
                 <p data-testid="other-id" className="mt-3 break-all font-mono text-sm leading-6">{otherId}</p>
                 <p className={cn("mt-3 max-w-xl leading-7", theme.muted)}>
-                  Same browser, same wallet, different ID. The two sites cannot match you by comparing their member lists. This page only knows the other ID because your link carried it here.
+                  Same browser, same wallet, different ID. This page only knows the other ID because your link carried it here. In this release a site that knows one of your IDs can still compute the other, so the IDs keep your wallet hidden but do not yet keep the two sites apart.
                 </p>
               </section>
             ) : null}
