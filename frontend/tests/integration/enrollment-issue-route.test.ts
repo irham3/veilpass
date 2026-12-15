@@ -247,6 +247,18 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     vi.mocked(console.error).mockRestore();
   });
 
+  it("refunds and logs the stage while an earlier root publication is unresolved", async () => {
+    const wallet = Keypair.random();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "pending_unresolved", beforePublication: true }));
+    const response = await POST(request(payload(wallet, wallet.signMessage(message))));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({ error: "SERVICE_UNAVAILABLE" });
+    expect(release).toHaveBeenCalledExactlyOnceWith({ address: wallet.publicKey(), gateId: "premium-holder", day: "2026-12-15" });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("credential_tree.pending_unresolved"));
+    log.mockRestore();
+  });
+
   it("passes a keyed digest of the wallet so a new enrollment replaces the earlier one", async () => {
     const first = Keypair.random();
     const second = Keypair.random();

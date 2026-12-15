@@ -5,9 +5,12 @@ import { defaultGateId } from "@/lib/gate";
 import { getStellarNetwork } from "@/lib/stellar/network";
 import { readGateState } from "@/packages/shared/src/contract";
 
+export function allowedGateIds(): string[] {
+  return (process.env.VEILPASS_GATE_IDS ?? defaultGateId).split(",").map((value) => value.trim()).filter(Boolean);
+}
+
 export function isAllowedGate(gateId: string): boolean {
-  const allowed = (process.env.VEILPASS_GATE_IDS ?? defaultGateId).split(",").map((value) => value.trim()).filter(Boolean);
-  return allowed.includes(gateId);
+  return allowedGateIds().includes(gateId);
 }
 
 function fallbackPolicy(): GatePolicy {
