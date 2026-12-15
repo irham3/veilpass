@@ -10,6 +10,8 @@ describe("generated gate contract bindings", () => {
     expect(Errors[2].message).toBe("GateMissing");
     expect(Errors[3].message).toBe("NotOwner");
     expect(Errors[4].message).toBe("StaleEpoch");
+    expect(Errors[5].message).toBe("StaleRoot");
+    expect(Errors[6].message).toBe("EpochOverflow");
   });
 
   it("constructs the generated client and exposes every transaction deserializer", () => {
