@@ -28,7 +28,7 @@ type ApiError = { error?: string; requestId?: string };
 type ClaimChallenge = { challengeId: string; message: string };
 type EnrollmentPhase = "ready" | "connecting" | "checking" | "preparing" | "signing" | "issuing" | "saving" | "complete";
 type OverwriteAnswer = "keep-id" | "new-id" | "cancel";
-type OverwritePrompt = { choice: Extract<SecretChoice, { kind: "ask-different" | "ask-unknown" }>; resolve: (answer: OverwriteAnswer) => void };
+type OverwritePrompt = { choice: Extract<SecretChoice, { kind: "ask-different" | "ask-unknown" }>; currentTag: string; resolve: (answer: OverwriteAnswer) => void };
 
 const enrollmentSteps = [
   { label: "Connect Freighter", detail: "First prompt: share your address with VeilPass" },
@@ -125,8 +125,8 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     if (overwritePrompt) overwriteCancelRef.current?.focus();
   }, [overwritePrompt]);
 
-  function askAboutExistingCredential(choice: OverwritePrompt["choice"]) {
-    return new Promise<OverwriteAnswer>((resolve) => setOverwritePrompt({ choice, resolve }));
+  function askAboutExistingCredential(choice: OverwritePrompt["choice"], currentTag: string) {
+    return new Promise<OverwriteAnswer>((resolve) => setOverwritePrompt({ choice, currentTag, resolve }));
   }
 
   function answerOverwritePrompt(answer: OverwriteAnswer) {
@@ -141,7 +141,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     if (choice.kind === "reuse") return { subjectSecret: choice.subjectSecret };
     if (choice.kind === "new" || !existing) return undefined;
     setStatus("This browser already holds a credential. Choose what happens to it.");
-    const answer = await askAboutExistingCredential(choice);
+    const answer = await askAboutExistingCredential(choice, walletTagFor(address));
     if (answer === "cancel") throw new Error("Enrollment cancelled. The credential in this browser is unchanged.");
     return answer === "keep-id" ? { subjectSecret: existing.subjectSecret } : undefined;
   }
@@ -175,7 +175,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     if (!connection.isConnected || connection.error) throw new Error("Freighter was not found. Install or unlock Freighter, then try again.");
     const access = await withTimeout(requestAccess(), 60_000, "Freighter did not return an account. Open the extension, finish or cancel the pending request, then try again.");
     if (access.error || !access.address) throw new Error("Wallet access was rejected.");
-    setWalletLabel(`${access.address.slice(0, 6)}…${access.address.slice(-6)}`);
+    setWalletLabel(walletTagFor(access.address));
     setPhase("checking");
     setStatus(`Wallet connected. Confirming Stellar ${stellarNetwork.label} and the required balance.`);
     const network = await withTimeout(getNetworkDetails(), 10_000, `Freighter did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
@@ -392,7 +392,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
         </div>
       </section>
 
-      {overwritePrompt ? <OverwriteConfirmation prompt={overwritePrompt} walletLabel={walletLabel} cancelRef={overwriteCancelRef} onAnswer={answerOverwritePrompt} /> : null}
+      {overwritePrompt ? <OverwriteConfirmation prompt={overwritePrompt} cancelRef={overwriteCancelRef} onAnswer={answerOverwritePrompt} /> : null}
 
       {issue ? (
         <Alert variant="destructive" className="rounded-2xl border-alert-400/35 bg-alert-400/[0.08] p-5">
@@ -437,7 +437,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   );
 }
 
-function OverwriteConfirmation({ prompt, walletLabel, cancelRef, onAnswer }: { prompt: OverwritePrompt; walletLabel: string | null; cancelRef: RefObject<HTMLButtonElement | null>; onAnswer: (answer: OverwriteAnswer) => void }) {
+function OverwriteConfirmation({ prompt, cancelRef, onAnswer }: { prompt: OverwritePrompt; cancelRef: RefObject<HTMLButtonElement | null>; onAnswer: (answer: OverwriteAnswer) => void }) {
   const different = prompt.choice.kind === "ask-different";
   const button = "min-h-11 rounded-[0.625rem] px-4";
   const outline = `${button} border-paper-50/18 bg-transparent hover:bg-paper-50/8`;
@@ -446,7 +446,7 @@ function OverwriteConfirmation({ prompt, walletLabel, cancelRef, onAnswer }: { p
       <h2 id="overwrite-title" className="text-lg font-medium">{different ? "Replace the credential in this browser?" : "Is this the same wallet as before?"}</h2>
       <p className="mt-2 leading-7 text-paper-200">
         {prompt.choice.kind === "ask-different"
-          ? `This browser holds a credential for wallet ${prompt.choice.existingTag}. Enrolling ${walletLabel ?? "this wallet"} replaces it, and every app will see a new private ID for you. The old ID stops working here.`
+          ? `This browser holds a credential for wallet ${prompt.choice.existingTag}. Enrolling ${prompt.currentTag} replaces it, and every app will see a new private ID for you. The old ID stops working here.`
           : "This browser already holds a credential from an earlier enrollment. If it is the same wallet, you keep your private ID in every app. If it is a different wallet, you get a new ID and the old one stops working here."}
       </p>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">

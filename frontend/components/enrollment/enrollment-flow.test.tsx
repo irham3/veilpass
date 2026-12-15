@@ -695,13 +695,22 @@ describe("renewing a credential in the same browser", () => {
     }
   });
 
+  it("makes a new secret when the stored credential cannot be read", async () => {
+    loadCredential.mockRejectedValue(new Error("blocked"));
+    stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+  });
+
   it("asks before a different wallet replaces the credential, and Cancel changes nothing", async () => {
     loadCredential.mockResolvedValue(storedCredential("GBBBBB…BBBXYZ"));
     stubIssuer();
     startEnrollment();
 
     expect(await screen.findByRole("heading", { name: "Replace the credential in this browser?" })).toBeInTheDocument();
-    expect(screen.getByText(/wallet GBBBBB…BBBXYZ/)).toBeInTheDocument();
+    expect(screen.getByText(/wallet GBBBBB…BBBXYZ\. Enrolling GAAAAA…AAAWHF replaces it/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(signMessage).not.toHaveBeenCalled();
     expect(createCredentialSecrets).not.toHaveBeenCalled();
