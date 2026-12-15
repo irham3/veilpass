@@ -15,10 +15,22 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - A login no longer fails when someone enrolls or a credential is revoked while the proof is being made. After proving, the login window asks for the witness again. If the gate root moved, it makes the proof once more with the new path before sending it to the app. If that second request fails, it sends the first proof and does not suggest enrolling again.
 - `gate.sh deploy --network mainnet` now needs `--policy-hash` and checks it before it spends any XLM. Before, a bad or missing hash surfaced only at `create`, after the deploy had paid. Testnet `deploy` is unchanged.
+- An enrollment whose root publication was interrupted no longer wedges the gate. The issuer saves the proposed leaf, and the leaves it replaces, in a new `credential_tree_pending` table before publishing. The next request that takes the gate lock compares the chain root with that record: it saves the issuance if the root landed, drops the record once the old transaction can no longer land (five minutes), and otherwise answers 503 and refunds the quota unit. A root that matches neither side is left alone and logged as `credential_tree_diverged`.
+- A root read-back that lags after `update_root` is retried with backoff (about 7.5 seconds in total) instead of failing the enrollment. A send or read-back that stays unclear is logged as `root_publication_ambiguous`. Root transactions now expire after 180 seconds, and one that took more than a minute to prepare is not sent.
+- A login whose witness lookup fails while the stored tree lags the chain reconciles the tree once and asks again, so a just-finished or interrupted enrollment no longer shows other holders as revoked.
 
 ### Docs
 
 - Mainnet runbook: step 3 sets `POLICY_HASH` in its own shell and lists what cannot be undone (no upgrade, owner, gate ID, policy hash, fees). The monthly section gives the full `extend` command. A new section explains how to restore archived entries. The database-restore row now covers republishing the root, holders who must enroll again, and revocations to redo.
+
+### Added
+
+- `GET /api/health` adds a per-gate `trees` array (`inSync`, `pending`) for requests that carry `Authorization: Bearer` with the new `VEILPASS_HEALTH_TOKEN`. The public response is unchanged.
+
+### Upgrade
+
+- Run `npm run db:migrate` before deploying. Migration 0008 only creates `veilpass.credential_tree_pending`. Deploy only after the gate contract from #72 (`update_root` with `expected_root`) is live: dropping an unconfirmed record is safe only because that contract refuses a late transaction once its expected root is gone.
+
 
 ## [0.4.1] - 2026-12-15
 
