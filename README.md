@@ -19,7 +19,7 @@ A host dApp can learn that a user passed a policy, such as meeting a configured 
 > [!IMPORTANT]
 > VeilPass is **not an anonymity system**. The MVP does not hide IP address, browser fingerprint, timing, device state, issuer-side enrollment knowledge, or future on-chain activity. It only enforces the explicit privacy boundary documented in this repo: host apps do not receive the wallet address during verification.
 
-[Live Demo](https://veilpass.dev) · [Developer docs](https://veilpass.dev/docs) · [Quickstart](https://veilpass.dev/docs/quickstart) · [Two-origin developer example](frontend/examples/two-origin-dapp/README.md) · [API reference](https://veilpass.dev/docs/api) · [Changelog](CHANGELOG.md) · [Test Report](frontend/docs/evidence/test-report.md) · [Contract Evidence](frontend/docs/evidence/contract.md) · [Proof Boundary](frontend/docs/evidence/proof.md) · [Delivery Status](frontend/docs/evidence/delivery-status.md)
+[Live Demo](https://veilpass.dev) · [Developer docs](https://veilpass.dev/docs) · [Quickstart](https://veilpass.dev/docs/quickstart) · [Host starter](frontend/examples/host-starter/README.md) · [Two-origin operator example](frontend/examples/two-origin-dapp/README.md) · [API reference](https://veilpass.dev/docs/api) · [Changelog](CHANGELOG.md) · [Test Report](frontend/docs/evidence/test-report.md) · [Contract Evidence](frontend/docs/evidence/contract.md) · [Proof Boundary](frontend/docs/evidence/proof.md) · [Delivery Status](frontend/docs/evidence/delivery-status.md)
 
 ---
 
@@ -140,6 +140,7 @@ flowchart LR
 
 ### Host Developer
 
+- Start from the [host starter](frontend/examples/host-starter/README.md) (Express and Postgres).
 - Use the SDK popup channel.
 - Request an exact-origin challenge.
 - Receive only a minimized verification response.
@@ -171,7 +172,7 @@ flowchart LR
 | VeilPass login service | `POST` | `/api/demo-asset/issue` | Verifies the Freighter signature and issues the fixed fixture once per wallet |
 | VeilPass login service | `GET` | `/api/health` | Reports redacted runtime-configuration readiness |
 
-The table lists this repository's demo/login service routes, not a backend automatically supplied by the npm SDK. The browser SDK makes same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`; every third-party host app must implement those routes, durable atomic challenge/nullifier storage, chain/policy reads, a pinned cryptographic verifier, rate/body limits, and its own session boundary. See [Quickstart](https://veilpass.dev/docs/quickstart), [server integration](https://veilpass.dev/docs/server), and the [package READMEs](frontend/packages/).
+The table lists this repository's demo/login service routes, not a backend automatically supplied by the npm SDK. The browser SDK makes same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`; every third-party host app must implement those routes, durable atomic challenge/nullifier storage, chain/policy reads, a pinned cryptographic verifier, rate/body limits, and its own session boundary. See [Quickstart](https://veilpass.dev/docs/quickstart), [server integration](https://veilpass.dev/docs/server), and the [package READMEs](frontend/packages/). The [host starter](frontend/examples/host-starter/README.md) is a working Express and Postgres version of all of it.
 
 The host's `/api/verify` receives proof bytes and public inputs (including the credential root, private app ID, one-time nullifier, origin, and challenge binding). The SDK does not return those fields to application code, but the host's server, reverse proxy, and observability stack can see them. Treat the request body as sensitive transient data: **do not log, trace, persist, or attach it to analytics/support reports**. Version 0.3.x derived the private app ID, the login nullifier and the credential commitment with a linear hash (Pedersen), so one app ID was enough to compute the same holder's ID on any other origin. Since 0.4.0 they use Poseidon2 with a separate domain tag each, no public input repeats across apps for the same holder, and cooperating hosts cannot match users by comparing proof data. Hosts can still correlate logins by IP address, timing or browser fingerprint. This is not a claim of network anonymity.
 

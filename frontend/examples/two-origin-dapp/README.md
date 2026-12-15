@@ -1,5 +1,7 @@
 # Two-origin VeilPass host example
 
+Building your own host? Start from the [host starter](../host-starter/README.md). This page describes the VeilPass operator app.
+
 This example is the working App A and App B integration in the VeilPass reference application. It exercises the published package API through the repository's npm workspace and includes the host-owned challenge, proof-verification, and cookie-session routes. Run it from `frontend/`; the hosted-login and host adapters are in this repository, so this is a reference application rather than a starter that can be copied without adapting its server policy.
 
 ## What it demonstrates

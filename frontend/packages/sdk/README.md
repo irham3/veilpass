@@ -15,7 +15,7 @@ The integrating application must implement these same-origin routes because the 
 | `POST /api/challenges` | Validate a small strict JSON body containing `gateId`; derive origin from trusted server configuration and the request; issue a cryptographically random challenge; bind its digest, gate, origin, expiry, and unused state in durable storage; return the `ChallengeResponse` contract. |
 | `POST /api/verify` | Enforce request-size/rate limits; validate the strict `ProofResult`; derive trusted origin and gate policy server-side; verify the pinned proof and active chain policy; atomically consume challenge and nullifier; return `VerifyResult`; create the host's session only after successful verification. |
 
-Do not use the public login service's endpoints as a substitute for the host-owned routes. The SDK's `fetch("/api/…")` requests go to the **host page's origin**. An example of the protocol and the additional production requirements is in [Quickstart](https://veilpass.dev/docs/quickstart), [Server verifier](https://veilpass.dev/docs/server), and [API reference](https://veilpass.dev/docs/api).
+Do not use the public login service's endpoints as a substitute for the host-owned routes. The SDK's `fetch("/api/…")` requests go to the **host page's origin**. An example of the protocol and the additional production requirements is in [Quickstart](https://veilpass.dev/docs/quickstart), [Server verifier](https://veilpass.dev/docs/server), and [API reference](https://veilpass.dev/docs/api). A working version of both routes is the [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter).
 
 ## Requirements
 
@@ -131,7 +131,7 @@ Only the documented constructor and method are public. The current `0.3.x` SDK u
 
 Read the [identity semantics](https://veilpass.dev/docs/identity), [error reference](https://veilpass.dev/docs/errors), and [threat model](https://veilpass.dev/docs/threat-model). Open implementation issues at [GitHub](https://github.com/irham3/veilpass/issues); report vulnerabilities privately to the repository owner.
 
-For a complete two-origin reference integration, including the browser call, host routes, proof verification, and cookie-session boundary, see the [VeilPass example project](https://github.com/irham3/veilpass/tree/master/frontend/examples/two-origin-dapp) and the hosted [Examples guide](https://veilpass.dev/docs/examples). The example runs within the VeilPass repository because its backend adapters are application-specific; it does not imply that installing this SDK provisions those adapters in your application.
+To write your own host routes, start from the [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) (`frontend/examples/host-starter`): Express and Postgres, with the challenge store, the gate-policy reader and the pinned verifier already written. The [two-origin example](https://github.com/irham3/veilpass/tree/master/frontend/examples/two-origin-dapp) (`frontend/examples/two-origin-dapp`) is the VeilPass operator app that shows origin-scoped IDs on two hosts. Its adapters are tied to the operator's database and keys, so read it and do not copy it. The hosted [Examples guide](https://veilpass.dev/docs/examples) describes it. Installing this SDK does not provision any of these adapters in your application.
 
 ## Development and license
 
