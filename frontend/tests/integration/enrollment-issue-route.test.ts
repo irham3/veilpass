@@ -73,7 +73,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     config.publisher = true;
     consume.mockReset();
     consume.mockResolvedValue(true);
-    reserve.mockReset().mockResolvedValue(true);
+    reserve.mockReset().mockResolvedValue("2026-12-15");
     release.mockReset().mockResolvedValue(undefined);
     issueCredential.mockReset();
     issueCredential.mockResolvedValue({ pathElements: [], pathIndices: [], root: "0".repeat(64), credentialRoot: "0".repeat(64), leafIndex: 0, leafNonce: "3".repeat(64), merklePath: [], pathIsRight: [], revocationHash: "4".repeat(64) });
@@ -194,7 +194,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "load_tree", beforePublication: true }));
     expect((await POST(request(signed))).status).toBe(503);
-    expect(release).toHaveBeenCalledExactlyOnceWith({ address: wallet.publicKey(), gateId: "premium-holder" });
+    expect(release).toHaveBeenCalledExactlyOnceWith({ address: wallet.publicKey(), gateId: "premium-holder", day: "2026-12-15" });
 
     release.mockClear();
     issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "publish_contract_root", beforePublication: false }));
@@ -215,7 +215,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
   it("issues nothing when the daily quota is used up or cannot be checked", async () => {
     const wallet = Keypair.random();
     const signed = payload(wallet, wallet.signMessage(message));
-    reserve.mockResolvedValueOnce(false);
+    reserve.mockResolvedValueOnce(null);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const limited = await POST(request(signed));
     expect(limited.status).toBe(429);

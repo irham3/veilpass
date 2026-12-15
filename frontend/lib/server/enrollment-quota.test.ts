@@ -19,34 +19,42 @@ describe("in-memory enrollment quota", () => {
   it("limits each wallet per gate and starts again on the next UTC day", async () => {
     vi.stubEnv("VEILPASS_ENROLLMENT_WALLET_DAILY_LIMIT", "not-a-number");
     const quota = new MemoryEnrollmentQuota();
-    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
-    expect(await quota.reserve(wallet)).toBe(false);
-    expect(await quota.reserve({ ...wallet, gateId: "gate-b" })).toBe(true);
+    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).not.toBeNull();
+    expect(await quota.reserve(wallet)).toBeNull();
+    expect(await quota.reserve({ ...wallet, gateId: "gate-b" })).not.toBeNull();
     vi.setSystemTime(new Date("2026-12-14T00:00:00Z"));
-    expect(await quota.reserve(wallet)).toBe(true);
+    expect(await quota.reserve(wallet)).not.toBeNull();
   });
 
   it("limits the whole gate across wallets", async () => {
     vi.stubEnv("VEILPASS_ENROLLMENT_GATE_DAILY_LIMIT", "1");
     const quota = new MemoryEnrollmentQuota();
-    expect(await quota.reserve(wallet)).toBe(true);
-    expect(await quota.reserve({ ...wallet, address: "GOTHER" })).toBe(false);
+    expect(await quota.reserve(wallet)).not.toBeNull();
+    expect(await quota.reserve({ ...wallet, address: "GOTHER" })).toBeNull();
   });
 
   it("gives back a released unit", async () => {
     const quota = new MemoryEnrollmentQuota();
-    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
-    await quota.release(wallet);
-    expect(await quota.reserve(wallet)).toBe(true);
-    expect(await quota.reserve(wallet)).toBe(false);
+    let day: string | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) day = await quota.reserve(wallet);
+    await quota.release({ ...wallet, day: day! });
+    expect(await quota.reserve(wallet)).not.toBeNull();
+    expect(await quota.reserve(wallet)).toBeNull();
+  });
+
+  it("ignores a release for a day that has already ended", async () => {
+    const quota = new MemoryEnrollmentQuota();
+    for (let attempt = 0; attempt < 3; attempt += 1) await quota.reserve(wallet);
+    await quota.release({ ...wallet, day: "2000-01-01" });
+    expect(await quota.reserve(wallet)).toBeNull();
   });
 
   it("never releases below zero", async () => {
     const quota = new MemoryEnrollmentQuota();
-    await quota.reserve({ ...wallet, gateId: "gate-other" });
-    await quota.release(wallet);
-    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
-    expect(await quota.reserve(wallet)).toBe(false);
+    const day = await quota.reserve({ ...wallet, gateId: "gate-other" });
+    await quota.release({ ...wallet, day: day! });
+    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).not.toBeNull();
+    expect(await quota.reserve(wallet)).toBeNull();
   });
 });
 
@@ -56,7 +64,7 @@ describe("PostgreSQL enrollment quota", () => {
 
   it("locks before counting and stores a digest instead of the address", async () => {
     usage(199, 2);
-    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBe(true);
+    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).not.toBeNull();
     expect(queries()[0]).toContain("pg_advisory_xact_lock");
     const insert = txUnsafe.mock.calls.at(-1)!;
     expect(insert[0]).toContain("insert into veilpass.enrollment_quota");
@@ -65,17 +73,18 @@ describe("PostgreSQL enrollment quota", () => {
 
   it.each([[200, 0], [10, 3]])("counts nothing once a limit is reached (gate %i, wallet %i)", async (gate, own) => {
     usage(gate, own);
-    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBe(false);
+    expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBeNull();
     expect(queries().some((query) => query.startsWith("insert"))).toBe(false);
   });
 
   it("releases under the same lock without going below zero", async () => {
     txUnsafe.mockResolvedValue([]);
-    await new PostgresEnrollmentQuota("postgres://test").release(wallet);
+    await new PostgresEnrollmentQuota("postgres://test").release({ ...wallet, day: "2026-12-12" });
     expect(queries()[0]).toContain("pg_advisory_xact_lock");
     expect(txUnsafe.mock.calls[0][1]).toEqual(["enrollment_quota:gate-a"]);
     expect(queries()[1]).toContain("greatest(count - 1, 0)");
-    expect(txUnsafe.mock.calls[1][1]).toEqual(["gate-a", "2026-12-13", createHash("sha256").update("GWALLET").digest("hex")]);
+    // The reserved day, not today: a refund after midnight must not lower the next day's count.
+    expect(txUnsafe.mock.calls[1][1]).toEqual(["gate-a", "2026-12-12", createHash("sha256").update("GWALLET").digest("hex")]);
   });
 
   it("is used whenever a database is configured", async () => {
