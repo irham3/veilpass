@@ -52,7 +52,7 @@ Give each network its own `DATABASE_URL` and `SESSION_SECRET`. With a shared sec
 | `lib/store.mjs` | Issues challenges and spends challenge and nullifier in one Postgres transaction, so a proof cannot be replayed. |
 | `lib/policy.mjs` | Selects the Stellar network and reads the gate root and epoch from the Soroban contract. A revoked credential is no longer under the root. If the read fails, login fails closed. |
 | `lib/zk.mjs` | Verifies the UltraHonk proof against the pinned key in `proof/`. |
-| `lib/session.mjs` | A signed, HttpOnly cookie holding the scoped ID. |
+| `lib/session.mjs` | A signed, HttpOnly cookie holding the scoped ID. Over HTTPS it is named `__Host-vp_session`, so a sibling subdomain cannot overwrite it. |
 | `src/client.js` | The browser side: `@veilpass/sdk` `login()` from a click. |
 
 It uses the published packages `@veilpass/sdk`, `@veilpass/server` and `@veilpass/shared`.

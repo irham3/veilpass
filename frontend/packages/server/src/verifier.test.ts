@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { proofResultSchema, type ProofResult } from "@veilpass/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ChallengeStore } from "@/lib/server/challenge-store";
@@ -59,6 +60,15 @@ describe("verifyVeilPassProof", () => {
     await expect(verifyVeilPassProof({ ...common, proofResult: base, verifyProof: () => false })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
     const consumed = { consume: async () => ({ ok: false as const, error: "CHALLENGE_EXPIRED" as const }) };
     await expect(verifyVeilPassProof({ ...common, proofResult: base, store: consumed })).resolves.toMatchObject({ ok: false, error: "CHALLENGE_EXPIRED" });
+  });
+
+  it("rejects an unparsable expiry even if the schema let it through", async () => {
+    const proofResult: ProofResult = { challengeId: "challenge", proof: "proof", publicInputs: { gateId: "gate", epoch: 1, origin: "https://app.example", challengeHash: "hash", credentialRoot: "root", privateAppId: "private", loginNullifier: "null", proofCreatedAt: "2026-08-02T08:00:00.000Z", proofExpiresAt: "not-a-date" } };
+    const parse = vi.spyOn(proofResultSchema, "safeParse").mockReturnValue({ success: true, data: proofResult });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(verifyVeilPassProof({ proofResult, expectedOrigin: "https://app.example", expectedGateId: "gate", store: { consume: async () => ({ ok: true as const }) }, policy: { active: true, epoch: 1, credentialRoot: "root" }, verifyProof: () => true, now: () => Date.parse("2026-08-02T08:00:00.000Z"), requestId: "nan-expiry" })).resolves.toEqual({ ok: false, error: "PROOF_INVALID", requestId: "nan-expiry" });
+    parse.mockRestore();
+    log.mockRestore();
   });
 });
 

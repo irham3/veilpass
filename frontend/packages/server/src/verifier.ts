@@ -37,7 +37,13 @@ export async function verifyVeilPassProof({ proofResult, expectedOrigin, expecte
     return failure("PROOF_INVALID", requestId);
   }
   // proofExpiresAt is the challenge's own expiry. The credential's lifetime is enforced inside the circuit.
-  if (Date.parse(input.proofExpiresAt) <= now()) {
+  const proofExpiresAt = Date.parse(input.proofExpiresAt);
+  // NaN compares false with everything, so an unparsable expiry would otherwise pass as "not expired".
+  if (!Number.isFinite(proofExpiresAt)) {
+    logVerificationFailure(requestId, "PROOF_INVALID", "invalid_proof_time");
+    return failure("PROOF_INVALID", requestId);
+  }
+  if (proofExpiresAt <= now()) {
     logVerificationFailure(requestId, "CHALLENGE_EXPIRED");
     return failure("CHALLENGE_EXPIRED", requestId);
   }

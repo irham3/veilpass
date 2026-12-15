@@ -161,3 +161,15 @@ Record the contract ID, transactions, commit and results in `docs/evidence/sow2/
 | The database tree and the on-chain root differ | Stop enrollment. Restore the database from backup and compare roots before you reopen |
 | The owner key leaks | Create a gate with a new ID and owner, and change the environment. Every holder must enroll again |
 | The issuer key leaks | Stop enrollment. Set a new issuer secret and create a gate with a new ID. Every holder must enroll again |
+
+## Revoking a credential
+
+The only revocation that blocks a login is `npm run credential:revoke`, run from `frontend/`. It removes the credential from the gate's tree and publishes the new root.
+
+Do not call the contract's `revoke` function. It still succeeds and emits an event, but no host has read that list since 0.3.0, so nothing is blocked and the credential keeps working.
+
+```sh
+npm run credential:revoke -- --gate premium-holder --hash <revocation hash>
+```
+
+The command loads no `.env` file. Set `DATABASE_URL`, `VEILPASS_GATE_OWNER_SECRET` and the public contract variables in the shell first. It cannot be undone.

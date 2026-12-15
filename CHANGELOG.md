@@ -8,6 +8,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - `verifyVeilPassProof` now converts `privateAppId`, `loginNullifier`, `challengeHash` and `credentialRoot` to one form (64 lowercase hex characters, no `0x` prefix) before it compares, consumes or returns them, and rejects values that are not field elements with `PROOF_INVALID`. Before, a holder could spell one value in several ways and get several IDs or reuse a nullifier. Logins made by the hosted popup already used this form, so their IDs do not change. A host that accepted hand-made proofs may hold non-canonical IDs and should lowercase and pad them to 64 characters once.
 
+### Host and login hardening
+
+- In production the hosted login no longer falls back to the request's own loopback address when `VEILPASS_HOST_ORIGIN` or `VEILPASS_LOGIN_ORIGIN` is missing. Every request then fails with `SERVICE_UNAVAILABLE` and a `trusted_origin_misconfigured` log line. Local development keeps the fallback.
+- Over HTTPS the session cookie is now named `__Host-vp_session`, in the hosted app and in the host starter, so a page on a sibling subdomain cannot plant its own session. Sessions that use the old `vp_session` name end once on upgrade and users log in again. Logout expires the cookie with `Secure` set.
+- Production responses send `Strict-Transport-Security: max-age=63072000`, without `includeSubDomains`.
+- `verifyVeilPassProof` rejects a proof expiry that is not a valid date with `PROOF_INVALID`. The schema already blocked this; the verifier no longer depends on it.
+- The runbook and the contract docs say that the contract's `revoke` function blocks nothing. Use `npm run credential:revoke`.
+
 ## [0.4.0] - 2026-12-15
 
 ### Privacy fix (breaking)
