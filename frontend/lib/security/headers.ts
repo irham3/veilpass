@@ -37,6 +37,15 @@ export const securityHeaders: Array<{ key: string; value: string }> = [
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
+/**
+ * Two years, no `includeSubDomains`. The same app answers on several *.veilpass.dev names, and this repository cannot see
+ * every other subdomain the owner runs, so binding all of them to HTTPS is the owner's call. Development must not send it:
+ * a browser would then refuse plain-HTTP localhost.
+ */
+export function strictTransportSecurityHeaders(nodeEnv: string | undefined = process.env.NODE_ENV): Array<{ key: string; value: string }> {
+  return nodeEnv === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=63072000" }] : [];
+}
+
 // The hosted login intentionally communicates with an exact, cross-origin
 // opener. Its postMessage channel additionally binds origin, Window source,
 // request state, challenge origin, and gate ID. A stricter COOP value on both

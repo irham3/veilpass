@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { demoHostnames } from "./lib/public-app-links";
-import { popupOpenerHeaders, securityHeaders } from "./lib/security/headers";
+import { popupOpenerHeaders, securityHeaders, strictTransportSecurityHeaders } from "./lib/security/headers";
 
 /** Serves a demo host page at the root of its own hostname. */
 function demoHost(hostname: string, destination: string) {
@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: securityHeaders,
+        headers: [...securityHeaders, ...strictTransportSecurityHeaders()],
       },
       {
         source: "/login",

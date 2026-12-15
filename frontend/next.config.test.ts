@@ -22,6 +22,13 @@ describe("Next runtime configuration", () => {
     expect(headers?.[0]?.headers.some((header) => header.key === "X-Content-Type-Options" && header.value === "nosniff")).toBe(true);
   });
 
+  it("adds HSTS to every path only in production", async () => {
+    const hasHsts = async () => (await config.headers?.())?.[0]?.headers.some((header) => header.key === "Strict-Transport-Security");
+    expect(await hasHsts()).toBe(false);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await hasHsts()).toBe(true);
+  });
+
   it("serves the demo hosts on the origins this deployment declares", async () => {
     vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN", "https://app-a-mainnet.veilpass.dev");
     vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN", "");

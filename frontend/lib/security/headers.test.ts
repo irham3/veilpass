@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createContentSecurityPolicy, popupOpenerHeaders, securityHeaders } from "./headers";
+import { createContentSecurityPolicy, popupOpenerHeaders, securityHeaders, strictTransportSecurityHeaders } from "./headers";
 
 describe("security headers", () => {
   it("uses a request nonce and forbids unsafe inline production scripts", () => {
@@ -39,5 +39,13 @@ describe("security headers", () => {
       key: "Cross-Origin-Opener-Policy",
       value: "same-origin-allow-popups",
     });
+  });
+
+  it("sends HSTS only in production and never with includeSubDomains", () => {
+    const production = strictTransportSecurityHeaders("production");
+    expect(production).toEqual([{ key: "Strict-Transport-Security", value: "max-age=63072000" }]);
+    expect(production[0]?.value).not.toContain("includeSubDomains");
+    expect(strictTransportSecurityHeaders("development")).toEqual([]);
+    expect(strictTransportSecurityHeaders("test")).toEqual([]);
   });
 });
