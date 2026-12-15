@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const secret = process.env.SESSION_SECRET;
-if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
+import { config } from "./env.mjs";
+
+const secret = config.sessionSecret;
 
 const sign = (payload) => createHmac("sha256", secret).update(payload).digest("base64url");
 

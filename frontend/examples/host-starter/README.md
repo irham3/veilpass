@@ -6,18 +6,22 @@ Your app learns that the user passed the gate and gets an ID scoped to your orig
 
 ## Run it
 
-You need Node 20.6+ and Docker (or any Postgres).
+You need Node 22 or newer and Docker (or any Postgres).
 
 ```bash
 cd frontend/examples/host-starter
 cp .env.example .env            # then set SESSION_SECRET: openssl rand -hex 32
-docker compose up -d
+docker compose up -d --wait
 npm install
 npm run db:init
 npm start
 ```
 
+`--wait` returns once Postgres reports healthy. With your own Postgres, `npm run db:init` also retries for about 15 seconds. The compose database listens on 127.0.0.1 only and uses fixed local credentials: do not reuse them anywhere else. `npm start` stops at once and lists every missing or invalid setting by name.
+
 Open http://localhost:3000. If you have not enrolled yet, use the Enroll link on that page: it needs Freighter on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
+
+Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 
 ## Choose the network
 
@@ -36,11 +40,15 @@ The server asks the RPC which network it serves and does not start if the answer
 
 Give each network its own `DATABASE_URL` and `SESSION_SECRET`. With a shared secret, a Testnet session cookie also works on the Mainnet host.
 
+`CRS_PATH` is optional: where bb.js caches its CRS file. The default is `.crs` next to `server.mjs`.
+
 ## What each file does
 
 | File | Job |
 | --- | --- |
-| `server.mjs` | `POST /api/challenges`, `POST /api/verify`, `GET /api/session`. Only the exact `HOST_ORIGIN` may call the POST routes. |
+| `server.mjs` | `POST /api/challenges`, `POST /api/verify`, `GET /api/session`, `DELETE /api/session` (log out). Only the exact `HOST_ORIGIN` may call the POST and DELETE routes. |
+| `lib/config.mjs`, `lib/env.mjs` | Read and check the environment once at startup, then stop with a list of problems. Other files read settings from here. |
+| `lib/status.mjs` | Maps a failed verification to 403, 503 or 400, like the reference app. |
 | `lib/store.mjs` | Issues challenges and spends challenge and nullifier in one Postgres transaction, so a proof cannot be replayed. |
 | `lib/policy.mjs` | Selects the Stellar network and reads the gate root and epoch from the Soroban contract. A revoked credential is no longer under the root. If the read fails, login fails closed. |
 | `lib/zk.mjs` | Verifies the UltraHonk proof against the pinned key in `proof/`. |
@@ -57,7 +65,7 @@ This is a starting point, not a hardened service.
 - **One verification at a time.** `lib/zk.mjs` queues proofs in memory. Use a worker pool if you expect load.
 - **No rate limiting.** Put limits on `/api/challenges` and `/api/verify` yourself.
 - **Session length.** A login lasts `SESSION_HOURS`, 12 by default. The proof expires after 5 minutes, but that only limits when it can be submitted. A credential that is revoked or expires after login keeps working until its session ends, so pick a shorter length if revocation has to take effect quickly.
-- **Stateless sessions.** The cookie cannot be revoked before it expires. Use a server-side session table if you need that.
+- **Stateless sessions.** The cookie cannot be revoked before it expires. Use a server-side session table if you need that. Log out clears the cookie, but a copied cookie works until it expires.
 - **Do not log proofs or public inputs.** They are sensitive. The starter logs only request IDs and error codes.
 - **Not anonymous.** The issuer saw the wallet at enrollment, and IP address, timing and on-chain activity are still visible.
 

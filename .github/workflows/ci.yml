@@ -30,6 +30,10 @@ jobs:
         run: npm install --global npm@11.6.2
       - name: Install frontend dependencies
         run: npm ci
+      - name: Host starter tests
+        run: |
+          npm ci --prefix examples/host-starter
+          npm test --prefix examples/host-starter
       - name: Install pinned Noir and Barretenberg toolchain
         run: |
           curl -L https://raw.githubusercontent.com/noir-lang/noirup/refs/heads/main/install | bash

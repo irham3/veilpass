@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { fieldHexFromDigest } from "@veilpass/shared";
+import { config } from "./env.mjs";
 
-const sql = postgres(process.env.DATABASE_URL, { max: 6, idle_timeout: 20 });
+const sql = postgres(config.databaseUrl, { max: 6, idle_timeout: 20 });
 const sha256 = (value) => createHash("sha256").update(value).digest();
 const FIVE_MINUTES = 5 * 60_000;
 

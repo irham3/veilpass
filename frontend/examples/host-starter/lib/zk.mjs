@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
 import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
+import { config } from "./env.mjs";
 
 // Pinned artifacts from the VeilPass release this starter targets (see proof/manifest.json).
 const verificationKey = new Uint8Array(await readFile(new URL("../proof/veilpass_membership.vk", import.meta.url)));
@@ -22,7 +23,7 @@ async function verify(proofResult) {
     input.challengeHash, u64ToFieldHex(seconds(input.proofExpiresAt)), u64ToFieldHex(seconds(input.proofCreatedAt)),
     input.privateAppId, input.loginNullifier,
   ].map((value) => `0x${canonicalFieldHex(value)}`);
-  const api = await Barretenberg.new();
+  const api = await Barretenberg.new({ crsPath: config.crsPath });
   try {
     return await new UltraHonkVerifierBackend(api).verifyProof({ proof: Uint8Array.from(Buffer.from(proofResult.proof, "base64")), publicInputs, verificationKey });
   } finally {
@@ -32,7 +33,11 @@ async function verify(proofResult) {
 
 /** Verifies the UltraHonk proof against the pinned key. Any failure means "not verified". */
 export function verifyProof(proofResult) {
-  const run = queue.then(() => verify(proofResult)).catch(() => false);
+  const run = queue.then(() => verify(proofResult)).catch((error) => {
+    // Class name only. The message or the proof could carry sensitive input.
+    console.error(JSON.stringify({ event: "proof_verification_failed", reason: error instanceof Error ? error.name : "unknown" }));
+    return false;
+  });
   queue = run.then(() => undefined);
   return run;
 }
