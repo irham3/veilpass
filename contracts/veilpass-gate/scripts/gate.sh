@@ -8,7 +8,7 @@ Usage: gate.sh <command> --network <testnet|mainnet> [options]
 
 Commands
   smoke    Read the gate and one fixture revocation. Signs nothing.
-  deploy   Deploy the committed WASM and print its contract ID.
+  deploy   Deploy the committed WASM and print its contract ID. On mainnet it also needs --policy-hash, checked before any XLM is spent.
   create   Register a gate with an empty credential tree. Needs --policy-hash.
   extend   Keep the gate, the contract instance and its code live for 60 days.
 
@@ -16,7 +16,7 @@ Options
   --contract ID        Contract ID (smoke defaults to the Testnet demo contract)
   --gate ID            Gate ID (default on Testnet: premium-holder)
   --source IDENTITY    Stellar CLI identity name that signs, or a public key for smoke
-  --policy-hash HEX    32-byte policy hash for create
+  --policy-hash HEX    32-byte policy hash (64 lowercase hex characters) for create; mainnet deploy checks it too
   --rpc-url URL        Soroban RPC endpoint (required on mainnet)
 USAGE
   exit 2
@@ -84,8 +84,11 @@ case "$command" in
     stellar contract invoke --id "$contract" "${signer[@]}" --send no -- get_gate --gate_id "$gate"
     stellar contract invoke --id "$contract" "${signer[@]}" --send no -- is_revoked --gate_id "$gate" --revocation_hash "$zero_hash" ;;
   deploy)
+    if [ "$network" = mainnet ]; then
+      [[ "$policy_hash" =~ ^[0-9a-f]{64}$ ]] || fail "mainnet deploy needs --policy-hash (64 lowercase hex characters). Check it now: create runs after the deploy has spent XLM"
+    fi
     echo "WASM sha256: $(shasum -a 256 "$wasm" | cut -d' ' -f1)" >&2
-    confirm_mainnet "Deploying the gate contract to Mainnet. The contract cannot be upgraded."
+    confirm_mainnet "Deploying the gate contract to Mainnet. The contract cannot be upgraded. The next step registers policy hash $policy_hash."
     stellar contract deploy --wasm "$wasm" "${signer[@]}" ;;
   create)
     [[ "$policy_hash" =~ ^[0-9a-f]{64}$ ]] || fail "--policy-hash must be 64 lowercase hex characters"

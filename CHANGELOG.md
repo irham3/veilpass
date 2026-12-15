@@ -14,6 +14,11 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Fixed
 
 - A login no longer fails when someone enrolls or a credential is revoked while the proof is being made. After proving, the login window asks for the witness again. If the gate root moved, it makes the proof once more with the new path before sending it to the app. If that second request fails, it sends the first proof and does not suggest enrolling again.
+- `gate.sh deploy --network mainnet` now needs `--policy-hash` and checks it before it spends any XLM. Before, a bad or missing hash surfaced only at `create`, after the deploy had paid. Testnet `deploy` is unchanged.
+
+### Docs
+
+- Mainnet runbook: step 3 sets `POLICY_HASH` in its own shell and lists what cannot be undone (no upgrade, owner, gate ID, policy hash, fees). The monthly section gives the full `extend` command. A new section explains how to restore archived entries. The database-restore row now covers republishing the root, holders who must enroll again, and revocations to redo.
 
 ## [0.4.1] - 2026-12-15
 
