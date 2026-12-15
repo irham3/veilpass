@@ -14,7 +14,7 @@ const { openDB, records, put, get, remove } = vi.hoisted(() => {
 
 vi.mock("idb", () => ({ openDB }));
 
-import { deleteCredential, loadCredential, saveCredential } from "./store";
+import { assertCredentialStorageWritable, deleteCredential, loadCredential, requestPersistentStorage, saveCredential } from "./store";
 
 const credential = {
   gateId: "premium-holder",
@@ -35,6 +35,7 @@ const credential = {
 };
 
 beforeEach(() => {
+  vi.unstubAllGlobals();
   records.clear();
   openDB.mockClear();
   put.mockClear();
@@ -74,5 +75,48 @@ describe("browser credential storage", () => {
     expect(remove).toHaveBeenCalledWith("credentials", "premium-holder");
     expect(records.has("premium-holder")).toBe(false);
     expect(records.has("members-only")).toBe(true);
+  });
+});
+
+describe("checking storage before enrollment", () => {
+  it("writes, reads and removes a probe record", async () => {
+    await assertCredentialStorageWritable();
+
+    expect(put).toHaveBeenCalledWith("credentials", { probe: true }, "__veilpass_storage_probe__");
+    expect(remove).toHaveBeenCalledWith("credentials", "__veilpass_storage_probe__");
+    expect(records.size).toBe(0);
+  });
+
+  it("fails when storage refuses the write, and still tries to remove the probe", async () => {
+    put.mockRejectedValueOnce(new Error("blocked"));
+    remove.mockRejectedValueOnce(new Error("blocked"));
+
+    await expect(assertCredentialStorageWritable()).rejects.toThrow("blocked");
+    expect(remove).toHaveBeenCalledWith("credentials", "__veilpass_storage_probe__");
+  });
+
+  it("fails when storage loses what was written", async () => {
+    get.mockResolvedValueOnce(undefined);
+
+    await expect(assertCredentialStorageWritable()).rejects.toThrow("did not return");
+  });
+
+  it("asks for persistent storage only when the browser has not granted it already", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(requestPersistentStorage()).resolves.toBe(false);
+
+    const persist = vi.fn(async () => true);
+    vi.stubGlobal("navigator", { storage: { persisted: async () => true, persist } });
+    await expect(requestPersistentStorage()).resolves.toBe(true);
+    expect(persist).not.toHaveBeenCalled();
+
+    vi.stubGlobal("navigator", { storage: { persisted: async () => false, persist: async () => false } });
+    await expect(requestPersistentStorage()).resolves.toBe(false);
+
+    vi.stubGlobal("navigator", { storage: { persist: async () => true } });
+    await expect(requestPersistentStorage()).resolves.toBe(true);
+
+    vi.stubGlobal("navigator", { storage: { persisted: async () => false, persist: async () => { throw new Error("denied"); } } });
+    await expect(requestPersistentStorage()).resolves.toBe(false);
   });
 });

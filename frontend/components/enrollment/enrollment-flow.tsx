@@ -16,7 +16,7 @@ import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
-import { loadCredential, saveCredential } from "@/packages/credential/src/store";
+import { assertCredentialStorageWritable, loadCredential, requestPersistentStorage, saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
@@ -104,6 +104,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   const [phase, setPhase] = useState<EnrollmentPhase>("ready");
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
   const [alreadyEnrolled, setAlreadyEnrolled] = useState(false);
+  const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [overwritePrompt, setOverwritePrompt] = useState<OverwritePrompt | null>(null);
   const overwriteCancelRef = useRef<HTMLButtonElement>(null);
   const usesNativeXlm = assetRule.type === "native";
@@ -153,6 +154,18 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     } catch {
       setCopied(false);
     }
+  }
+
+  /** Runs before any wallet prompt: a browser that cannot keep the credential must not spend a signature, a leaf and a root publication. */
+  async function ensureStorageReady() {
+    setStatus("Checking that this browser can keep the credential.");
+    const persisted = await requestPersistentStorage();
+    try {
+      await assertCredentialStorageWritable();
+    } catch {
+      throw new Error("This browser will not let VeilPass save a credential here. It may be a private window, or site data may be blocked. Nothing was issued. Allow site data for this site or use a normal window, then try again.");
+    }
+    setStoragePersisted(persisted);
   }
 
   async function connectWallet() {
@@ -247,6 +260,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   async function enrollExistingWallet() {
     try {
       setIssue(null);
+      await ensureStorageReady();
       const address = await connectWallet();
       setPhase("checking");
       setStatus(`Checking this wallet for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}.`);
@@ -265,6 +279,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   async function prepareDemoWallet() {
     try {
       setIssue(null);
+      await ensureStorageReady();
       const address = await connectWallet();
       setPhase("checking");
       setStatus(`Checking this wallet for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}.`);
@@ -414,6 +429,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
         <section aria-labelledby="complete-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
           <h2 id="complete-title" className="text-lg font-medium">You are enrolled</h2>
           <p className="mt-2 leading-7 text-paper-200">Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential. You would then need to enroll again, and apps would see new IDs.</p>
+          {storagePersisted === false ? <p className="mt-2 leading-7 text-paper-200">Your browser may delete this credential if it runs low on space. If login asks you to enroll again, use the same wallet and your private IDs stay the same.</p> : null}
           <NextApps />
         </section>
       ) : null}

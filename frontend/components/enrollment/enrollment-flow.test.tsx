@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
+const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
   const transaction = { toXDR: () => "unsigned-xdr" };
   const builder = {
     addOperation: vi.fn().mockReturnThis(),
@@ -27,6 +27,8 @@ const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransact
     changeTrust: vi.fn((value) => ({ type: "changeTrust", ...value })),
     loadCredential: vi.fn(),
     saveCredential: vi.fn(),
+    assertCredentialStorageWritable: vi.fn(),
+    requestPersistentStorage: vi.fn(),
     createCredentialSecrets: vi.fn(),
     replace: vi.fn(),
     server,
@@ -44,7 +46,7 @@ vi.mock("@stellar/stellar-sdk", () => ({
   TransactionBuilder: mockTransactionBuilder,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential }));
+vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets }));
 
 import { enrollmentButtonLabel, enrollmentIssueMessage, FREIGHTER_INSTALL_URL, isFreighterMissing } from "./enrollment-flow";
@@ -120,6 +122,8 @@ beforeEach(() => {
   mockTransactionBuilder.fromXDR.mockClear();
   loadCredential.mockReset().mockResolvedValue(null);
   saveCredential.mockReset().mockResolvedValue(undefined);
+  assertCredentialStorageWritable.mockReset().mockResolvedValue(undefined);
+  requestPersistentStorage.mockReset().mockResolvedValue(true);
   createCredentialSecrets.mockReset().mockResolvedValue({ subjectSecret: "secret", credentialSalt: "2".repeat(64), commitment: "1".repeat(64) });
   replace.mockReset();
 });
@@ -737,4 +741,36 @@ describe("renewing a credential in the same browser", () => {
     expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
   });
 });
+describe("checking browser storage before the wallet", () => {
+  it.each([
+    ["Connect Freighter and enroll", nativeRule],
+    ["Prepare demo wallet", creditRule],
+  ] as const)("stops before any wallet prompt when storage is unusable (%s)", async (buttonName, rule) => {
+    assertCredentialStorageWritable.mockRejectedValue(new Error("blocked"));
+    vi.stubGlobal("fetch", vi.fn());
+    render(<EnrollmentFlow assetRule={rule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: buttonName }));
+
+    expect(await screen.findByText(/Nothing was issued/)).toBeInTheDocument();
+    expect(isConnected).not.toHaveBeenCalled();
+    expect(requestAccess).not.toHaveBeenCalled();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("warns on completion when the browser may evict the credential", async () => {
+    requestPersistentStorage.mockResolvedValue(false);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ challengeId: "evict-challenge", message: "sign me", gateId: "premium-holder" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential }));
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+
+    expect(await screen.findByText(/may delete this credential if it runs low on space/)).toBeInTheDocument();
+  });
+});
+
 import { EnrollmentFlow } from "./enrollment-flow";
