@@ -25,7 +25,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
       - name: Align npm with the committed lockfile
         run: npm install --global npm@11.6.2
       - name: Install frontend dependencies
@@ -44,6 +46,10 @@ jobs:
           "$HOME/.bb/bbup" --version 5.0.0-nightly.20260522 --no-modify-path
       - name: Prove and verify Noir membership fixture
         run: npm run proof:check
+      - name: Check proof artifact hashes against the manifest
+        run: npm run proof:manifest
+      - name: Prove and verify with the published circuit and key
+        run: npm run proof:runtime
       - name: Lint
         run: npm run lint
       - name: Type check
