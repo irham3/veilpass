@@ -293,3 +293,66 @@ describe("VeilPass browser login", () => {
     await expect(promise).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE", message: "Verification unavailable" });
   });
 });
+
+function startLogin(fetchMock: ReturnType<typeof vi.fn>, timeoutMs = 5_000) {
+  const popup = { postMessage: vi.fn(), close: vi.fn(), closed: false } as unknown as Window;
+  let openedUrl = "";
+  vi.spyOn(window, "open").mockImplementation((url) => { openedUrl = String(url); return popup; });
+  vi.stubGlobal("fetch", fetchMock);
+  const client = new VeilPass({ loginOrigin: "https://login.example" });
+  const promise = client.login({ gateId: "premium-holder", timeoutMs });
+  const outcome = promise.then((value) => value, (error: unknown) => error);
+  const state = new URL(openedUrl).searchParams.get("state");
+  const send = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { origin: "https://login.example", source: popup, data }));
+  return { client, popup, outcome, ready: () => send({ type: "veilpass:ready", state }), sendProof: () => send({ type: "veilpass:proof", state, payload: proof }) };
+}
+
+describe("VeilPass login failure handling", () => {
+  it("lets the verify response decide the outcome when the popup closes during verification", async () => {
+    vi.useFakeTimers();
+    let resolveVerification!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveVerification = resolve; }));
+    const login = startLogin(fetchMock);
+    login.ready();
+    await vi.advanceTimersByTimeAsync(0);
+    login.sendProof();
+    (login.popup as unknown as { closed: boolean }).closed = true;
+    await vi.advanceTimersByTimeAsync(6_000);
+    resolveVerification(new Response(JSON.stringify(verified), { status: 200 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await login.outcome).toEqual(verified);
+  });
+
+  it("keeps the documented error code when /api/challenges rejects the request", async () => {
+    const body = { ok: false, error: "RATE_LIMITED", requestId: "req-1" };
+    const login = startLogin(vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 429 })));
+    login.ready();
+    expect(await login.outcome).toMatchObject({ code: "RATE_LIMITED" });
+    expect(login.popup.close).toHaveBeenCalledOnce();
+  });
+
+  it("reports an unreadable non-OK verify reply as SERVICE_UNAVAILABLE with the HTTP status and cause", async () => {
+    const login = startLogin(vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockResolvedValueOnce(new Response("<html>Bad gateway</html>", { status: 502 })));
+    login.ready();
+    await vi.waitFor(() => expect(login.popup.postMessage).toHaveBeenCalled());
+    login.sendProof();
+    const error = await login.outcome;
+    expect(error).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringContaining("HTTP 502") });
+    expect((error as VeilPassError).cause).toBeDefined();
+  });
+
+  it("refuses a second login while one is open and allows another once it ends", async () => {
+    vi.useFakeTimers();
+    const login = startLogin(vi.fn());
+    await expect(login.client.login({ gateId: "premium-holder" })).rejects.toMatchObject({ code: "LOGIN_IN_PROGRESS" });
+    expect(window.open).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await login.outcome).toMatchObject({ code: "TIMEOUT" });
+    void login.client.login({ gateId: "premium-holder" }).catch(() => undefined);
+    expect(window.open).toHaveBeenCalledTimes(2);
+  });
+});
