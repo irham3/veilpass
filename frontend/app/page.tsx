@@ -117,11 +117,13 @@ export default function Home() {
               <p data-enter-item className="mt-7 max-w-lg text-lg leading-[1.75rem] text-paper-200 sm:text-[1.1875rem] sm:leading-[1.875rem]">
                 A Stellar dApp asks whether your wallet qualifies. VeilPass answers with a verdict and an ID that only works on that app. The address stays with you.
               </p>
-              <div data-enter-item className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <div data-enter-item className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Button asChild size="lg" className={primaryButton}>
                   <Link href="/demo">Try the demo <Arrow /></Link>
                 </Button>
-                <Link href="/docs" className={textLink}>Read the docs</Link>
+                <Button asChild size="lg" variant="outline" className={quietButton}>
+                  <Link href="/docs">Read the docs</Link>
+                </Button>
               </div>
               <p data-enter-item className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
                 Needs Freighter on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
@@ -152,9 +154,7 @@ export default function Home() {
                   ))}
                 </ol>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-                  <Button asChild size="lg" className={primaryButton}>
-                    <Link href="/demo">Start the demo</Link>
-                  </Button>
+                  <Link href="/demo" className={`${textLink} gap-2 text-paper-50`}>Start the demo <Arrow /></Link>
                   <Link href="/docs/identity" className={textLink}>How scoped IDs work</Link>
                 </div>
               </div>
@@ -172,9 +172,7 @@ export default function Home() {
                 The enrollment page shows the active step the whole time. No popup? Open Freighter from the browser toolbar, unlock it and come back to the tab. Do not refresh while a signature request is open.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-                <Button asChild size="lg" className={primaryButton}>
-                  <a href={enrollmentUrl}>Start guided enrollment</a>
-                </Button>
+                <a href={enrollmentUrl} className={`${textLink} gap-2 text-paper-50`}>Start guided enrollment <Arrow /></a>
                 <Link href="/docs/enrollment" className={textLink}>Enrollment troubleshooting</Link>
               </div>
             </div>
