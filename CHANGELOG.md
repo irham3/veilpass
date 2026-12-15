@@ -2,7 +2,15 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
-## [Unreleased]
+## [0.4.0] - Unreleased
+
+### Privacy fix (breaking)
+
+- Version 0.3.x derived the private app ID, the login nullifier and the credential commitment with a Pedersen hash. Pedersen is linear, so anyone holding one app ID could compute the same holder's app ID for every other origin. These values now use Poseidon2 with a separate domain tag each. `packages/proof/src/hash-linkability.test.ts` runs the old derivation and shows it fails on the new IDs.
+- The enrollment service no longer receives or stores the credential salt. It never used it, and with it the operator could map an app ID back to a wallet.
+- The circuit, the verification key and the manifest changed. Hosts must replace the three files in `proof/` (`veilpass_membership.json`, `veilpass_membership.vk`, `manifest.json`). A host still on the 0.3.x key rejects every new proof.
+- Every credential must be enrolled again, and every user gets a new private app ID once. Hosts that store `privateAppId` as an account key need a way to move accounts over, such as a one-time sign-in with another factor.
+- The version moves to 0.4.0 to mark the protocol break.
 
 ### Error codes
 
