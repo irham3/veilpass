@@ -2,7 +2,9 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
-## [Unreleased]
+## [0.4.2] - 2026-12-15
+
+The npm packages carry no code change from 0.4.1. This release covers the hosted login, the enrollment service, the gate contract (redeployed on Testnet) and the runbook.
 
 ### Changed
 
