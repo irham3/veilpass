@@ -2,14 +2,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "dark" }) }));
-vi.mock("sonner", () => ({ Toaster: ({ theme, className, position }: { theme: string; className: string; position: string }) => <div data-testid="sonner" data-theme={theme} data-position={position} className={className} /> }));
 
 import { Checkbox } from "./checkbox";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "./alert";
 import { Badge } from "./badge";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "./sheet";
-import { Toaster } from "./sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
 beforeEach(() => {
@@ -29,12 +26,6 @@ describe("UI primitives", () => {
     expect(checkbox.getAttribute("data-slot")).toBe("checkbox");
     fireEvent.click(checkbox);
     expect(checkbox.getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("provides the selected theme to the notification host", () => {
-    render(<Toaster position="top-center" />);
-    expect(screen.getByTestId("sonner").getAttribute("data-theme")).toBe("dark");
-    expect(screen.getByTestId("sonner").getAttribute("data-position")).toBe("top-center");
   });
 
   it("wraps tooltip pieces in a provider and applies the content offset", () => {

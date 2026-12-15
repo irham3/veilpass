@@ -8,6 +8,7 @@ describe("security headers", () => {
 
     expect(policy).toContain("script-src 'self' 'nonce-nonce-value' 'strict-dynamic'");
     expect(policy).not.toContain("'unsafe-inline'");
+    expect(policy).toMatch(/style-src 'self' 'nonce-nonce-value' 'unsafe-hashes' 'sha256-[^']+' 'sha256-[^']+'(;|$)/);
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("connect-src 'self' data: https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://crs.aztec-cdn.foundation https://crs.aztec-labs.com");
@@ -18,7 +19,7 @@ describe("security headers", () => {
     const policy = createContentSecurityPolicy("dev-nonce", true);
 
     expect(policy).toContain("script-src 'self' 'nonce-dev-nonce' 'strict-dynamic' 'wasm-unsafe-eval' 'unsafe-eval'");
-    expect(policy).toContain("style-src 'self' 'nonce-dev-nonce' 'unsafe-inline'");
+    expect(policy).toMatch(/style-src 'self' 'nonce-dev-nonce' 'unsafe-hashes' .* 'unsafe-inline'/);
   });
 
   it("locks down referrers and unused device APIs", () => {

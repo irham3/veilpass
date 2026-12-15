@@ -6,7 +6,6 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: mocks.
 vi.mock("next/font/local", () => ({ default: ({ variable }: { variable: string }) => ({ variable: `${variable.slice(2)}-class` }) }));
 vi.mock("@/components/motion/route-transition", () => ({ RouteTransition: ({ children }: { children: React.ReactNode }) => <div data-testid="route-transition">{children}</div> }));
 vi.mock("@/components/site-header", () => ({ SiteHeader: () => <header>VeilPass header</header> }));
-vi.mock("@/components/ui/sonner", () => ({ Toaster: ({ position }: { position: string }) => <div data-testid="toaster">{position}</div> }));
 vi.mock("@/components/ui/tooltip", () => ({ TooltipProvider: ({ children }: { children: React.ReactNode }) => <div data-testid="tooltip-provider">{children}</div> }));
 
 import RootLayout, { metadata, viewport } from "./layout";
@@ -18,13 +17,12 @@ describe("root app layout", () => {
     expect(viewport.themeColor).toBe("#0B0F0E");
   });
 
-  it("wraps content in shared navigation, tooltip, transition, and notification providers", async () => {
+  it("wraps content in shared navigation, tooltip and transition providers", async () => {
     const tree = await RootLayout({ children: <p>Page content</p> });
     const html = renderToStaticMarkup(tree);
     expect(html).toContain('<html lang="en" class="font-plex-sans-class font-plex-mono-class font-newsreader-class h-full antialiased"');
     expect(html).toContain("VeilPass header");
     expect(html).toContain("Page content");
-    expect(html).toContain("bottom-right");
   });
 
   it("leaves the VeilPass navigation off the demo apps, which stand in for someone else's site", async () => {

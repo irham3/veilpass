@@ -5,7 +5,6 @@ import { headers } from "next/headers";
 import { RouteTransition } from "@/components/motion/route-transition";
 import { SiteAnalytics } from "@/components/site-analytics";
 import { SiteHeader } from "@/components/site-header";
-import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isDemoHost } from "@/lib/public-app-links";
 import { absoluteUrl, seoKeywords, siteConfig } from "@/lib/seo";
@@ -133,7 +132,6 @@ export default async function RootLayout({
           {onDemoHost ? null : <SiteHeader />}
           <RouteTransition>{children}</RouteTransition>
         </TooltipProvider>
-        <Toaster richColors position="bottom-right" />
         <SiteAnalytics />
       </body>
     </html>
