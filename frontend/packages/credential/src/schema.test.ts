@@ -37,6 +37,13 @@ describe("credential schemas", () => {
     expect(issuedCredentialSchema.safeParse(issuedCredential()).success).toBe(true);
   });
 
+  it("parses stored credentials saved before the wallet tag existed, and caps the tag length", () => {
+    const stored = { ...issuedCredential(), subjectSecret: field, credentialSalt: field, storedAt: "2026-09-22T00:00:00.000Z" };
+    expect(storedCredentialSchema.safeParse(stored).success).toBe(true);
+    expect(storedCredentialSchema.safeParse({ ...stored, walletTag: "G".repeat(40) }).success).toBe(true);
+    expect(storedCredentialSchema.safeParse({ ...stored, walletTag: "G".repeat(41) }).success).toBe(false);
+  });
+
   it("continues to reject unrelated credential fields", () => {
     expect(issuedCredentialSchema.safeParse({ ...issuedCredential(), unexpected: true }).success).toBe(false);
   });

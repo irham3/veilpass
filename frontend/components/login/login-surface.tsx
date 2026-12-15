@@ -12,7 +12,7 @@ import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } fr
 
 export function witnessFailureMessage(code: string): string {
   if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Freighter to create a new one.";
-  if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Re-enroll with Freighter to create a new one. Apps may then see you under a new private ID.";
+  if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Renew it with Freighter using the same wallet, and apps keep seeing the same private ID.";
   if (code === "GATE_MISMATCH") return "This login link names a gate that this deployment does not serve. Return to the app and try again.";
   if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Freighter before logging in.";
   if (code === "PROOF_INVALID") return "This browser credential failed issuer validation. Re-enroll with Freighter.";
@@ -27,6 +27,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   const [isProving, setIsProving] = useState(false);
   const [channelIssue, setChannelIssue] = useState<string | null>(null);
   const [credentialNeedsEnrollment, setCredentialNeedsEnrollment] = useState(false);
+  const [credentialExpired, setCredentialExpired] = useState(false);
   const [status, setStatus] = useState("Connecting to the app you came from");
   const provingRef = useRef(false);
 
@@ -72,6 +73,8 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       .then((value) => {
         if (!active) return;
         setCredential(value);
+        // Read the clock here, not in render. An expired credential would only get CREDENTIAL_EXPIRED from the witness service.
+        setCredentialExpired(value ? Date.parse(value.expiresAt) <= Date.now() : false);
       })
       .catch(() => {
         if (!active) return;
@@ -158,7 +161,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       </p>
 
       <div className="mt-8 rounded-xl border border-paper-50/12 bg-ink-900 p-4">
-        <p className="text-sm leading-6" role={channelIssue ? "alert" : "status"} aria-live="polite">{notEnrolled ? "This browser has not enrolled yet." : status}</p>
+        <p className="text-sm leading-6" role={channelIssue ? "alert" : "status"} aria-live="polite">{notEnrolled ? "This browser has not enrolled yet." : credentialExpired ? "This credential expired. Renew it with the same wallet and your private IDs stay the same." : status}</p>
       </div>
 
       {credentialLoading ? (
@@ -166,13 +169,13 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
           Checking this browser
           <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
         </Button>
-      ) : credential ? (
+      ) : credential && !credentialExpired ? (
         <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base disabled:opacity-80" size="lg" disabled={!challenge || isProving || Boolean(channelIssue)} aria-busy={buttonLoading} onClick={prove}>
           {credentialButtonLabel}
           {buttonLoading ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
         </Button>
       ) : (
-        <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base" size="lg" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>Enroll this browser</Button>
+        <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base" size="lg" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>{credentialExpired ? "Renew this browser" : "Enroll this browser"}</Button>
       )}
 
       {credentialNeedsEnrollment ? (
@@ -180,9 +183,9 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       ) : null}
 
       <p className="mt-4 text-sm leading-6 text-paper-200">
-        {credential
+        {credential && !credentialExpired
           ? "This browser creates the proof, which usually takes under a minute. Your secret stays here."
-          : "You only enroll once. Freighter asks you to connect and to sign a message, then you come back to this login."}
+          : "Enroll with Freighter: connect, sign a message, then come back to this login. A credential lasts 30 days. Renewing it with the same wallet keeps your private IDs."}
       </p>
     </main>
   );

@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
+const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
   const transaction = { toXDR: () => "unsigned-xdr" };
   const builder = {
     addOperation: vi.fn().mockReturnThis(),
@@ -27,6 +27,8 @@ const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransact
     changeTrust: vi.fn((value) => ({ type: "changeTrust", ...value })),
     loadCredential: vi.fn(),
     saveCredential: vi.fn(),
+    assertCredentialStorageWritable: vi.fn(),
+    requestPersistentStorage: vi.fn(),
     createCredentialSecrets: vi.fn(),
     replace: vi.fn(),
     server,
@@ -44,7 +46,7 @@ vi.mock("@stellar/stellar-sdk", () => ({
   TransactionBuilder: mockTransactionBuilder,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential }));
+vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets }));
 
 import { enrollmentButtonLabel, enrollmentIssueMessage, FREIGHTER_INSTALL_URL, isFreighterMissing } from "./enrollment-flow";
@@ -120,6 +122,8 @@ beforeEach(() => {
   mockTransactionBuilder.fromXDR.mockClear();
   loadCredential.mockReset().mockResolvedValue(null);
   saveCredential.mockReset().mockResolvedValue(undefined);
+  assertCredentialStorageWritable.mockReset().mockResolvedValue(undefined);
+  requestPersistentStorage.mockReset().mockResolvedValue(true);
   createCredentialSecrets.mockReset().mockResolvedValue({ subjectSecret: "secret", credentialSalt: "2".repeat(64), commitment: "1".repeat(64) });
   replace.mockReset();
 });
@@ -655,6 +659,126 @@ describe("enrollment interaction", () => {
       "/api/enrollment/issue",
     ]);
     expect(saveCredential).toHaveBeenCalledOnce();
+  });
+});
+
+describe("renewing a credential in the same browser", () => {
+  const sameTag = "GAAAAA…AAAWHF";
+  const storedCredential = (walletTag?: string) => ({ ...issuedCredential, subjectSecret: "kept-secret", credentialSalt: "8".repeat(64), storedAt: "2026-11-01T00:00:00.000Z", ...(walletTag ? { walletTag } : {}) });
+  function stubIssuer() {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ challengeId: "renew-challenge", message: "renew me", gateId: "premium-holder" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  function startEnrollment() {
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+  }
+
+  it("keeps the secret for the same wallet without asking, and never sends it or the tag", async () => {
+    loadCredential.mockResolvedValue(storedCredential(sameTag));
+    const fetchMock = stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith({ subjectSecret: "kept-secret" });
+    expect(screen.queryByRole("heading", { name: "Replace the credential in this browser?" })).not.toBeInTheDocument();
+    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ walletTag: sameTag }));
+    expect(Object.keys(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).sort()).toEqual(["address", "challengeId", "commitment", "gateId", "message", "signature"]);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(String(init?.body)).not.toContain("kept-secret");
+      expect(String(init?.body)).not.toContain(sameTag);
+    }
+  });
+
+  it("makes a new secret when the stored credential cannot be read", async () => {
+    loadCredential.mockRejectedValue(new Error("blocked"));
+    stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+  });
+
+  it("asks before a different wallet replaces the credential, and Cancel changes nothing", async () => {
+    loadCredential.mockResolvedValue(storedCredential("GBBBBB…BBBXYZ"));
+    stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "Replace the credential in this browser?" })).toBeInTheDocument();
+    expect(screen.getByText(/wallet GBBBBB…BBBXYZ\. Enrolling GAAAAA…AAAWHF replaces it/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(createCredentialSecrets).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("Enrollment cancelled. The credential in this browser is unchanged.")).toBeInTheDocument();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(saveCredential).not.toHaveBeenCalled();
+  });
+
+  it("makes a new secret when the user chooses to replace the credential with another wallet", async () => {
+    loadCredential.mockResolvedValue(storedCredential("GBBBBB…BBBXYZ"));
+    stubIssuer();
+    startEnrollment();
+    fireEvent.click(await screen.findByRole("button", { name: "Replace it" }));
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ subjectSecret: "secret", walletTag: sameTag }));
+  });
+
+  it("asks about a credential saved before wallet tags, and keeps the secret only for the same wallet", async () => {
+    loadCredential.mockResolvedValue(storedCredential());
+    stubIssuer();
+    startEnrollment();
+    expect(await screen.findByRole("heading", { name: "Is this the same wallet as before?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Same wallet, keep my ID" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith({ subjectSecret: "kept-secret" });
+    cleanup();
+
+    createCredentialSecrets.mockClear();
+    stubIssuer();
+    startEnrollment();
+    fireEvent.click(await screen.findByRole("button", { name: "Different wallet, new ID" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+  });
+});
+describe("checking browser storage before the wallet", () => {
+  it.each([
+    ["Connect Freighter and enroll", nativeRule],
+    ["Prepare demo wallet", creditRule],
+  ] as const)("stops before any wallet prompt when storage is unusable (%s)", async (buttonName, rule) => {
+    assertCredentialStorageWritable.mockRejectedValue(new Error("blocked"));
+    vi.stubGlobal("fetch", vi.fn());
+    render(<EnrollmentFlow assetRule={rule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: buttonName }));
+
+    expect(await screen.findByText(/Nothing was issued/)).toBeInTheDocument();
+    expect(isConnected).not.toHaveBeenCalled();
+    expect(requestAccess).not.toHaveBeenCalled();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("warns on completion when the browser may evict the credential", async () => {
+    requestPersistentStorage.mockResolvedValue(false);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ challengeId: "evict-challenge", message: "sign me", gateId: "premium-holder" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential }));
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+
+    expect(await screen.findByText(/may delete this credential if it runs low on space/)).toBeInTheDocument();
   });
 });
 

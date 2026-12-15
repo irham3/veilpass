@@ -27,7 +27,8 @@ export const issuedCredentialSchema = z.object({
   issuerPublicKey: z.string(),
   issuerSignature: z.string(),
 }).strict();
-// The subject secret and the salt never leave this browser.
-export const storedCredentialSchema = issuedCredentialSchema.extend({ subjectSecret: z.string(), credentialSalt: field, storedAt: z.string().datetime() }).strict();
+// The subject secret, the salt and the wallet tag never leave this browser.
+// walletTag is optional: credentials saved before renewal existed have none.
+export const storedCredentialSchema = issuedCredentialSchema.extend({ subjectSecret: z.string(), credentialSalt: field, storedAt: z.string().datetime(), walletTag: z.string().min(1).max(40).optional() }).strict();
 export type IssuedCredential = z.infer<typeof issuedCredentialSchema>;
 export type StoredCredential = z.infer<typeof storedCredentialSchema>;

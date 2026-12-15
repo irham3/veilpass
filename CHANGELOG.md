@@ -2,6 +2,15 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [Unreleased]
+
+### Changed
+
+- Enrolling again with the same wallet in the same browser keeps the private ID in every app. The browser reuses its stored secret with a new salt, so the issuer gets a new commitment and leaf while the ID stays the same. The browser remembers a short wallet label for this; it never leaves the browser.
+- Before a different wallet replaces the credential in this browser, enrollment asks first. A credential saved before this change has no wallet label, so enrollment asks once whether it is the same wallet.
+- Enrollment checks that this browser can store the credential, and asks it to keep the storage, before any Freighter prompt. A browser that cannot store it stops with nothing issued. When the browser does not promise to keep the storage, the completion screen says so.
+- The login window reports an expired credential as expired and offers to renew it, without a request to the witness service.
+
 ## [0.4.1] - 2026-12-15
 
 ### Added

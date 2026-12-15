@@ -15,7 +15,7 @@ vi.mock("@stellar/freighter-api", () => ({
   signTransaction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
-vi.mock("@/packages/credential/src/store", () => ({ loadCredential: async () => null, saveCredential: vi.fn() }));
+vi.mock("@/packages/credential/src/store", () => ({ loadCredential: async () => null, saveCredential: vi.fn(), assertCredentialStorageWritable: async () => undefined, requestPersistentStorage: async () => true }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets: vi.fn() }));
 
 import { EnrollmentFlow } from "./enrollment-flow";

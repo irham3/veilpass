@@ -163,14 +163,19 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
   }
 }
 
-/** Used at enrollment. Only the commitment leaves the browser; the secret and the salt stay in local storage. */
-export async function createCredentialSecrets(): Promise<{ subjectSecret: string; credentialSalt: string; commitment: string }> {
-  const secretBytes = crypto.getRandomValues(new Uint8Array(32));
-  const saltBytes = crypto.getRandomValues(new Uint8Array(32));
-  secretBytes[0] &= 0x1f;
-  saltBytes[0] &= 0x1f;
-  const subjectSecret = fieldHexFromBytes(secretBytes);
-  const credentialSalt = fieldHexFromBytes(saltBytes);
+function randomFieldHex(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  bytes[0] &= 0x1f;
+  return fieldHexFromBytes(bytes);
+}
+
+/**
+ * Used at enrollment. Only the commitment leaves the browser; the secret and the salt stay in local storage.
+ * A renewal passes the stored secret so the private IDs stay the same. The salt is always new, so the commitment and the leaf are too.
+ */
+export async function createCredentialSecrets(reuse?: { subjectSecret: string }): Promise<{ subjectSecret: string; credentialSalt: string; commitment: string }> {
+  const subjectSecret = reuse ? canonicalFieldHex(reuse.subjectSecret) : randomFieldHex();
+  const credentialSalt = randomFieldHex();
   const api = await Barretenberg.new({ skipSrsInit: true });
   try {
     return { subjectSecret, credentialSalt, commitment: await credentialCommitmentFor(api, subjectSecret, credentialSalt) };
