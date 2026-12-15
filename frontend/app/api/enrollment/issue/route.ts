@@ -41,10 +41,10 @@ export async function POST(request: NextRequest) {
   try { canonicalFieldHex(policy.credentialRoot); }
   catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   // Issuing publishes a root in a transaction the gate owner pays for, so the quota comes first.
-  let withinQuota;
-  try { withinQuota = await enrollmentQuota.reserve({ address: parsed.data.address, gateId: parsed.data.gateId }); }
+  let quotaDay;
+  try { quotaDay = await enrollmentQuota.reserve({ address: parsed.data.address, gateId: parsed.data.gateId }); }
   catch { return unavailable(id, "enrollment_quota"); }
-  if (!withinQuota) {
+  if (quotaDay === null) {
     // Many funded wallets can use up the gate limit. That caps the owner's spend, so operators need to see it happen.
     console.warn(JSON.stringify({ event: "enrollment_quota_reached", requestId: id, gateId: parsed.data.gateId }));
     return publicError("RATE_LIMITED", id, 429);
@@ -58,10 +58,16 @@ export async function POST(request: NextRequest) {
       credentialCommitment: parsed.data.commitment,
       expiresAt,
       expectedRoot: policy.credentialRoot,
+      readGateRoot: async () => (await getGatePolicy(parsed.data.gateId)).credentialRoot,
       publishRoot: async (newRoot, currentRoot) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, currentRoot, newRoot }),
     });
   } catch (error) {
     const stage = error instanceof CredentialTreeIssueError ? error.stage : "unknown";
+    if (error instanceof CredentialTreeIssueError && error.beforePublication) {
+      // Nothing reached the chain, so the visitor should not lose a daily enrollment for our failure.
+      await enrollmentQuota.release({ address: parsed.data.address, gateId: parsed.data.gateId, day: quotaDay })
+        .catch(() => console.error(JSON.stringify({ event: "enrollment_quota_release_failed", requestId: id })));
+    }
     return unavailable(id, `credential_tree.${stage}`);
   }
   let payload;

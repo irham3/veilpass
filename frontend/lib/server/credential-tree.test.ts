@@ -22,6 +22,25 @@ describe("credential Merkle tree", () => {
     expect(error.reason).toBe("database write failed");
   });
 
+  it("never marks a stage at or after publication as before publication", () => {
+    expect(new CredentialTreeIssueError("publish_contract_root").beforePublication).toBe(false);
+    expect(new CredentialTreeIssueError("persist_tree").beforePublication).toBe(false);
+  });
+
+  it("uses the root read inside the lock instead of the stale expectedRoot", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    const publishRoot = vi.fn(async () => undefined);
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0c".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), readGateRoot: async () => zero, publishRoot })).resolves.toMatchObject({ leafIndex: expect.any(Number) });
+    expect(publishRoot).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^[0-9a-f]{64}$/), zero);
+  });
+
+  it("reports a failing root reader as read_gate_root", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    const publishRoot = vi.fn(async () => undefined);
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0e".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, readGateRoot: async () => { throw new Error("rpc down"); }, publishRoot })).rejects.toMatchObject({ stage: "read_gate_root", beforePublication: true });
+    expect(publishRoot).not.toHaveBeenCalled();
+  });
+
   it("publishes a new root before committing an issued witness and refreshes old paths", async () => {
     const store = new InMemoryCredentialTreeStore();
     let root = zero;
@@ -67,8 +86,8 @@ describe("credential Merkle tree", () => {
 
   it("rejects stale roots and expired credentials before mutating the tree", async () => {
     const store = new InMemoryCredentialTreeStore();
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), publishRoot: async () => undefined })).rejects.toThrow("out of sync");
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: "2020-01-01T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined })).rejects.toThrow("future");
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), publishRoot: async () => undefined })).rejects.toMatchObject({ name: "CredentialTreeIssueError", stage: "load_tree", beforePublication: true });
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: "2020-01-01T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined })).rejects.toMatchObject({ stage: "build_witness", beforePublication: true, reason: expect.stringContaining("future") });
     await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: "09".padStart(64, "0"), expectedRoot: zero })).resolves.toBeNull();
 
     const valid = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0a".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, publishRoot: async () => undefined });

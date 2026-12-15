@@ -119,6 +119,23 @@ describe("PostgreSQL credential Merkle tree", () => {
     await expect(store.issue(issueInput)).rejects.toMatchObject({ stage: "rollback_contract_root" });
   });
 
+  it("reads the gate root while holding the lock", async () => {
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    const readGateRoot = vi.fn(async () => issueInput.expectedRoot);
+    await expect(store.issue({ ...issueInput, expectedRoot: "01".repeat(32), readGateRoot })).resolves.toMatchObject({ credentialRoot: `${"00".repeat(31)}01` });
+    expect(connectionUnsafe.mock.calls[0][0]).toContain("pg_advisory_lock");
+    expect(readGateRoot.mock.invocationCallOrder[0]).toBeGreaterThan(connectionUnsafe.mock.invocationCallOrder[0]);
+    expect(issueInput.publishRoot).toHaveBeenCalledExactlyOnceWith(`${"00".repeat(31)}01`, issueInput.expectedRoot);
+  });
+
+  it("reports a failing root reader as read_gate_root without publishing", async () => {
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    const readGateRoot = vi.fn(async () => { throw new Error("rpc down"); });
+    await expect(store.issue({ ...issueInput, readGateRoot })).rejects.toMatchObject({ name: "CredentialTreeIssueError", stage: "read_gate_root", beforePublication: true });
+    expect(issueInput.publishRoot).not.toHaveBeenCalled();
+    expect(connectionUnsafe.mock.calls.at(-1)?.[0]).toContain("pg_advisory_unlock");
+  });
+
   it("reports connection and lock failures while always releasing acquired connections", async () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     sql.reserve.mockRejectedValueOnce("offline");
