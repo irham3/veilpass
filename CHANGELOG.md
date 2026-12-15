@@ -11,6 +11,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - Enrollment checks that this browser can store the credential, and asks it to keep the storage, before any Freighter prompt. A browser that cannot store it stops with nothing issued. When the browser does not promise to keep the storage, the completion screen says so.
 - The login window reports an expired credential as expired and offers to renew it, without a request to the witness service.
 
+### Fixed
+
+- A login no longer fails when someone enrolls or a credential is revoked while the proof is being made. After proving, the login window asks for the witness again. If the gate root moved, it makes the proof once more with the new path before sending it to the app. If that second request fails, it sends the first proof and does not suggest enrolling again.
+
 ## [0.4.1] - 2026-12-15
 
 ### Added
