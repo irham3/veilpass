@@ -2,7 +2,7 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-15
 
 ### Added
 
