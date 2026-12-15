@@ -52,24 +52,28 @@ The full `ChallengeConsumeInput` fields are `challengeId`, `challengeHash`, `gat
 ```ts
 import { randomUUID } from "node:crypto";
 import { verifyVeilPassProof } from "@veilpass/server";
+// Not package exports: copy these three files from the host starter.
+import { getGatePolicy } from "./lib/policy.mjs";
+import { challengeStore } from "./lib/store.mjs";
+import { verifyProof } from "./lib/zk.mjs";
 
-// Obtain all three dependencies from trusted server-side services/config.
-const policy = await gatePolicyStore.get("premium-holder");
 const result = await verifyVeilPassProof({
   proofResult: requestBody,
   expectedOrigin: "https://app.example.com",
   expectedGateId: "premium-holder",
-  store: durableChallengeStore,
-  policy,
-  verifyProof: verifyWithPinnedNoirKey,
+  store: challengeStore,
+  policy: await getGatePolicy("premium-holder"),
+  verifyProof,
   requestId: randomUUID(),
 });
 
 // Return `result` with Cache-Control: no-store. Create your own session only
-// after `result.ok === true`; use result.expiresAt to bound its lifetime.
+// after `result.ok === true`. result.expiresAt is the proof expiry, about
+// five minutes after you issued the challenge. It is not the session end:
+// choose the session length yourself.
 ```
 
-This code is an API shape example. `gatePolicyStore`, `durableChallengeStore`, `verifyWithPinnedNoirKey`, request parsing, origin resolution, and HTTP response handling are intentionally host-owned integrations. Do not ship a permissive placeholder implementation for any of them.
+No package exports `getGatePolicy`, `challengeStore` or `verifyProof`. The [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) (`frontend/examples/host-starter`) has a working Postgres store in `lib/store.mjs`, a Soroban policy reader in `lib/policy.mjs` and a verifier pinned to the key in `lib/zk.mjs`; copy them and adapt. Request parsing, origin resolution and HTTP response handling stay host-owned. Do not ship a permissive placeholder implementation for any of them.
 
 ### Stellar network
 
@@ -110,7 +114,7 @@ The `ChallengeStore` interface intentionally contains only `consume`; challenge 
 
 If either the challenge or nullifier is already consumed, return `{ ok: false, error: "CHALLENGE_SPENT" }`. Return stable `VeilPassErrorCode` values for other expected rejections. Throw only for unexpected infrastructure failures; catch those at your route boundary, return a safe `SERVICE_UNAVAILABLE` response, and never leak database messages.
 
-The challenge route must issue 32 bytes of cryptographically secure random entropy, base64url-encode those raw bytes for the challenge response, and store only the protocol digest server-side. To match the current circuit, the public `challengeHash` is `fieldHexFromDigest(SHA256(base64urlDecode(challenge)))`; the helper maps the digest to the canonical 253-bit BN254 field representation. Do not hash the base64url text, compare the opaque challenge string as the field value, or invent a different encoding. The issuance and verification implementations must use compatible schema, encoding, gate, origin, and expiry rules. See the tested implementation in [`lib/server/challenge-store.ts`](https://github.com/irham3/veilpass/blob/master/frontend/lib/server/challenge-store.ts) and `packages/shared/src/field.ts`.
+The challenge route must issue 32 bytes of cryptographically secure random entropy, base64url-encode those raw bytes for the challenge response, and store only the protocol digest server-side. To match the current circuit, the public `challengeHash` is `fieldHexFromDigest(SHA256(base64urlDecode(challenge)))`; the helper maps the digest to the canonical 253-bit BN254 field representation. Do not hash the base64url text, compare the opaque challenge string as the field value, or invent a different encoding. The issuance and verification implementations must use compatible schema, encoding, gate, origin, and expiry rules. See lib/store.mjs in the [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) for a Postgres version that issues and consumes challenges, and packages/shared/src/field.ts for the field helpers.
 
 ## Verification key and public inputs
 
@@ -169,7 +173,7 @@ For the SDK to work, the host serves both endpoints on the same origin as the pa
 - Accept a strict JSON object with `gateId`; reject unknown fields and oversized bodies.
 - Resolve the host origin from trusted configuration/request validation and check an allowlist of exact HTTPS origins.
 - Check that the requested gate is enabled for this host.
-- Persist challenge digest, gate, origin, expiry, and unused state before returning `201` and `Cache-Control: no-store`.
+- Persist challenge digest, gate, origin, expiry, and unused state before returning `201` and `Cache-Control: no-store`. Use a five-minute expiry. The login popup refuses a challenge that stays valid for more than ten minutes.
 - Return `challengeId`, base64url `challenge`, `gateId`, `origin`, and ISO-8601 `expiresAt`.
 - Apply rate limits and anti-abuse controls.
 
