@@ -11,15 +11,15 @@ const fixture = {
   leaf_nonce: "0x04",
   merkle_path: Array.from({ length: 16 }, () => "0x00"),
   path_is_right: Array.from({ length: 16 }, () => false),
-  credential_root: "0x2d26eb53c6f8ce8083c60ba5a8135288478653f9396ba1d941d02060f3de3376",
+  credential_root: "0x305fe8195aee63e42d6e8915f2169b77aab13ef7cbd95e5fff950d3f0ce22387",
   gate_id_hash: "0x02",
   epoch: 3,
   normalized_origin_hash: "0x05",
   challenge_hash: "0x06",
   proof_expiry: 900,
   current_time: 800,
-  private_app_id: "0x0b43b49c6621ceea5d49c433ea712de1e8adaa80ef2778e005be35292853124b",
-  login_nullifier: "0x23e53b9ad76c09a88381d2d68e2c119dd14d228ce10f30f130101fa19781847c",
+  private_app_id: "0x0aa1203a0c77773b9119b1a8f59a3ed3ac9f165326cd04249277fc5ce00e8a1e",
+  login_nullifier: "0x1354d7f1cfd1c7a014549f7a2bf3f0d9ee214da18f934a3bc578e90cc6bf8b30",
   revocation_hash: "0x09",
 };
 
