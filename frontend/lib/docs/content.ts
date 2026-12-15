@@ -122,6 +122,38 @@ try {
   ]},
   server: { title: "Server verifier", intro: "Bind each challenge to the trusted deployment origin and gate, then consume challenge and nullifier in one atomic operation.", sections: [
     { heading: "Verify", body: "The verifier checks the strict schema, proof timestamps, trusted expected origin, expected gate, current active policy, epoch, root, proof expiry, and the cryptographic verifier callback. It delegates challenge digest comparison, challenge expiry/binding, one-time challenge consumption, and atomic nullifier uniqueness to your ChallengeStore.consume implementation. The policy, store, verifier callback, and request ID must all be server-owned dependencies.", code: server },
+    { heading: "Verification key", body: "Your server needs one file: veilpass_membership.vk, the UltraHonk verification key. A login service serves it at its /proof/ path. For Testnet that is https://login.veilpass.dev/proof/veilpass_membership.vk. Download it once, check its SHA-256 against verificationKeySha256 in manifest.json from the same folder, commit it next to your server code and load it from disk. Do not fetch it from the login origin on each request. Pin @aztec/bb.js to the exact barretenberg version in the manifest (5.0.0-nightly.20260522 at 0.4.0), with no ^ or ~ range, because the key and the library are released as a pair. When VeilPass publishes a new circuit, update the key, the manifest and the pin together; a mismatched key rejects every proof.", table: { head: ["File in /proof/", "Does your server use it", "What it is"], rows: [
+      ["veilpass_membership.vk", "Yes", "The verification key. Its SHA-256 must equal verificationKeySha256 in the manifest"],
+      ["manifest.json", "Once, to check the key", "The noir and barretenberg versions, circuitSha256 and verificationKeySha256"],
+      ["veilpass_membership.json", "No", "The compiled circuit the login page uses to build the proof in the browser"],
+    ] } },
+    { heading: "Public inputs", body: "Your verifyProof callback turns proofResult.publicInputs into the array the verifier expects. The order is fixed by the circuit, and each value is 0x followed by canonicalFieldHex(value). The gate and origin are hashed with the prefixes veilpass:gate: and veilpass:origin:. Epoch and the two times are u64 values, and the times are whole seconds. A wrong order, prefix or encoding makes every proof fail. lib/zk.mjs in the host starter does this in about 20 lines.", table: { head: ["#", "Value", "Comes from", "Encoding"], rows: [
+      ["1", "Credential root", "credentialRoot", "As is"],
+      ["2", "Gate hash", "gateId", "hashTextToFieldHex of veilpass:gate: followed by the gate ID"],
+      ["3", "Epoch", "epoch", "u64ToFieldHex"],
+      ["4", "Origin hash", "origin", "hashTextToFieldHex of veilpass:origin: followed by the normalized origin"],
+      ["5", "Challenge hash", "challengeHash", "As is"],
+      ["6", "Proof expiry", "proofExpiresAt", "u64ToFieldHex of the ISO time in whole seconds"],
+      ["7", "Proof creation", "proofCreatedAt", "u64ToFieldHex of the ISO time in whole seconds"],
+      ["8", "Private app ID", "privateAppId", "As is"],
+      ["9", "Login nullifier", "loginNullifier", "As is"],
+    ] }, code: `import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
+
+const seconds = (iso) => Math.floor(Date.parse(iso) / 1_000);
+const input = proofResult.publicInputs;
+const publicInputs = [
+  input.credentialRoot,
+  await hashTextToFieldHex("veilpass:gate:" + input.gateId),
+  u64ToFieldHex(input.epoch),
+  await hashTextToFieldHex("veilpass:origin:" + input.origin),
+  input.challengeHash,
+  u64ToFieldHex(seconds(input.proofExpiresAt)),
+  u64ToFieldHex(seconds(input.proofCreatedAt)),
+  input.privateAppId,
+  input.loginNullifier,
+].map((value) => "0x" + canonicalFieldHex(value));
+// proof bytes: Uint8Array.from(Buffer.from(proofResult.proof, "base64"))
+// then: new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey })`, language: "js" },
     { heading: "Response minimization", body: "Return the documented success object only. Error responses contain a safe public error code and request ID, never raw verifier diagnostics." },
     { heading: "Production adapter checklist", body: "Use a durable database shared by all host instances. Lock the challenge row, verify stored digest/origin/gate/expiry, insert a unique nullifier digest, and mark the challenge spent in one transaction. Resolve the active root and epoch from trusted chain state on every login and fail closed if unavailable. Revoking a credential changes the root, so a cached root keeps accepting revoked credentials. Pin the verification key to the exact circuit release. Add request size limits, rate limits, CSRF/origin controls, no-store responses, and a host-only session cookie. The proof expiry only limits when the proof can be submitted, so choose the session length yourself. A credential that is revoked or expires after login keeps working until its session ends: keep sessions short, hours rather than weeks, when revocation has to take effect quickly. The library does not implement those adapters for you." },
     { heading: "Order of checks", body: "The verifier stops at the first failure and returns that code, so the expensive proof check runs only after the cheap policy checks pass.", table: { head: ["Check", "Fails with"], rows: [["Strict ProofResult schema", "PROOF_INVALID"], ["Origin equals your trusted origin", "ORIGIN_MISMATCH"], ["Gate equals the expected gate", "GATE_MISMATCH"], ["proofCreatedAt at most 5 minutes ahead and 10 minutes old", "PROOF_INVALID"], ["proofExpiresAt is in the future", "CHALLENGE_EXPIRED"], ["policy.active", "CREDENTIAL_REVOKED"], ["Epoch equals policy.epoch", "STALE_EPOCH"], ["Credential root equals policy.credentialRoot", "PROOF_INVALID"], ["verifyProof callback", "PROOF_INVALID"], ["store.consume", "The code your store returns"]] } },

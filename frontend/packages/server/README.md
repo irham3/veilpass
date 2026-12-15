@@ -112,6 +112,54 @@ If either the challenge or nullifier is already consumed, return `{ ok: false, e
 
 The challenge route must issue 32 bytes of cryptographically secure random entropy, base64url-encode those raw bytes for the challenge response, and store only the protocol digest server-side. To match the current circuit, the public `challengeHash` is `fieldHexFromDigest(SHA256(base64urlDecode(challenge)))`; the helper maps the digest to the canonical 253-bit BN254 field representation. Do not hash the base64url text, compare the opaque challenge string as the field value, or invent a different encoding. The issuance and verification implementations must use compatible schema, encoding, gate, origin, and expiry rules. See the tested implementation in [`lib/server/challenge-store.ts`](https://github.com/irham3/veilpass/blob/master/frontend/lib/server/challenge-store.ts) and `packages/shared/src/field.ts`.
 
+## Verification key and public inputs
+
+Your server needs one file: `veilpass_membership.vk`, the UltraHonk verification key. A login service serves it at its `/proof/` path. For Testnet that is `https://login.veilpass.dev/proof/veilpass_membership.vk`, with `manifest.json` in the same folder. Download the key once, check its SHA-256 against `verificationKeySha256` in the manifest, commit it next to your server code and load it from disk. Do not fetch it from the login origin on each request.
+
+| File in `/proof/` | Does your server use it | What it is |
+| --- | --- | --- |
+| `veilpass_membership.vk` | Yes | The verification key. Its SHA-256 must equal `verificationKeySha256` in the manifest |
+| `manifest.json` | Once, to check the key | The `noir` and `barretenberg` versions, `circuitSha256` and `verificationKeySha256` |
+| `veilpass_membership.json` | No | The compiled circuit the login page uses to build the proof in the browser |
+
+Pin `@aztec/bb.js` to the exact `barretenberg` version in the manifest, `5.0.0-nightly.20260522` at 0.4.0, with no `^` or `~` range. The key and the library are released as a pair. When VeilPass publishes a new circuit, update the key, the manifest and the pin together; a mismatched key rejects every proof.
+
+Your `verifyProof` callback turns `proofResult.publicInputs` into the array the verifier expects. The order is fixed by the circuit, and each value is `0x` followed by `canonicalFieldHex(value)`. A wrong order, prefix or encoding makes every proof fail.
+
+| # | Value | Comes from | Encoding |
+| --- | --- | --- | --- |
+| 1 | Credential root | `credentialRoot` | As is |
+| 2 | Gate hash | `gateId` | `hashTextToFieldHex` of `veilpass:gate:` followed by the gate ID |
+| 3 | Epoch | `epoch` | `u64ToFieldHex` |
+| 4 | Origin hash | `origin` | `hashTextToFieldHex` of `veilpass:origin:` followed by the normalized origin |
+| 5 | Challenge hash | `challengeHash` | As is |
+| 6 | Proof expiry | `proofExpiresAt` | `u64ToFieldHex` of the ISO time in whole seconds |
+| 7 | Proof creation | `proofCreatedAt` | `u64ToFieldHex` of the ISO time in whole seconds |
+| 8 | Private app ID | `privateAppId` | As is |
+| 9 | Login nullifier | `loginNullifier` | As is |
+
+```js
+import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
+
+const seconds = (iso) => Math.floor(Date.parse(iso) / 1_000);
+const input = proofResult.publicInputs;
+const publicInputs = [
+  input.credentialRoot,
+  await hashTextToFieldHex("veilpass:gate:" + input.gateId),
+  u64ToFieldHex(input.epoch),
+  await hashTextToFieldHex("veilpass:origin:" + input.origin),
+  input.challengeHash,
+  u64ToFieldHex(seconds(input.proofExpiresAt)),
+  u64ToFieldHex(seconds(input.proofCreatedAt)),
+  input.privateAppId,
+  input.loginNullifier,
+].map((value) => "0x" + canonicalFieldHex(value));
+// proof bytes: Uint8Array.from(Buffer.from(proofResult.proof, "base64"))
+// then: new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey })
+```
+
+A working version is `lib/zk.mjs` in the host starter (`frontend/examples/host-starter`).
+
 ## HTTP boundary requirements
 
 For the SDK to work, the host serves both endpoints on the same origin as the page:
