@@ -1,6 +1,6 @@
 # Mainnet deployment runbook
 
-This runbook takes VeilPass from a merged 0.3.0 release to one working gate on Stellar Mainnet. The Mainnet release is a beta. It has not had a formal security audit.
+This runbook takes VeilPass from a merged release to one working gate on Stellar Mainnet. The Mainnet release is a beta. It has not had a formal security audit.
 
 Only the project owner runs steps that create keys, spend XLM or change Vercel. Testnet keeps its own login service, database and keys throughout.
 

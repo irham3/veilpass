@@ -2,7 +2,7 @@
 
 Browser SDK for starting an origin-scoped VeilPass login through a popup. It opens the configured hosted login page, checks the popup's exact origin/source/state, posts a one-time challenge to the integrating host's backend, and submits the returned proof to that backend for server-side verification.
 
-> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. The Mainnet release is a beta. It has not had a formal security audit. This README describes `0.3.x`, which cannot exchange payloads with `0.2.x`. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
+> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. The Mainnet release is a beta. It has not had a formal security audit. This README describes `0.4.x`, which cannot exchange payloads with `0.3.x` or earlier. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
 
 ## What this SDK does—and what the host must do
 
@@ -94,7 +94,7 @@ type VerifiedLogin = {
 };
 ```
 
-`privateAppId` is stable for the same enrolled credential, normalized host origin, and gate epoch; different origins receive different IDs. It is scoped pseudonymous identity, **not anonymity**, and may change after re-enrollment, epoch rotation, or policy changes.
+`privateAppId` is stable for one holder secret, normalized host origin and gate. It stays the same when the same wallet enrolls again in the same browser, including after the credential's 30 days or a gate epoch rotation. Different origins receive different IDs, and it changes with a different wallet, cleared site data or another browser or device. It is scoped pseudonymous identity, **not anonymity**.
 
 `expiresAt` is the proof expiry, not the end of the login. The host's `POST /api/verify` already set its own session by the time `login()` resolves, and the host chooses how long that session lasts.
 
@@ -127,7 +127,7 @@ The host does not receive the wallet address in the verification payload or succ
 
 ## Compatibility and support
 
-Only the documented constructor and method are public. The current `0.3.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
+Only the documented constructor and method are public. The current `0.4.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
 
 Read the [identity semantics](https://veilpass.dev/docs/identity), [error reference](https://veilpass.dev/docs/errors), and [threat model](https://veilpass.dev/docs/threat-model). Open implementation issues at [GitHub](https://github.com/irham3/veilpass/issues); report vulnerabilities privately to the repository owner.
 

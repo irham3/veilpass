@@ -194,7 +194,7 @@ For the SDK to work, the host serves both endpoints on the same origin as the pa
 - Return the safe `VerifyResult` union with `Cache-Control: no-store`.
 - On success only, create your own opaque server session and set a host-only `Secure`, `HttpOnly`, `SameSite=Lax` cookie. The proof's `expiresAt` only limits when the proof can be submitted; choose the session length yourself. A credential that is revoked or expires after login keeps working until that session ends, so keep sessions short when revocation has to take effect quickly.
 
-The current `0.3.x` browser SDK calls exactly `/api/challenges` and `/api/verify`; those paths are not configurable.
+The current `0.4.x` browser SDK calls exactly `/api/challenges` and `/api/verify`; those paths are not configurable.
 
 ## Error results
 

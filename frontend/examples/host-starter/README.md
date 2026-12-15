@@ -1,6 +1,6 @@
 # VeilPass host starter
 
-A small, working host for [VeilPass](https://veilpass.dev) on Stellar Testnet or Mainnet. It is the part your app has to provide: a challenge route, a proof-verification route, and a session. About 200 lines, Express and Postgres.
+A small, working host for [VeilPass](https://veilpass.dev) on Stellar Testnet or Mainnet. It is the part your app has to provide: a challenge route, a proof-verification route, and a session. About 400 lines of JavaScript, Express and Postgres.
 
 Your app learns that the user passed the gate and gets an ID scoped to your origin. It never receives the wallet address.
 
@@ -19,7 +19,7 @@ npm start
 
 `--wait` returns once Postgres reports healthy. With your own Postgres, `npm run db:init` also retries for about 15 seconds. The compose database listens on 127.0.0.1 only and uses fixed local credentials: do not reuse them anywhere else. `npm start` stops at once and lists every missing or invalid setting by name.
 
-Open http://localhost:3000. If you have not enrolled yet, use the Enroll link on that page: it needs Freighter on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
+Open http://localhost:3000. The server listens on `PORT` (default 3000); if you change it, change `HOST_ORIGIN` to match, because challenges are bound to that exact origin. If you have not enrolled yet, use the Enroll link on that page: it needs Freighter on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
 
 Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 
@@ -71,4 +71,4 @@ This is a starting point, not a hardened service.
 
 ## What was tested
 
-Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. On 13 December 2026 the starter, installed with the published 0.3.0 packages and a local Postgres, completed a browser login against the live Testnet login service; a throwaway test key signed in place of Freighter. A login with the Freighter extension and a login against a deployed Mainnet gate were not part of either check.
+Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. On 13 December 2026 the starter, installed with the published 0.4.x packages and a local Postgres, completed a browser login against the live Testnet login service; a throwaway test key signed in place of Freighter. A login with the Freighter extension and a login against a deployed Mainnet gate were not part of either check.

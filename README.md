@@ -163,14 +163,14 @@ flowchart LR
 | Host app (each allowed host origin) | `POST` | `/api/verify` | Host-owned route consumes the challenge and returns the minimized verifier result |
 | Host app (example adapter) | `GET` | `/api/session` | Reads that host's opaque HTTP-only session after its verifier route creates one |
 | Host app (example adapter) | `DELETE` | `/api/session` | Signs the visitor out of that host |
-| VeilPass login service | `POST` | `/api/credentials/witness` | Refreshes a signed credential's Merkle path at the current contract root |
+| VeilPass login service | `POST` | `/api/credentials/witness` | Refreshes a signed credential's Merkle path at the current contract root. Answers 400 `CREDENTIAL_EXPIRED` once the credential's own lifetime has ended, and 503 `SERVICE_UNAVAILABLE` when a dependency is down or an enrollment holds the gate lock |
 | VeilPass login service | `POST` | `/api/proof/simulate` | Non-production compatibility fixture; the verifier never accepts it |
 | VeilPass login service | `POST` | `/api/enrollment/eligibility` | Enrollment preflight against the configured Testnet eligibility rule |
 | VeilPass login service | `POST` | `/api/enrollment/challenge` | Checks eligibility and creates the Freighter enrollment challenge |
 | VeilPass login service | `POST` | `/api/enrollment/issue` | Verifies the signature and issues a credential/root update |
 | VeilPass login service | `POST` | `/api/demo-asset/challenge` | Creates an origin- and wallet-bound proof request for the fixed Testnet fixture |
 | VeilPass login service | `POST` | `/api/demo-asset/issue` | Verifies the Freighter signature and issues the fixed fixture once per wallet |
-| VeilPass login service | `GET` | `/api/health` | Reports redacted runtime-configuration readiness |
+| VeilPass login service | `GET` | `/api/health` | Reports redacted runtime-configuration readiness. A request with `Authorization: Bearer <VEILPASS_HEALTH_TOKEN>` also gets a `trees` array with `gateId`, `inSync` and `pending` per gate; that detail never changes the status code |
 
 The table lists this repository's demo/login service routes, not a backend automatically supplied by the npm SDK. The browser SDK makes same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`; every third-party host app must implement those routes, durable atomic challenge/nullifier storage, chain/policy reads, a pinned cryptographic verifier, rate/body limits, and its own session boundary. See [Quickstart](https://veilpass.dev/docs/quickstart), [server integration](https://veilpass.dev/docs/server), and the [package READMEs](frontend/packages/). The [host starter](frontend/examples/host-starter/README.md) is a working Express and Postgres version of all of it.
 
@@ -180,7 +180,7 @@ The host's `/api/verify` receives proof bytes and public inputs (including the c
 
 The following packages are the public integration surface currently published on npm. Each package-level README is included in its tarball and rendered on its npm page:
 
-The current published version is `0.3.0` for all three packages. It cannot exchange payloads with `0.2.x`. The [release verification](frontend/docs/evidence/release-v0.3.0-verification-2026-12-13.md) records the tagged source, npm provenance, clean import check, and GitHub archive checksums.
+The current published version is `0.4.2` for all three packages ([release notes](https://github.com/irham3/veilpass/releases/tag/v0.4.2)). It cannot exchange payloads with `0.3.x` or earlier. The [release verification for 0.3.0](frontend/docs/evidence/release-v0.3.0-verification-2026-12-13.md) records the tagged source, npm provenance, clean import check, and GitHub archive checksums.
 
 | Package | Responsibility | Documentation |
 | --- | --- | --- |
@@ -265,9 +265,14 @@ VEILPASS_ASSET_ISSUER=
 VEILPASS_MIN_BALANCE=1
 # Optional Testnet-only global safety cap; defaults to 100 claims per rolling 24 hours.
 VEILPASS_DEMO_ASSET_DAILY_LIMIT=100
+# Optional enrollment caps per UTC day; defaults shown.
+VEILPASS_ENROLLMENT_WALLET_DAILY_LIMIT=3
+VEILPASS_ENROLLMENT_GATE_DAILY_LIMIT=200
 VEILPASS_SIMULATOR_KEY=
 VEILPASS_ISSUER_SECRET=
 VEILPASS_GATE_OWNER_SECRET=
+# Optional. Bearer token that adds per-gate tree detail to /api/health.
+VEILPASS_HEALTH_TOKEN=
 VEILPASS_FIXTURE_CREDENTIAL=
 DATABASE_URL=
 ```
@@ -314,13 +319,13 @@ npm run contract:test
 npm run contract:smoke
 ```
 
-`contracts/veilpass-gate/scripts/gate.sh` runs `smoke`, `deploy`, `create` and `extend` against a network you name with `--network testnet` or `--network mainnet`. Mainnet also needs `--rpc-url`, and asks for confirmation before it spends XLM. It signs with a Stellar CLI identity and refuses a raw secret key.
+`contracts/veilpass-gate/scripts/gate.sh` runs `smoke`, `deploy`, `create` and `extend` against a network you name with `--network testnet` or `--network mainnet`. Mainnet also needs `--rpc-url`, and `deploy` and `create` need `--policy-hash` (64 lowercase hex characters; `deploy` checks it before it spends XLM). It asks for confirmation before it spends XLM. It signs with a Stellar CLI identity and refuses a raw secret key.
 
 ```sh
 ./contracts/veilpass-gate/scripts/gate.sh deploy --network testnet --source <stellar-cli-identity>
 ```
 
-An enrollment extends the gate and the contract to 60 days when fewer than 30 days remain. Run `gate.sh extend` every month so that a quiet gate does not expire. The current Testnet contract predates this and uses 7 days.
+An enrollment extends the gate and the contract to 60 days when fewer than 30 days remain. Run `gate.sh extend` every month so that a quiet gate does not expire.
 
 Deployment evidence lives in [frontend/docs/evidence/contract.md](frontend/docs/evidence/contract.md).
 
@@ -420,7 +425,7 @@ Expected current results:
 | TypeScript | Pass |
 | Vitest | Run `npm test` for the current count; see the dated test report for verified results. |
 | Noir fixture | Pinned circuit test, witness, UltraHonk proof, and verification pass |
-| Soroban Rust tests | 3 tests passing |
+| Soroban Rust tests | 14 tests passing |
 | Stellar Testnet smoke | Pass |
 | Playwright e2e | Run `npm run test:e2e` for the current count; see the dated test report for verified results. |
 | Axe accessibility checks | Included in `npm run test:a11y`; see the dated test report for verified results. |
