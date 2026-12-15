@@ -22,7 +22,6 @@ export type CredentialTreeIssueInput = {
   gateId: string;
   epoch: number;
   credentialCommitment: string;
-  credentialSalt: string;
   expiresAt: string;
   expectedRoot: string;
   /** Publish exactly this proposed root before the issuer makes it usable. */
@@ -55,7 +54,7 @@ export interface CredentialTreeStoreLike {
 }
 
 type NodeMap = Map<string, string>;
-type CredentialRecord = MerkleWitness & { credentialCommitment: string; credentialSalt: string; expiresAt: string; epoch: number };
+type CredentialRecord = MerkleWitness & { credentialCommitment: string; expiresAt: string; epoch: number };
 
 let pedersenPromise: Promise<BarretenbergSync> | undefined;
 async function getPedersen(): Promise<BarretenbergSync> {
@@ -185,7 +184,7 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
       await input.publishRoot(witness.credentialRoot, input.expectedRoot);
       await writeLeaf(nodes, leafIndex, leaf);
       this.nodesByGate.set(input.gateId, nodes);
-      const record: CredentialRecord = { ...witness, leafNonce, revocationHash, credentialCommitment: canonicalFieldHex(input.credentialCommitment), credentialSalt: canonicalFieldHex(input.credentialSalt), expiresAt: input.expiresAt, epoch: input.epoch };
+      const record: CredentialRecord = { ...witness, leafNonce, revocationHash, credentialCommitment: canonicalFieldHex(input.credentialCommitment), expiresAt: input.expiresAt, epoch: input.epoch };
       this.credentials.set(`${input.gateId}:${record.credentialCommitment}`, record);
       return record;
     });
@@ -265,8 +264,8 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
         await writeLeaf(nodes, leafIndex, leaf);
         await saveLeafPath(tx, input.gateId, nodes, leafIndex);
         await tx.unsafe(
-          "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, credential_salt, leaf_nonce, revocation_hash, leaf_index, credential_root) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-          [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), canonicalFieldHex(input.credentialSalt), leafNonce, revocationHash, leafIndex, witness.credentialRoot],
+          "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index, credential_root) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+          [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), leafNonce, revocationHash, leafIndex, witness.credentialRoot],
         );
       });
       return { ...witness, leafNonce, revocationHash };
@@ -318,8 +317,8 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
 
   async witnessForCredential({ gateId, credentialCommitment, expectedRoot }: { gateId: string; credentialCommitment: string; expectedRoot: string }): Promise<MerkleWitness | null> {
     const commitment = canonicalFieldHex(credentialCommitment);
-    const rows = await this.sql.unsafe<Array<{ commitment: string; epoch: number; expires_at: Date; credential_salt: string; leaf_nonce: string; revocation_hash: string; leaf_index: number }>>(
-      "select commitment, epoch, expires_at, credential_salt, leaf_nonce, revocation_hash, leaf_index from veilpass.credential_merkle_credentials where gate_id = $1 and commitment = $2",
+    const rows = await this.sql.unsafe<Array<{ commitment: string; epoch: number; expires_at: Date; leaf_nonce: string; revocation_hash: string; leaf_index: number }>>(
+      "select commitment, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index from veilpass.credential_merkle_credentials where gate_id = $1 and commitment = $2",
       [gateId, commitment],
     );
     const record = rows[0];

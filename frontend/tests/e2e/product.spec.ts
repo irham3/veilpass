@@ -279,9 +279,9 @@ test("browser enrollment creates a real local commitment with a simulated wallet
   await page.route("**/api/enrollment/eligibility", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ eligible: true }) }));
   await page.route("**/api/enrollment/challenge", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ challengeId: "11111111-1111-4111-8111-111111111111", gateId: "premium-holder", message: "VeilPass local browser test" }) }));
   await page.route("**/api/enrollment/issue", async (route) => {
-    const request = route.request().postDataJSON() as { commitment: string; credentialSalt: string };
+    const request = route.request().postDataJSON() as { commitment: string };
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
-      gateId: "premium-holder", epoch: 1, commitment: request.commitment, credentialSalt: request.credentialSalt,
+      gateId: "premium-holder", epoch: 1, commitment: request.commitment,
       credentialRoot: field, leafIndex: 0, leafNonce: field, merklePath: Array.from({ length: 16 }, () => field),
       pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: field,
       expiresAt: "2030-01-01T00:00:00.000Z", issuerPublicKey: "test-issuer", issuerSignature: "test-signature",

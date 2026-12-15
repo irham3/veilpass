@@ -9,7 +9,6 @@ function issuedCredential() {
     gateId: "premium-holder",
     epoch: 1,
     commitment: field,
-    credentialSalt: field,
     credentialRoot: field,
     leafNonce: field,
     merklePath: Array.from({ length: 16 }, () => field),
@@ -27,6 +26,7 @@ describe("credential schemas", () => {
       ...issuedCredential(),
       leafIndex: 7,
       subjectSecret: field,
+      credentialSalt: field,
       storedAt: "2026-09-22T00:00:00.000Z",
     });
 

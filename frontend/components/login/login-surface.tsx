@@ -103,7 +103,6 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
             gateId: credential.gateId,
             epoch: credential.epoch,
             commitment: credential.commitment,
-            credentialSalt: credential.credentialSalt,
             credentialRoot: credential.credentialRoot,
             leafNonce: credential.leafNonce,
             merklePath: credential.merklePath,
