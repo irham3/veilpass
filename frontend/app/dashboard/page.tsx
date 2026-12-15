@@ -88,7 +88,7 @@ export default async function DashboardPage() {
               </dl>
               <p className="mt-4 text-sm leading-6 text-paper-200">Routine login stays off-chain. Freighter is used only for these administrative writes, and no secret key is requested or stored.</p>
             </section>
-            <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={defaultGateId} owner={gate?.owner} epoch={gate?.epoch} />
+            <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={defaultGateId} owner={gate?.owner} epoch={gate?.epoch} root={gate?.root} />
           </div>
         </Reveal>
       </main>

@@ -26,7 +26,7 @@ pub struct CredentialRevoked { #[topic] pub gate_id: String, pub revocation_hash
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
-pub enum Error { GateExists = 1, GateMissing = 2, NotOwner = 3, StaleEpoch = 4 }
+pub enum Error { GateExists = 1, GateMissing = 2, NotOwner = 3, StaleEpoch = 4, StaleRoot = 5, EpochOverflow = 6 }
 
 #[contract]
 pub struct VeilPassGate;
@@ -45,11 +45,12 @@ impl VeilPassGate {
         Ok(state)
     }
 
-    pub fn update_root(env: Env, owner: Address, gate_id: String, expected_epoch: u32, new_root: BytesN<32>) -> Result<GateState, Error> {
+    pub fn update_root(env: Env, owner: Address, gate_id: String, expected_epoch: u32, expected_root: BytesN<32>, new_root: BytesN<32>) -> Result<GateState, Error> {
         let key = DataKey::Gate(gate_id.clone());
         let mut state: GateState = env.storage().persistent().get(&key).ok_or(Error::GateMissing)?;
         authorize(&owner, &state)?;
         if state.epoch != expected_epoch { return Err(Error::StaleEpoch); }
+        if state.credential_root != expected_root { return Err(Error::StaleRoot); }
         state.credential_root = new_root.clone(); state.updated_at = env.ledger().timestamp();
         env.storage().persistent().set(&key, &state); env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         extend_instance(&env);
@@ -57,11 +58,12 @@ impl VeilPassGate {
         Ok(state)
     }
 
-    pub fn rotate_epoch(env: Env, owner: Address, gate_id: String, new_root: BytesN<32>) -> Result<GateState, Error> {
+    pub fn rotate_epoch(env: Env, owner: Address, gate_id: String, expected_epoch: u32, new_root: BytesN<32>) -> Result<GateState, Error> {
         let key = DataKey::Gate(gate_id.clone());
         let mut state: GateState = env.storage().persistent().get(&key).ok_or(Error::GateMissing)?;
         authorize(&owner, &state)?;
-        state.epoch = state.epoch.checked_add(1).ok_or(Error::StaleEpoch)?; state.credential_root = new_root.clone(); state.updated_at = env.ledger().timestamp();
+        if state.epoch != expected_epoch { return Err(Error::StaleEpoch); }
+        state.epoch = state.epoch.checked_add(1).ok_or(Error::EpochOverflow)?; state.credential_root = new_root.clone(); state.updated_at = env.ledger().timestamp();
         env.storage().persistent().set(&key, &state); env.storage().persistent().extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
         extend_instance(&env);
         EpochRotated { gate_id, credential_root: new_root, epoch: state.epoch }.publish(&env);

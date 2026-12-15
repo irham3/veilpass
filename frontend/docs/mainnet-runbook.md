@@ -13,7 +13,7 @@ Only the project owner runs steps that create keys, spend XLM or change Vercel. 
 | App B origin | `https://app-b-mainnet.veilpass.dev` |
 | Gate ID | `premium-holder` |
 | Gate rule | At least 1 XLM |
-| Contract WASM SHA-256 | `23e49258964d58d7c09e55c1c617d431fd32170f0ebb0d06a606ccc44d594ddf` |
+| Contract WASM SHA-256 | `f8b13295d1f5c91558127d4cf2bf1d8dad52976b9f6627b534f6440763104740` |
 
 Run contract commands from the repository root and npm commands from `frontend/`. Set your Soroban RPC provider's URL first:
 

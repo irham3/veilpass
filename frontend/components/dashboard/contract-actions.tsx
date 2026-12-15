@@ -11,12 +11,12 @@ import { stellarNetwork } from "@/lib/stellar/network";
 import { Client } from "@/packages/contract-bindings/src";
 
 type Operation = "create" | "update" | "rotate";
-type FieldName = "gateId" | "policyHash" | "value" | "epoch";
+type FieldName = "gateId" | "policyHash" | "value" | "epoch" | "expectedRoot";
 type Status = { tone: "idle" | "pending" | "success" | "error"; text: string };
 
 const operations: ReadonlyArray<{ id: Operation; tab: string; effect: string; valueLabel: string; action: string }> = [
-  { id: "update", tab: "Update root", effect: "Publishes a new credential root. The contract refuses it if the epoch has moved on.", valueLabel: "New credential root", action: "Publish root" },
-  { id: "rotate", tab: "Rotate epoch", effect: "Advances the epoch. Every credential from the current epoch stops working until its holder enrolls again.", valueLabel: "New credential root", action: "Rotate epoch" },
+  { id: "update", tab: "Update root", effect: "Publishes a new credential root. The contract refuses it if the epoch or the current root has moved on.", valueLabel: "New credential root", action: "Publish root" },
+  { id: "rotate", tab: "Rotate epoch", effect: "Advances the epoch. Every credential from the current epoch stops working until its holder enrolls again. The contract refuses it if the epoch has already moved on.", valueLabel: "New credential root", action: "Rotate epoch" },
   { id: "create", tab: "Create gate", effect: "Registers a new gate owned by the connected wallet.", valueLabel: "Credential root", action: "Create gate" },
 ];
 
@@ -24,12 +24,13 @@ const HEX_32 = /^[a-f0-9]{64}$/i;
 const toHex = (input: string) => input.trim().replace(/^0x/i, "");
 const dotTone = { idle: "bg-ink-400", pending: "bg-paper-100", success: "bg-signal-400", error: "bg-alert-400" } as const;
 
-function validate(operation: Operation, form: { gateId: string; policyHash: string; value: string; epoch: string }) {
+function validate(operation: Operation, form: { gateId: string; policyHash: string; value: string; epoch: string; expectedRoot: string }) {
   const errors: Partial<Record<FieldName, string>> = {};
   if (!form.gateId.trim() || form.gateId.length > 128) errors.gateId = "Enter a valid gate ID (1–128 characters)";
   if (operation === "create" && !HEX_32.test(toHex(form.policyHash))) errors.policyHash = "Enter exactly 32 bytes as 64 hex characters";
   if (!HEX_32.test(toHex(form.value))) errors.value = "Enter exactly 32 bytes as 64 hex characters";
-  if (operation === "update" && (!/^[1-9]\d*$/.test(form.epoch) || !Number.isSafeInteger(Number(form.epoch)))) errors.epoch = "Enter the gate's current epoch as a positive integer";
+  if (operation === "update" && !HEX_32.test(toHex(form.expectedRoot))) errors.expectedRoot = "Enter exactly 32 bytes as 64 hex characters";
+  if ((operation === "update" || operation === "rotate") && (!/^[1-9]\d*$/.test(form.epoch) || !Number.isSafeInteger(Number(form.epoch)))) errors.epoch = "Enter the gate's current epoch as a positive integer";
   return errors;
 }
 
@@ -44,12 +45,13 @@ function Field({ id, label, hint, error, value, onChange, mono = false }: { id: 
   );
 }
 
-export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGateId, owner, epoch: liveEpoch }: { contractId: string; rpcUrl: string; configured: boolean; gateId: string; owner?: string; epoch?: number }) {
+export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGateId, owner, epoch: liveEpoch, root: liveRoot }: { contractId: string; rpcUrl: string; configured: boolean; gateId: string; owner?: string; epoch?: number; root?: string }) {
   const [operation, setOperation] = useState<Operation>("update");
   const [gateId, setGateId] = useState(liveGateId);
   const [policyHash, setPolicyHash] = useState("");
   const [value, setValue] = useState("");
   const [epoch, setEpoch] = useState(liveEpoch ? String(liveEpoch) : "");
+  const [expectedRoot, setExpectedRoot] = useState(liveRoot ?? "");
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [status, setStatus] = useState<Status>({ tone: "idle", text: configured ? `Ready for a Stellar ${stellarNetwork.label} transaction` : "Add the public contract environment values to enable writes" });
   const [txHash, setTxHash] = useState("");
@@ -65,7 +67,7 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const found = validate(operation, { gateId, policyHash, value, epoch });
+    const found = validate(operation, { gateId, policyHash, value, epoch, expectedRoot });
     setErrors(found);
     if (Object.keys(found).length > 0) { setStatus({ tone: "error", text: "Fix the highlighted fields before signing" }); return; }
     try {
@@ -81,11 +83,11 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
       const bytes = Buffer.from(toHex(value), "hex");
       const base = { owner: access.address, gate_id: id };
       const assembled = operation === "create" ? await client.create_gate({ ...base, policy_hash: Buffer.from(toHex(policyHash), "hex"), root: bytes })
-        : operation === "update" ? await client.update_root({ ...base, expected_epoch: Number(epoch), new_root: bytes })
-        : await client.rotate_epoch({ ...base, new_root: bytes });
+        : operation === "update" ? await client.update_root({ ...base, expected_epoch: Number(epoch), expected_root: Buffer.from(toHex(expectedRoot), "hex"), new_root: bytes })
+        : await client.rotate_epoch({ ...base, expected_epoch: Number(epoch), new_root: bytes });
       progress("Awaiting Freighter approval");
       const sent = await assembled.signAndSend();
-      if (sent.result.isErr()) throw new Error(`The contract rejected this ${stellarNetwork.label} transaction. Check the gate ID, owner and epoch.`);
+      if (sent.result.isErr()) throw new Error(`The contract rejected this ${stellarNetwork.label} transaction. Check the gate ID, owner, epoch and current root.`);
       const submittedHash = sent.sendTransactionResponse?.hash ?? "";
       if (!submittedHash) throw new Error("The transaction result had no hash; check its status before retrying");
       setTxHash(submittedHash); setStatus({ tone: "success", text: `Confirmed on Stellar ${stellarNetwork.label}` });
@@ -107,7 +109,8 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
               <Field id="gate-id" label="Gate ID" value={gateId} onChange={setGateId} error={errors.gateId} />
               {item.id === "create" ? <Field id="policy-hash" label="Policy hash" hint="64 hex characters" value={policyHash} onChange={setPolicyHash} error={errors.policyHash} mono /> : null}
               <Field id="hex-value" label={item.valueLabel} hint="64 hex characters" value={value} onChange={setValue} error={errors.value} mono />
-              {item.id === "update" ? <Field id="epoch" label="Current epoch" hint={liveEpoch ? `${liveGateId} is at epoch ${liveEpoch}` : "The live epoch could not be read"} value={epoch} onChange={setEpoch} error={errors.epoch} /> : null}
+              {item.id === "update" ? <Field id="expected-root" label="Current credential root" hint={liveRoot ? "Read live from the gate. Edit it only if you know the root has changed." : "The live root could not be read"} value={expectedRoot} onChange={setExpectedRoot} error={errors.expectedRoot} mono /> : null}
+              {item.id === "update" || item.id === "rotate" ? <Field id="epoch" label="Current epoch" hint={liveEpoch ? `${liveGateId} is at epoch ${liveEpoch}` : "The live epoch could not be read"} value={epoch} onChange={setEpoch} error={errors.epoch} /> : null}
               <Button type="submit" size="lg" disabled={!configured || pending} className="w-full sm:w-auto sm:px-5">
                 {pending ? "Working…" : `${item.action} with Freighter`}
               </Button>
