@@ -2,6 +2,13 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [Unreleased]
+
+### Error codes
+
+- `verifyVeilPassProof` returns `CHALLENGE_EXPIRED` when the proof's lifetime has ended. It returned `CREDENTIAL_EXPIRED`, which told people to enroll again for a problem that a new login fixes. The proof always expires with the host's challenge, and the circuit enforces the credential's own expiry, so the verifier no longer returns `CREDENTIAL_EXPIRED`. If your host matches on that code, match `CHALLENGE_EXPIRED` instead.
+- In the hosted login, a credential past its own expiry is reported as `CREDENTIAL_EXPIRED` (it was `CREDENTIAL_REVOKED` with Postgres and a 503 with the in-memory store), a gate outside `VEILPASS_GATE_IDS` as `GATE_MISMATCH` (it was `PROOF_INVALID`), and a missing or malformed `VEILPASS_HOST_ORIGIN` or `VEILPASS_LOGIN_ORIGIN` as `SERVICE_UNAVAILABLE` with a `trusted_origin_misconfigured` log line (it was `ORIGIN_MISMATCH`).
+
 ## [0.3.0] - 2026-12-13
 
 ### Privacy fix (breaking)

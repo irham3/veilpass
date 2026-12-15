@@ -6,7 +6,7 @@ import { z } from "zod";
 import { issuedCredentialCanonical } from "@/lib/server/credential-issuance";
 import { credentialTreeStore, durableCredentialTreeStoreConfigured } from "@/lib/server/credential-tree";
 import { getGatePolicy, isAllowedGate } from "@/lib/server/gate-policy";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
@@ -18,15 +18,18 @@ export async function POST(request: NextRequest) {
   const id = requestId();
   if (process.env.NODE_ENV === "production" && !durableCredentialTreeStoreConfigured) return publicError("SERVICE_UNAVAILABLE", id, 503);
   try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); }
-  catch { return publicError("ORIGIN_MISMATCH", id, 403); }
+  catch (error) { return originFailure(error, id); }
   const parsed = schema.safeParse(await readJsonLimited(request, 64_000).catch(() => null));
-  if (!parsed.success || !isAllowedGate(parsed.data.credential.gateId)) return publicError("PROOF_INVALID", id, 400);
+  if (!parsed.success) return publicError("PROOF_INVALID", id, 400);
+  if (!isAllowedGate(parsed.data.credential.gateId)) return publicError("GATE_MISMATCH", id, 400);
   const credential = parsed.data.credential;
   const issuerSecret = process.env.VEILPASS_ISSUER_SECRET;
   if (!issuerSecret) return publicError("SERVICE_UNAVAILABLE", id, 503);
   let issuer: Keypair;
   try { issuer = Keypair.fromSecret(issuerSecret); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   if (credential.issuerPublicKey !== issuer.publicKey() || !issuer.verify(createHash("sha256").update(issuedCredentialCanonical(credential)).digest(), Buffer.from(credential.issuerSignature, "base64"))) return publicError("PROOF_INVALID", id, 400);
+  // The issuer signed expiresAt, so it can be trusted here. Checking first also spares a chain read.
+  if (Date.parse(credential.expiresAt) <= Date.now()) return publicError("CREDENTIAL_EXPIRED", id, 400);
   let policy;
   try { policy = await getGatePolicy(credential.gateId); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   if (!policy.active || policy.epoch !== credential.epoch) return publicError("STALE_EPOCH", id, 400);

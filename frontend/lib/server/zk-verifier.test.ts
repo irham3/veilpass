@@ -81,7 +81,7 @@ describe("pinned Noir verifier", () => {
       await expect(verify()).resolves.toMatchObject({ ok: true, eligible: true, privateAppId });
       await expect(verify()).resolves.toMatchObject({ ok: false, error: "CHALLENGE_SPENT" });
       await expect(verify({ expectedOrigin: "http://app-b.localhost:3000" })).resolves.toMatchObject({ ok: false, error: "ORIGIN_MISMATCH" });
-      await expect(verify({ now: () => now + 121_000 })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_EXPIRED" });
+      await expect(verify({ now: () => now + 121_000 })).resolves.toMatchObject({ ok: false, error: "CHALLENGE_EXPIRED" });
     } finally {
       await api.destroy();
     }

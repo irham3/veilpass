@@ -37,7 +37,7 @@ describe("verifyVeilPassProof", () => {
     await expect(verifyVeilPassProof(args)).resolves.toMatchObject({ ok: false, error: "ORIGIN_MISMATCH" });
     await expect(verifyVeilPassProof({ ...args, expectedOrigin: "https://app.example", policy: { ...args.policy, epoch: 2 } })).resolves.toMatchObject({ ok: false, error: "STALE_EPOCH" });
     await expect(verifyVeilPassProof({ ...args, expectedOrigin: "https://app.example", policy: { ...args.policy, active: false } })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_REVOKED" });
-    await expect(verifyVeilPassProof({ ...args, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofCreatedAt: "2026-08-02T08:59:00.000Z" } }, expectedOrigin: "https://app.example", now: () => Date.parse("2026-08-02T09:00:00.000Z") })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_EXPIRED" });
+    await expect(verifyVeilPassProof({ ...args, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofCreatedAt: "2026-08-02T08:59:00.000Z" } }, expectedOrigin: "https://app.example", now: () => Date.parse("2026-08-02T09:00:00.000Z") })).resolves.toMatchObject({ ok: false, error: "CHALLENGE_EXPIRED" });
     await expect(verifyVeilPassProof({ ...args, expectedOrigin: "https://app.example" })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
   });
 
@@ -51,7 +51,7 @@ describe("verifyVeilPassProof", () => {
     await expect(verifyVeilPassProof({ ...common, proofResult: { ...base, publicInputs: { ...base.publicInputs, gateId: "other" } } })).resolves.toMatchObject({ ok: false, error: "GATE_MISMATCH" });
     await expect(verifyVeilPassProof({ ...common, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofCreatedAt: "not-a-date" } } })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
     await expect(verifyVeilPassProof({ ...common, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofCreatedAt: "2026-08-02T08:06:00.001Z" } } })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
-    await expect(verifyVeilPassProof({ ...common, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofExpiresAt: "2026-08-02T07:59:00.000Z" } } })).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_EXPIRED" });
+    await expect(verifyVeilPassProof({ ...common, proofResult: { ...base, publicInputs: { ...base.publicInputs, proofExpiresAt: "2026-08-02T07:59:00.000Z" } } })).resolves.toMatchObject({ ok: false, error: "CHALLENGE_EXPIRED" });
     await expect(verifyVeilPassProof({ ...common, proofResult: base, policy: { ...common.policy, credentialRoot: "different" } })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
     await expect(verifyVeilPassProof({ ...common, proofResult: base, verifyProof: () => false })).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
     const consumed = { consume: async () => ({ ok: false as const, error: "CHALLENGE_EXPIRED" as const }) };

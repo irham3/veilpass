@@ -210,7 +210,7 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
   async witnessForCredential({ gateId, credentialCommitment, expectedRoot }: { gateId: string; credentialCommitment: string; expectedRoot: string }): Promise<MerkleWitness | null> {
     const record = this.credentials.get(`${gateId}:${canonicalFieldHex(credentialCommitment)}`);
     const nodes = this.nodesByGate.get(gateId);
-    if (!record || !nodes) return null;
+    if (!record || !nodes || Date.parse(record.expiresAt) <= Date.now()) return null;
     const leaf = await credentialLeaf({ credentialCommitment: record.credentialCommitment, gateIdHash: await deterministicGateIdHash(gateId), epoch: record.epoch, credentialExpirySeconds: expirySeconds(record.expiresAt), leafNonce: record.leafNonce, revocationHash: record.revocationHash });
     const witness = await merkleWitnessForLeaf(nodes, record.leafIndex, leaf);
     if (witness.credentialRoot !== canonicalFieldHex(expectedRoot)) return null;

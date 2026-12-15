@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { issue, durable } = vi.hoisted(() => ({ issue: vi.fn(), durable: { value: true } }));
 
@@ -35,6 +35,8 @@ describe("POST /api/challenges integration boundary", () => {
     });
   });
 
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
   it("issues a challenge only after origin and gate validation", async () => {
     const response = await POST(request({ gateId: "premium-holder" }));
 
@@ -53,6 +55,16 @@ describe("POST /api/challenges integration boundary", () => {
     expect(response.status).toBe(403);
     expect(issue).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({ ok: false, error: "ORIGIN_MISMATCH" });
+  });
+
+  it("reports a malformed trusted-origin setting as unavailable, not as an origin mismatch", async () => {
+    vi.stubEnv("VEILPASS_HOST_ORIGIN", "not-an-origin");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const response = await POST(request({ gateId: "premium-holder" }));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+    expect(log).toHaveBeenCalledOnce();
+    expect(issue).not.toHaveBeenCalled();
   });
 
   it.each([

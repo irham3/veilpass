@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { demoAssetClaimStore, durableDemoAssetClaimStoreConfigured } from "@/lib/server/demo-asset-claim-store";
 import { getDemoAssetConfig, issueDemoAsset } from "@/lib/server/demo-asset-issuer";
-import { resolveTrustedOrigin } from "@/lib/server/request-origin";
+import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { publicError, requestId } from "@/lib/server/responses";
 import { checkWalletEligibility } from "@/lib/stellar/eligibility";
@@ -23,8 +23,8 @@ export async function POST(request: NextRequest) {
   if (process.env.NODE_ENV === "production" && !durableDemoAssetClaimStoreConfigured) return publicError("SERVICE_UNAVAILABLE", id, 503);
   try {
     resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") });
-  } catch {
-    return publicError("ORIGIN_MISMATCH", id, 403);
+  } catch (error) {
+    return originFailure(error, id);
   }
 
   const parsed = schema.safeParse(await readJsonLimited(request, 8_192).catch(() => null));

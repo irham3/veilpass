@@ -52,7 +52,9 @@ describe("enrollment preflight routes", () => {
     expect((await challenge(request("challenge", { address, gateId: "premium-holder" }, "https://evil.example"))).status).toBe(403);
     expect((await challenge(request("challenge", { address: "invalid", gateId: "premium-holder" }))).status).toBe(400);
     vi.stubEnv("VEILPASS_GATE_IDS", "another-gate");
-    expect((await challenge(request("challenge", { address, gateId: "premium-holder" }))).status).toBe(400);
+    const unknownGate = await challenge(request("challenge", { address, gateId: "premium-holder" }));
+    expect(unknownGate.status).toBe(400);
+    await expect(unknownGate.json()).resolves.toMatchObject({ error: "GATE_MISMATCH" });
     const oversized = new NextRequest(origin + "/api/enrollment/challenge", { method: "POST", headers: { origin, "content-type": "application/json", "content-length": "4097" }, body: JSON.stringify({ address, gateId: "premium-holder" }) });
     expect((await challenge(oversized)).status).toBe(400);
     expect(mocks.checkEligibility).not.toHaveBeenCalled();

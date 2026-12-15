@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { resolveTrustedOrigin } from "./request-origin";
+import { TrustedOriginConfigError, originFailure, resolveTrustedOrigin } from "./request-origin";
 
 describe("resolveTrustedOrigin", () => {
   it("uses deployment configuration and requires the request Origin to match", () => {
@@ -21,5 +21,18 @@ describe("resolveTrustedOrigin", () => {
 
   it("requires an Origin header for configured deployments", () => {
     expect(() => resolveTrustedOrigin({ configuredOrigin: "https://app.example", requestUrl: "http://internal:3000/api", originHeader: null })).toThrow("origin mismatch");
+  });
+
+  it("reports a malformed or missing deployment setting as a configuration error, not a mismatch", () => {
+    expect(() => resolveTrustedOrigin({ configuredOrigin: "app.example", requestUrl: "https://app.example/api", originHeader: "https://app.example" })).toThrow(TrustedOriginConfigError);
+    expect(() => resolveTrustedOrigin({ requestUrl: "https://app.example/api", originHeader: "https://app.example" })).toThrow(TrustedOriginConfigError);
+  });
+
+  it("maps a configuration error to 503 and everything else to 403", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((originFailure(new TrustedOriginConfigError("bad"), "req-1")).status).toBe(503);
+    expect(log).toHaveBeenCalledOnce();
+    expect((originFailure(new Error("Request origin mismatch"), "req-2")).status).toBe(403);
+    log.mockRestore();
   });
 });

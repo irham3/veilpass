@@ -12,6 +12,8 @@ import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } fr
 
 export function witnessFailureMessage(code: string): string {
   if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Freighter to create a new one.";
+  if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Re-enroll with Freighter to create a new one. Apps may then see you under a new private ID.";
+  if (code === "GATE_MISMATCH") return "This login link names a gate that this deployment does not serve. Return to the app and try again.";
   if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Freighter before logging in.";
   if (code === "PROOF_INVALID") return "This browser credential failed issuer validation. Re-enroll with Freighter.";
   return "The credential witness service is unavailable. Retry after the operator checks the live gate configuration.";
@@ -116,7 +118,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       const witnessBody = await witnessResponse.json().catch(() => null);
       if (!witnessResponse.ok) {
         const code = typeof witnessBody?.error === "string" ? witnessBody.error : "SERVICE_UNAVAILABLE";
-        setCredentialNeedsEnrollment(["CREDENTIAL_REVOKED", "STALE_EPOCH", "PROOF_INVALID"].includes(code));
+        setCredentialNeedsEnrollment(["CREDENTIAL_REVOKED", "CREDENTIAL_EXPIRED", "STALE_EPOCH", "PROOF_INVALID"].includes(code));
         throw new Error(witnessFailureMessage(code));
       }
       setCredentialNeedsEnrollment(false);
