@@ -27,7 +27,7 @@ export class VeilPassError extends Error {
 
 function requireOrigin(value: string, what: string): string {
   try { return normalizeOrigin(value); }
-  catch (error) { throw new VeilPassError("INVALID_OPTIONS", `${what} is not usable: ${error instanceof Error ? error.message : "invalid origin"}`, { cause: error }); }
+  catch (error) { throw new VeilPassError("INVALID_OPTIONS", `${what} is not a valid origin.`, { cause: error }); }
 }
 
 function requireTimeout(timeoutMs: number): void {

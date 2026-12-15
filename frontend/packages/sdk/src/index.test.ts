@@ -45,6 +45,16 @@ afterEach(() => {
 });
 
 describe("VeilPass browser login", () => {
+  it("rejects unusable options before opening a window", async () => {
+    const open = vi.spyOn(window, "open");
+    expect(() => new VeilPass({ loginOrigin: "not a url" })).toThrow(expect.objectContaining({ code: "INVALID_OPTIONS" }));
+    const client = new VeilPass({ loginOrigin: "https://login.example" });
+    for (const timeoutMs of [1.5, 0, 2_147_483_648]) {
+      await expect(client.login({ gateId: "premium-holder", timeoutMs })).rejects.toMatchObject({ code: "INVALID_OPTIONS" });
+    }
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("reports a blocked popup without making a network request", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -343,6 +353,28 @@ describe("VeilPass login failure handling", () => {
     const error = await login.outcome;
     expect(error).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringContaining("HTTP 502") });
     expect((error as VeilPassError).cause).toBeDefined();
+  });
+
+  it("reports a non-OK verify reply with an undocumented JSON body as SERVICE_UNAVAILABLE", async () => {
+    const login = startLogin(vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "Internal error" }), { status: 500 })));
+    login.ready();
+    await vi.waitFor(() => expect(login.popup.postMessage).toHaveBeenCalled());
+    login.sendProof();
+    const error = await login.outcome;
+    expect(error).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringContaining("HTTP 500") });
+    expect((error as VeilPassError).cause).toEqual({ message: "Internal error" });
+  });
+
+  it("reports an OK verify reply that is not a verified login as SERVICE_UNAVAILABLE", async () => {
+    const login = startLogin(vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 })));
+    login.ready();
+    await vi.waitFor(() => expect(login.popup.postMessage).toHaveBeenCalled());
+    login.sendProof();
+    await expect(login.outcome).resolves.toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringContaining("HTTP 200") });
   });
 
   it("refuses a second login while one is open and allows another once it ends", async () => {
