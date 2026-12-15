@@ -137,3 +137,68 @@ fn derives_the_same_values_as_the_browser() {
     assert_eq(private_app_id_for(1, 2, 5), 0x0aa1203a0c77773b9119b1a8f59a3ed3ac9f165326cd04249277fc5ce00e8a1e);
     assert_eq(login_nullifier_for(1, 6, 5), 0x1354d7f1cfd1c7a014549f7a2bf3f0d9ee214da18f934a3bc578e90cc6bf8b30);
 }
+
+// Root of the fixture credential in leaf 0 of an otherwise empty tree: subject 1, salt 7, gate 2,
+// epoch 3, expiry 1000, nonce 4, revocation hash 9. Every negative test below calls `main` with this
+// witness and changes exactly one input, so a failure can only come from the constraint it names.
+fn fixture_root() -> Field {
+    let mut root = std::hash::pedersen_hash([credential_commitment_for(1, 7), 2, 3, 1000, 4, 9]);
+    for _ in 0..16 { root = h2(root, 0); }
+    root
+}
+
+// Positive control. If this fails, the fixture is wrong and every negative test below proves nothing.
+#[test]
+fn accepts_the_fixture_witness() {
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 3, 5, 6, 900, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_proof_that_outlives_its_credential() {
+    // proof_expiry 1_001 is after credential_expiry 1_000.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 3, 5, 6, 1_001, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_proof_that_is_already_expired() {
+    // proof_expiry 700 is before current_time 800.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 3, 5, 6, 700, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_wrong_login_nullifier() {
+    // The nullifier is bound to the subject, the challenge and the origin. This one is for challenge 7, not 6.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 3, 5, 6, 900, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 7, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_private_app_id_from_another_origin() {
+    // The proof is for origin 5; the private app ID was derived for origin 6.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 3, 5, 6, 900, 800, private_app_id_for(1, 2, 6), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_wrong_epoch() {
+    // The leaf commits epoch 3. The public epoch is 4.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 2, 4, 5, 6, 900, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_wrong_gate_hash() {
+    // The leaf commits gate 2. The gate hash is 3, and the private app ID is derived for 3 so that
+    // only the Merkle root can fail.
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root(), 3, 3, 5, 6, 900, 800, private_app_id_for(1, 3, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_swapped_path_direction() {
+    // The credential is the left child at level 0. Marking it as the right child swaps the pair.
+    let mut sides = [false; 16];
+    sides[0] = true;
+    main(1, 7, 1_000, 4, [0; 16], sides, 9, fixture_root(), 2, 3, 5, 6, 900, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
+
+#[test(should_fail)]
+fn rejects_a_wrong_credential_root() {
+    main(1, 7, 1_000, 4, [0; 16], [false; 16], 9, fixture_root() + 1, 2, 3, 5, 6, 900, 800, private_app_id_for(1, 2, 5), login_nullifier_for(1, 6, 5));
+}
