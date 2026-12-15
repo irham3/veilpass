@@ -71,8 +71,10 @@ describe("POST /api/verify server session boundary", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const cookie = response.headers.get("set-cookie");
-    expect(cookie).toContain("vp_session=opaque-session-token");
+    expect(cookie).toContain("__Host-vp_session=opaque-session-token");
     expect(cookie).toContain("Secure");
+    expect(cookie).toContain("Path=/");
+    expect(cookie).not.toContain("Domain");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=lax");
     expect(createSession).toHaveBeenCalledOnce();

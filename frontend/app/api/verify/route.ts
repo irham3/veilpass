@@ -4,6 +4,7 @@ import { challengeStore, durableChallengeStoreConfigured } from "@/lib/server/ch
 import { getGatePolicy, isAllowedGate } from "@/lib/server/gate-policy";
 import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin";
 import { publicError, requestId } from "@/lib/server/responses";
+import { sessionCookieName, sessionCookieSecure } from "@/lib/server/session-cookie";
 import { sessionStore } from "@/lib/server/session-store";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { verifierGate } from "@/lib/server/verifier-gate";
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
       // The proof expiry only limits when the proof can be submitted; the demo host keeps its own session length.
       const expiresAtMs = Date.now() + DEMO_SESSION_MS;
       const token = await sessionStore.create({ privateAppId: result.privateAppId, gateId: result.gateId, expiresAtMs });
-      response.cookies.set("vp_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: Math.max(1, Math.floor((expiresAtMs - Date.now()) / 1000)) });
+      response.cookies.set(sessionCookieName(), token, { httpOnly: true, secure: sessionCookieSecure(), sameSite: "lax", path: "/", maxAge: Math.max(1, Math.floor((expiresAtMs - Date.now()) / 1000)) });
     }
     return response;
   } catch (error) {

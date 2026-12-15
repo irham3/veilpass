@@ -25,7 +25,10 @@ app.use(express.static(new URL("./public", import.meta.url).pathname));
 const noStore = (res) => res.set("Cache-Control", "no-store");
 // The SDK parses failures strictly: without requestId it reports SERVICE_UNAVAILABLE instead of the real code.
 const fail = (res, status, error, requestId = randomUUID()) => noStore(res).status(status).json({ ok: false, error, requestId });
-const cookieOptions = { httpOnly: true, sameSite: "lax", secure: hostOrigin.startsWith("https:") };
+// Browsers accept a `__Host-` cookie only with Secure, Path=/ and no Domain. Plain HTTP on localhost keeps the plain name.
+const secureCookie = hostOrigin.startsWith("https:");
+const SESSION_COOKIE = secureCookie ? "__Host-vp_session" : "vp_session";
+const cookieOptions = { httpOnly: true, sameSite: "lax", secure: secureCookie, path: "/" };
 
 // State-changing routes accept only the exact configured origin; never derive it from the payload.
 const requireHostOrigin = (req, res, next) => (req.get("origin") === hostOrigin ? next() : fail(res, 403, "ORIGIN_MISMATCH"));
@@ -61,14 +64,14 @@ app.post("/api/verify", async (req, res) => {
   }
   // The proof expiry only limits when the proof can be submitted. The session length is this host's choice.
   const expiresAtMs = Date.now() + sessionHours * 3_600_000;
-  res.cookie("vp_session", createSession({ privateAppId: result.privateAppId, gateId: result.gateId, expiresAtMs }), {
+  res.cookie(SESSION_COOKIE, createSession({ privateAppId: result.privateAppId, gateId: result.gateId, expiresAtMs }), {
     ...cookieOptions, maxAge: Math.max(1_000, expiresAtMs - Date.now()),
   });
   noStore(res).json(result);
 });
 
 app.get("/api/session", (req, res) => {
-  const cookie = /(?:^|;\s*)vp_session=([^;]+)/.exec(req.get("cookie") ?? "")?.[1];
+  const cookie = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`).exec(req.get("cookie") ?? "")?.[1];
   const session = readSession(cookie);
   if (!session) return noStore(res).status(401).json({ authenticated: false });
   noStore(res).json({ authenticated: true, privateAppId: session.privateAppId, gateId: session.gateId });
@@ -76,7 +79,7 @@ app.get("/api/session", (req, res) => {
 
 // Logout. The cookie is HttpOnly, so only the server can clear it. A copied cookie still works until it expires.
 app.delete("/api/session", (_req, res) => {
-  res.clearCookie("vp_session", cookieOptions);
+  res.clearCookie(SESSION_COOKIE, cookieOptions);
   noStore(res).status(204).end();
 });
 
