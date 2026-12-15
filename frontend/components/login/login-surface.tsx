@@ -3,12 +3,15 @@
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { credentialWitnessSchema, type StoredCredential } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
 import { proveMembership } from "@/packages/proof/src/noir";
 import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } from "@/packages/shared/src/contracts";
+
+type CredentialWitness = z.infer<typeof credentialWitnessSchema>;
 
 export function witnessFailureMessage(code: string): string {
   if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Freighter to create a new one.";
@@ -92,46 +95,67 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
     router.push(`/dashboard/enroll?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
+  /** Asks the server for the credential's Merkle path against the gate root as it is now. */
+  async function fetchWitness(source: StoredCredential): Promise<CredentialWitness> {
+    const response = await fetch("/api/credentials/witness", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        credential: {
+          gateId: source.gateId,
+          epoch: source.epoch,
+          commitment: source.commitment,
+          credentialRoot: source.credentialRoot,
+          leafNonce: source.leafNonce,
+          merklePath: source.merklePath,
+          pathIsRight: source.pathIsRight,
+          revocationHash: source.revocationHash,
+          expiresAt: source.expiresAt,
+          issuerPublicKey: source.issuerPublicKey,
+          issuerSignature: source.issuerSignature,
+        },
+      }),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      const code = typeof body?.error === "string" ? body.error : "SERVICE_UNAVAILABLE";
+      setCredentialNeedsEnrollment(["CREDENTIAL_REVOKED", "CREDENTIAL_EXPIRED", "STALE_EPOCH", "PROOF_INVALID"].includes(code));
+      throw new Error(witnessFailureMessage(code));
+    }
+    setCredentialNeedsEnrollment(false);
+    const witness = credentialWitnessSchema.safeParse(body);
+    if (!witness.success) throw new Error("The witness service returned an invalid response. Retry later.");
+    return witness.data;
+  }
+
   async function prove() {
     if (!challenge || !credential || !window.opener || provingRef.current) return;
     provingRef.current = true;
     setIsProving(true);
     try {
       setStatus("Checking that your credential is still valid");
-      const witnessResponse = await fetch("/api/credentials/witness", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          credential: {
-            gateId: credential.gateId,
-            epoch: credential.epoch,
-            commitment: credential.commitment,
-            credentialRoot: credential.credentialRoot,
-            leafNonce: credential.leafNonce,
-            merklePath: credential.merklePath,
-            pathIsRight: credential.pathIsRight,
-            revocationHash: credential.revocationHash,
-            expiresAt: credential.expiresAt,
-            issuerPublicKey: credential.issuerPublicKey,
-            issuerSignature: credential.issuerSignature,
-          },
-        }),
-      });
-      const witnessBody = await witnessResponse.json().catch(() => null);
-      if (!witnessResponse.ok) {
-        const code = typeof witnessBody?.error === "string" ? witnessBody.error : "SERVICE_UNAVAILABLE";
-        setCredentialNeedsEnrollment(["CREDENTIAL_REVOKED", "CREDENTIAL_EXPIRED", "STALE_EPOCH", "PROOF_INVALID"].includes(code));
-        throw new Error(witnessFailureMessage(code));
-      }
-      setCredentialNeedsEnrollment(false);
-      const witness = credentialWitnessSchema.safeParse(witnessBody);
-      if (!witness.success) throw new Error("The witness service returned an invalid response. Retry later.");
-      const freshCredential = { ...credential, ...witness.data };
+      const witness = await fetchWitness(credential);
+      const freshCredential = { ...credential, ...witness };
       await saveCredential(freshCredential);
       const payload = await proveMembership({ challenge, credential: freshCredential, onStatus: setStatus });
       const parsed = proofResultSchema.safeParse(payload);
       if (!parsed.success) throw new Error("Local proof had an invalid response shape");
-      window.opener.postMessage({ type: "veilpass:proof", state, payload: parsed.data }, hostOrigin);
+      let proofToSend = parsed.data;
+      // A failed re-check must not block the proof already made, nor offer re-enrollment, which would give the visitor a new private ID.
+      const latest = await fetchWitness(credential).catch(() => {
+        setCredentialNeedsEnrollment(false);
+        return null;
+      });
+      if (latest && latest.credentialRoot !== proofToSend.publicInputs.credentialRoot) {
+        // Someone enrolled or a credential was revoked while the proof was being made, so the host would reject this root.
+        setStatus("The gate changed while your proof was being made. Making it again with the latest data");
+        const refreshed = { ...credential, ...latest };
+        await saveCredential(refreshed);
+        const second = proofResultSchema.safeParse(await proveMembership({ challenge, credential: refreshed, onStatus: setStatus }));
+        if (!second.success) throw new Error("Local proof had an invalid response shape");
+        proofToSend = second.data;
+      }
+      window.opener.postMessage({ type: "veilpass:proof", state, payload: proofToSend }, hostOrigin);
       setStatus("Proof sent. This window closes when the app accepts it.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Local proof generation failed");

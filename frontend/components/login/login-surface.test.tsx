@@ -27,6 +27,36 @@ afterEach(() => {
   Object.defineProperty(window, "opener", { configurable: true, value: null });
 });
 
+const storedCredential = {
+  gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), credentialSalt: "2".repeat(64),
+  credentialRoot: "3".repeat(64), leafIndex: 0, leafNonce: "4".repeat(64), merklePath: Array(16).fill("5".repeat(64)),
+  pathIsRight: Array(16).fill(false), revocationHash: "6".repeat(64), expiresAt: "2030-01-01T00:00:00.000Z",
+  issuerPublicKey: "GISSUER", issuerSignature: "signature", subjectSecret: "private", storedAt: "2026-09-29T00:00:00.000Z",
+};
+const witnessA = { credentialRoot: "7".repeat(64), leafIndex: 1, leafNonce: "8".repeat(64), merklePath: Array(16).fill("9".repeat(64)), pathIsRight: Array(16).fill(true), revocationHash: "a".repeat(64) };
+const witnessB = { ...witnessA, credentialRoot: "b".repeat(64), leafIndex: 2 };
+const resultA = { challengeId: "challenge-1", proof: "proof-a", publicInputs: { gateId: "premium-holder", credentialRoot: witnessA.credentialRoot } };
+const resultB = { challengeId: "challenge-1", proof: "proof-b", publicInputs: { gateId: "premium-holder", credentialRoot: witnessB.credentialRoot } };
+
+/** Opens the popup with a stored credential, answers each witness request and proof in turn, and clicks Continue. A body with `error` answers as a failed request. */
+async function startProof(witnessAnswers: object[], proofs: object[]) {
+  const opener = { postMessage: vi.fn() };
+  Object.defineProperty(window, "opener", { configurable: true, value: opener });
+  loadCredential.mockResolvedValue(storedCredential);
+  const fetchMock = vi.fn();
+  for (const body of witnessAnswers) fetchMock.mockResolvedValueOnce({ ok: !("error" in body), json: async () => body });
+  for (const proof of proofs) proveMembership.mockResolvedValueOnce(proof);
+  vi.stubGlobal("fetch", fetchMock);
+  render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
+  await screen.findByText(/usually takes under a minute/);
+  window.dispatchEvent(new MessageEvent("message", {
+    origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
+    data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
+  }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  return { opener, fetchMock };
+}
+
 describe("hosted login witness recovery", () => {
   it("gives distinct recovery paths for stale or invalid local credentials and service outages", () => {
     expect(witnessFailureMessage("CREDENTIAL_REVOKED")).toContain("Re-enroll with Freighter");
@@ -85,31 +115,50 @@ describe("hosted login recovery action", () => {
     Object.defineProperty(window, "opener", { configurable: true, value: null });
   });
 
-  it("refreshes, saves, proves, and sends the exact verified result to its host", async () => {
-    const opener = { postMessage: vi.fn() };
-    Object.defineProperty(window, "opener", { configurable: true, value: opener });
-    const credential = {
-      gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), credentialSalt: "2".repeat(64),
-      credentialRoot: "3".repeat(64), leafIndex: 0, leafNonce: "4".repeat(64), merklePath: Array(16).fill("5".repeat(64)),
-      pathIsRight: Array(16).fill(false), revocationHash: "6".repeat(64), expiresAt: "2030-01-01T00:00:00.000Z",
-      issuerPublicKey: "GISSUER", issuerSignature: "signature", subjectSecret: "private", storedAt: "2026-09-29T00:00:00.000Z",
-    };
-    const witness = { credentialRoot: "7".repeat(64), leafIndex: 1, leafNonce: "8".repeat(64), merklePath: Array(16).fill("9".repeat(64)), pathIsRight: Array(16).fill(true), revocationHash: "a".repeat(64) };
-    const result = { challengeId: "challenge-1", proof: "proof", publicInputs: { gateId: "premium-holder" } };
-    loadCredential.mockResolvedValue(credential);
-    proveMembership.mockResolvedValue(result);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => witness }));
-    render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
-    await screen.findByText(/usually takes under a minute/);
-    window.dispatchEvent(new MessageEvent("message", {
-      origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
-      data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
-    }));
-    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: result }, "https://app-a.veilpass.dev"));
-    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ ...credential, ...witness }));
-    expect(proveMembership).toHaveBeenCalledWith(expect.objectContaining({ credential: expect.objectContaining(witness) }));
+  it("refreshes, saves, proves, and sends the first proof when the root did not move", async () => {
+    const { opener, fetchMock } = await startProof([witnessA], [resultA]);
+    await waitFor(() => expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: resultA }, "https://app-a.veilpass.dev"));
+    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ ...storedCredential, ...witnessA }));
+    expect(proveMembership).toHaveBeenCalledOnce();
+    expect(proveMembership).toHaveBeenCalledWith(expect.objectContaining({ credential: expect.objectContaining(witnessA) }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("status")).toHaveTextContent("Proof sent");
+  });
+
+  it("proves again once when the gate root moves while proving", async () => {
+    const { opener, fetchMock } = await startProof([witnessA, witnessB], [resultA, resultB]);
+    await waitFor(() => expect(opener.postMessage).toHaveBeenCalledOnce());
+    expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: resultB }, "https://app-a.veilpass.dev");
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).credential);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[0].credentialRoot).toBe("3".repeat(64));
+    expect(proveMembership).toHaveBeenCalledTimes(2);
+    expect(proveMembership.mock.calls[1][0].credential).toMatchObject({ credentialRoot: witnessB.credentialRoot });
+    expect(saveCredential).toHaveBeenLastCalledWith(expect.objectContaining({ ...storedCredential, ...witnessB }));
+    expect(screen.getByRole("status")).toHaveTextContent("Proof sent");
+  });
+
+  it("does not loop when the root moves again during the second proof", async () => {
+    const witnessC = { ...witnessB, credentialRoot: "c".repeat(64) };
+    const { opener, fetchMock } = await startProof([witnessA, witnessB, witnessC], [resultA, resultB]);
+    await waitFor(() => expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: resultB }, "https://app-a.veilpass.dev"));
+    expect(proveMembership).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing when the second proof has an invalid shape", async () => {
+    proofParse.mockImplementationOnce((data) => ({ success: true, data })).mockReturnValueOnce({ success: false, data: null } as never);
+    const { opener } = await startProof([witnessA, witnessB], [resultA, {}]);
+    expect(await screen.findByRole("status")).toHaveTextContent("Local proof had an invalid response shape");
+    expect(opener.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "veilpass:proof" }), expect.anything());
+  });
+
+  it("still sends the proof, without offering re-enrollment, when the re-check fails", async () => {
+    const { opener } = await startProof([witnessA, { error: "CREDENTIAL_REVOKED" }], [resultA]);
+    await waitFor(() => expect(opener.postMessage).toHaveBeenCalledWith({ type: "veilpass:proof", state: "state-1", payload: resultA }, "https://app-a.veilpass.dev"));
+    expect(proveMembership).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Re-enroll this browser" })).not.toBeInTheDocument();
   });
 
   it("offers renewal for an expired credential without asking the witness service", async () => {
@@ -182,7 +231,7 @@ describe("hosted login recovery action", () => {
 
     await waitFor(() => expect(proveMembership).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledOnce();
-    await act(async () => finishProof({ challengeId: "challenge-1", proof: "proof", publicInputs: {} }));
+    await act(async () => finishProof({ challengeId: "challenge-1", proof: "proof", publicInputs: { credentialRoot: "7".repeat(64) } }));
     expect(opener.postMessage.mock.calls.filter(([message]) => message.type === "veilpass:proof")).toHaveLength(1);
   });
 
