@@ -1,6 +1,6 @@
 {
   "noir": "1.0.0-beta.22",
   "barretenberg": "5.0.0-nightly.20260522",
-  "circuitSha256": "707ecb8b776136d91270de548294ce9b75ac51e6b345a69a5f7d067efe5d8b11",
+  "circuitSha256": "35847849236901f7e93bfe9eb279a387cac6cab6511ab689382e35c4510b3149",
   "verificationKeySha256": "81367cf58ac38c1c3d301b92fc3bfc7b42e260a9c3ef42c40b89dad19176928b"
 }
