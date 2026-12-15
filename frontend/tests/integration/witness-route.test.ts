@@ -13,7 +13,7 @@ import { issuedCredentialCanonical } from "@/lib/server/credential-issuance";
 const issuer = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 11));
 const field = "0".repeat(64);
 const unsigned = {
-  gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), credentialSalt: "2".repeat(64),
+  gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64),
   credentialRoot: field, leafIndex: 0, leafNonce: "3".repeat(64), merklePath: Array.from({ length: 16 }, () => field),
   pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: "4".repeat(64),
   expiresAt: "2099-01-01T00:00:00.000Z", issuerPublicKey: issuer.publicKey(),

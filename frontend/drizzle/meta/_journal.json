@@ -36,6 +36,13 @@
       "when": 1797120000000,
       "tag": "0004_enrollment_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797292800000,
+      "tag": "0005_drop_credential_salt",
+      "breakpoints": true
     }
   ]
 }

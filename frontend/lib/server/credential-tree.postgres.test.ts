@@ -22,7 +22,6 @@ const issueInput = {
   gateId: "premium-holder",
   epoch: 1,
   credentialCommitment: `${"00".repeat(31)}01`,
-  credentialSalt: `${"00".repeat(31)}02`,
   expiresAt: "2030-01-01T00:00:00.000Z",
   expectedRoot: "00".repeat(32),
   publishRoot: vi.fn(async () => undefined),
@@ -80,7 +79,7 @@ describe("PostgreSQL credential Merkle tree", () => {
 
     const [credentialInsert] = txUnsafe.mock.calls.at(-1)!;
     const values = txUnsafe.mock.calls.at(-1)![1] as unknown[];
-    const record = { commitment: values[0], epoch: values[2], expires_at: values[3], credential_salt: values[4], leaf_nonce: values[5], revocation_hash: values[6], leaf_index: values[7] };
+    const record = { commitment: values[0], epoch: values[2], expires_at: values[3], leaf_nonce: values[4], revocation_hash: values[5], leaf_index: values[6] };
     sql.unsafe.mockImplementation(async (query: string) => query.includes("select commitment") ? [record] : persistedNodes);
     await expect(store.witnessForCredential({ gateId: issueInput.gateId, credentialCommitment: issueInput.credentialCommitment, expectedRoot: witness.credentialRoot })).resolves.toMatchObject({
       credentialRoot: witness.credentialRoot,
@@ -97,9 +96,9 @@ describe("PostgreSQL credential Merkle tree", () => {
 
     sql.unsafe.mockResolvedValueOnce([]);
     await expect(store.witnessForCredential({ gateId: issueInput.gateId, credentialCommitment: issueInput.credentialCommitment, expectedRoot: issueInput.expectedRoot })).resolves.toBeNull();
-    sql.unsafe.mockResolvedValueOnce([{ commitment: issueInput.credentialCommitment, epoch: 1, expires_at: new Date(0), credential_salt: issueInput.credentialSalt, leaf_nonce: `${"00".repeat(31)}03`, revocation_hash: `${"00".repeat(31)}04`, leaf_index: 0 }]);
+    sql.unsafe.mockResolvedValueOnce([{ commitment: issueInput.credentialCommitment, epoch: 1, expires_at: new Date(0), leaf_nonce: `${"00".repeat(31)}03`, revocation_hash: `${"00".repeat(31)}04`, leaf_index: 0 }]);
     await expect(store.witnessForCredential({ gateId: issueInput.gateId, credentialCommitment: issueInput.credentialCommitment, expectedRoot: issueInput.expectedRoot })).resolves.toBeNull();
-    sql.unsafe.mockResolvedValueOnce([{ commitment: issueInput.credentialCommitment, epoch: 1, expires_at: new Date("2030-01-01"), credential_salt: issueInput.credentialSalt, leaf_nonce: `${"00".repeat(31)}03`, revocation_hash: `${"00".repeat(31)}04`, leaf_index: 0 }]).mockResolvedValueOnce([]);
+    sql.unsafe.mockResolvedValueOnce([{ commitment: issueInput.credentialCommitment, epoch: 1, expires_at: new Date("2030-01-01"), leaf_nonce: `${"00".repeat(31)}03`, revocation_hash: `${"00".repeat(31)}04`, leaf_index: 0 }]).mockResolvedValueOnce([]);
     await expect(store.witnessForCredential({ gateId: issueInput.gateId, credentialCommitment: issueInput.credentialCommitment, expectedRoot: `${"00".repeat(31)}02` })).resolves.toBeNull();
   });
 

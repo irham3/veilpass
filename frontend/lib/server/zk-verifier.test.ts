@@ -8,6 +8,7 @@ import { verifyVeilPassProof } from "@/packages/server/src/verifier";
 import { ChallengeStore } from "./challenge-store";
 import { fieldHexFromBytes, fieldHexToNoir, hashBytesToFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@/packages/shared/src/field";
 import { resolveVerifierCrsPath, verifyNoirMembershipProof } from "./zk-verifier";
+import { credentialCommitmentFor, loginNullifierFor, privateAppIdFor } from "@/packages/proof/src/noir";
 
 function fieldBytes(value: string): Uint8Array {
   return Uint8Array.from(value.match(/.{2}/g)!.map((part) => Number.parseInt(part, 16)));
@@ -41,15 +42,15 @@ describe("pinned Noir verifier", () => {
       const gateIdHash = await hashTextToFieldHex(`veilpass:gate:${gateId}`);
       const originHash = await hashTextToFieldHex(`veilpass:origin:${origin}`);
       const challengeHash = await hashBytesToFieldHex(rawChallenge);
-      const commitment = await hash([subjectSecret, credentialSalt]);
+      const commitment = await credentialCommitmentFor(api, subjectSecret, credentialSalt);
       const leafNonce = "04".padStart(64, "0");
       const revocationHash = "09".padStart(64, "0");
       const epoch = 1;
       const expiry = seconds(credentialExpiresAt);
       let root = await hash([commitment, gateIdHash, "01".padStart(64, "0"), fieldHexFromBytes(numberBytes(expiry)), leafNonce, revocationHash]);
       for (let index = 0; index < 16; index += 1) root = await hash([root, "00".repeat(32)]);
-      const privateAppId = await hash([subjectSecret, gateIdHash, originHash]);
-      const loginNullifier = await hash([Buffer.from("veilpass-nullifier").toString("hex").padStart(64, "0"), subjectSecret, challengeHash, originHash]);
+      const privateAppId = await privateAppIdFor(api, subjectSecret, gateIdHash, originHash);
+      const loginNullifier = await loginNullifierFor(api, subjectSecret, challengeHash, originHash);
       const noir = new Noir(circuit as never);
       await noir.init();
       const execution = await noir.execute({

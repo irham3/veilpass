@@ -29,7 +29,6 @@ describe("credential Merkle tree", () => {
       gateId: "premium-holder",
       epoch: 1,
       credentialCommitment: "01".padStart(64, "0"),
-      credentialSalt: "02".padStart(64, "0"),
       expiresAt: expiry,
       expectedRoot: root,
       publishRoot: async (next) => { root = next; },
@@ -42,7 +41,6 @@ describe("credential Merkle tree", () => {
       gateId: "premium-holder",
       epoch: 1,
       credentialCommitment: "03".padStart(64, "0"),
-      credentialSalt: "04".padStart(64, "0"),
       expiresAt: expiry,
       expectedRoot: root,
       publishRoot: async (next) => { root = next; },
@@ -60,7 +58,6 @@ describe("credential Merkle tree", () => {
       gateId: "premium-holder",
       epoch: 1,
       credentialCommitment: "05".padStart(64, "0"),
-      credentialSalt: "06".padStart(64, "0"),
       expiresAt: expiry,
       expectedRoot: zero,
       publishRoot: async () => { throw new Error("owner signature rejected"); },
@@ -70,11 +67,11 @@ describe("credential Merkle tree", () => {
 
   it("rejects stale roots and expired credentials before mutating the tree", async () => {
     const store = new InMemoryCredentialTreeStore();
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), credentialSalt: "08".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), publishRoot: async () => undefined })).rejects.toThrow("out of sync");
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), credentialSalt: "08".padStart(64, "0"), expiresAt: "2020-01-01T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined })).rejects.toThrow("future");
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), publishRoot: async () => undefined })).rejects.toThrow("out of sync");
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "07".padStart(64, "0"), expiresAt: "2020-01-01T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined })).rejects.toThrow("future");
     await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: "09".padStart(64, "0"), expectedRoot: zero })).resolves.toBeNull();
 
-    const valid = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0a".padStart(64, "0"), credentialSalt: "0b".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, publishRoot: async () => undefined });
+    const valid = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0a".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, publishRoot: async () => undefined });
     await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: "0a".padStart(64, "0"), expectedRoot: "01".repeat(32) })).resolves.toBeNull();
     expect(valid.credentialRoot).not.toBe("01".repeat(32));
   });
@@ -85,7 +82,7 @@ describe("credential Merkle tree", () => {
       vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
       const store = new InMemoryCredentialTreeStore();
       const commitment = "0c".padStart(64, "0");
-      const issued = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment, credentialSalt: "0d".padStart(64, "0"), expiresAt: "2026-12-02T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined });
+      const issued = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment, expiresAt: "2026-12-02T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined });
       vi.setSystemTime(new Date("2026-12-03T00:00:00.000Z"));
       await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: commitment, expectedRoot: issued.credentialRoot })).resolves.toBeNull();
     } finally {
@@ -105,7 +102,7 @@ describe("credential Merkle tree", () => {
       const store = new InMemoryCredentialTreeStore();
       let root = zero;
       const publishRoot = async (next: string) => { root = next; };
-      const issue = (commitment: string) => store.issue({ gateId: "gate", epoch: 1, credentialCommitment: commitment, credentialSalt: field(9), expiresAt: expiry, expectedRoot: root, publishRoot });
+      const issue = (commitment: string) => store.issue({ gateId: "gate", epoch: 1, credentialCommitment: commitment, expiresAt: expiry, expectedRoot: root, publishRoot });
       const revoked = await issue(field(1));
       await issue(field(2));
       return { store, revoked, root: () => root, publishRoot, revoke: () => store.revoke({ gateId: "gate", revocationHash: revoked.revocationHash, contractRoot: root, publishRoot }) };
@@ -121,7 +118,7 @@ describe("credential Merkle tree", () => {
       const rootAfterRevocation = tree.root();
       await expect(tree.revoke()).resolves.toBe("already_revoked");
       expect(tree.root()).toBe(rootAfterRevocation);
-      await tree.store.issue({ gateId: "gate", epoch: 1, credentialCommitment: field(3), credentialSalt: field(9), expiresAt: expiry, expectedRoot: tree.root(), publishRoot: tree.publishRoot });
+      await tree.store.issue({ gateId: "gate", epoch: 1, credentialCommitment: field(3), expiresAt: expiry, expectedRoot: tree.root(), publishRoot: tree.publishRoot });
       await expect(witness(field(1))).resolves.toBeNull();
     });
 

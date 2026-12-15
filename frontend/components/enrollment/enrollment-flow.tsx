@@ -191,7 +191,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     const issueResponse = await fetch("/api/enrollment/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, gateId: challenge.gateId, signature: signedMessageText(signed.signedMessage), commitment, credentialSalt }),
+      body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, gateId: challenge.gateId, signature: signedMessageText(signed.signedMessage), commitment }),
     });
     if (!issueResponse.ok) {
       const errorBody = await responseJson<ApiError>(issueResponse);
@@ -201,7 +201,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     if (!issued.success) throw new Error("Issuer returned an unexpected response shape. Try again in a moment.");
     setPhase("saving");
     setStatus("Credential issued. Saving it only in this browser.");
-    await saveCredential({ ...issued.data, subjectSecret, storedAt: new Date().toISOString() });
+    await saveCredential({ ...issued.data, subjectSecret, credentialSalt, storedAt: new Date().toISOString() });
     setComplete(true);
     setPhase("complete");
     if (returnTo) {

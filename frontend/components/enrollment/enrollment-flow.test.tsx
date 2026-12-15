@@ -87,7 +87,6 @@ const issuedCredential = {
   gateId: "premium-holder",
   epoch: 1,
   commitment: "1".repeat(64),
-  credentialSalt: "2".repeat(64),
   credentialRoot: "3".repeat(64),
   leafIndex: 0,
   leafNonce: "4".repeat(64),
@@ -273,8 +272,11 @@ describe("enrollment interaction", () => {
     expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({
       ...issuedCredential,
       subjectSecret: "secret",
+      credentialSalt: "2".repeat(64),
       storedAt: expect.any(String),
     }));
+    // The salt stays in this browser: the issuer only receives the commitment.
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).not.toHaveProperty("credentialSalt");
     expect(screen.getByRole("link", { name: "Continue to App A" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue to App B" })).toBeInTheDocument();
     expect(screen.getAllByText("Credential enrolled").length).toBeGreaterThan(0);

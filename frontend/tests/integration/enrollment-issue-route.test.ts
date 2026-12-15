@@ -62,7 +62,6 @@ function payload(keypair: Keypair, signature: Buffer) {
     gateId: "premium-holder",
     signature: signature.toString("base64"),
     commitment: "1".repeat(64),
-    credentialSalt: "2".repeat(64),
   };
 }
 
@@ -92,6 +91,15 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     expect(consume).toHaveBeenCalledOnce();
     expect(issueCredential).toHaveBeenCalledOnce();
     await expect(response.json()).resolves.toMatchObject({ gateId: "premium-holder", credential: "fixture" });
+  });
+
+  it("rejects a request that still sends the credential salt", async () => {
+    const wallet = Keypair.random();
+    const response = await POST(request({ ...payload(wallet, wallet.signMessage(message)), credentialSalt: "2".repeat(64) }));
+
+    expect(response.status).toBe(400);
+    expect(consume).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
   });
 
   it("rejects a raw Ed25519 signature without consuming the challenge", async () => {

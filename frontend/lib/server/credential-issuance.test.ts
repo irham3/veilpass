@@ -8,7 +8,6 @@ describe("buildIssuedCredentialPayload", () => {
       buildIssuedCredentialPayload({
         gateId: "premium-holder",
         commitment: "ab".repeat(32),
-        credentialSalt: "cd".repeat(32),
         witness: { credentialRoot: "ef".repeat(32), leafIndex: 7, leafNonce: "12".repeat(32), merklePath: Array.from({ length: 16 }, () => "00".repeat(32)), pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: "34".repeat(32) },
         issuerPublicKey: "GISSUER",
         policy: {
@@ -21,7 +20,6 @@ describe("buildIssuedCredentialPayload", () => {
       gateId: "premium-holder",
       epoch: 7,
       commitment: "ab".repeat(32),
-      credentialSalt: "cd".repeat(32),
       credentialRoot: "ef".repeat(32),
       leafIndex: 7,
       leafNonce: "12".repeat(32),
@@ -38,7 +36,6 @@ describe("buildIssuedCredentialPayload", () => {
       buildIssuedCredentialPayload({
         gateId: "premium-holder",
         commitment: "ab".repeat(32),
-        credentialSalt: "cd".repeat(32),
         witness: { credentialRoot: "ef".repeat(32), leafIndex: 7, leafNonce: "12".repeat(32), merklePath: Array.from({ length: 16 }, () => "00".repeat(32)), pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: "34".repeat(32) },
         issuerPublicKey: "GISSUER",
         policy: { active: false, epoch: 1 },
@@ -51,7 +48,6 @@ describe("buildIssuedCredentialPayload", () => {
     const payload = buildIssuedCredentialPayload({
       gateId: "premium-holder",
       commitment: "ab".repeat(32),
-      credentialSalt: "cd".repeat(32),
       witness: { credentialRoot: "ef".repeat(32), leafIndex: 7, leafNonce: "12".repeat(32), merklePath: Array.from({ length: 16 }, () => "00".repeat(32)), pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: "34".repeat(32) },
       issuerPublicKey: "GISSUER",
       policy: { active: true, epoch: 7 },
@@ -59,7 +55,7 @@ describe("buildIssuedCredentialPayload", () => {
     });
 
     expect(issuedCredentialCanonical(payload)).toBe(JSON.stringify([
-      "premium-holder", 7, "ab".repeat(32), "cd".repeat(32), "12".repeat(32), "34".repeat(32), "2026-09-01T00:00:00.000Z", "GISSUER",
+      "premium-holder", 7, "ab".repeat(32), "12".repeat(32), "34".repeat(32), "2026-09-01T00:00:00.000Z", "GISSUER",
     ]));
   });
 });

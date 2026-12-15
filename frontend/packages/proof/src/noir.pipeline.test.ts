@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Barretenberg } from "@aztec/bb.js";
 
 const mocks = vi.hoisted(() => {
-  const api = { pedersenHash: vi.fn(), destroy: vi.fn() };
+  const api = { poseidon2Hash: vi.fn(), destroy: vi.fn() };
   const noir = { init: vi.fn(), execute: vi.fn() };
   const backend = { generateProof: vi.fn() };
   return {
@@ -71,7 +71,7 @@ async function loadPipeline() {
 beforeEach(() => {
   vi.resetModules();
   mocks.api.destroy.mockReset().mockResolvedValue(undefined);
-  mocks.api.pedersenHash.mockReset().mockImplementation(async ({ inputs }: { inputs: Uint8Array[] }) => ({ hash: new Uint8Array(32).fill(inputs.length + 5) }));
+  mocks.api.poseidon2Hash.mockReset().mockImplementation(async ({ inputs }: { inputs: Uint8Array[] }) => ({ hash: new Uint8Array(32).fill((inputs[0][31] | 0x10) & 0x1f) }));
   mocks.noir.init.mockReset().mockResolvedValue(undefined);
   mocks.noir.execute.mockReset().mockResolvedValue({ witness: "fixture-witness" });
   mocks.backend.generateProof.mockReset().mockImplementation(async () => {
@@ -114,7 +114,7 @@ describe("browser Noir proving pipeline", () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response("missing", { status: 404 }));
     const { proveMembership } = await loadPipeline();
     await expect(proveMembership({ challenge, credential, _api: mockedApi })).rejects.toThrow("pinned VeilPass circuit artifact is unavailable");
-    expect(mocks.api.pedersenHash).not.toHaveBeenCalled();
+    expect(mocks.api.poseidon2Hash).not.toHaveBeenCalled();
     expect(mocks.backend.generateProof).not.toHaveBeenCalled();
   });
 
@@ -140,13 +140,14 @@ describe("browser Noir proving pipeline", () => {
   it("binds the nullifier to its domain, the challenge and the origin", async () => {
     const { proveMembership } = await loadPipeline();
     const { publicInputs } = await proveMembership({ challenge, credential, _api: mockedApi });
-    const hashed = mocks.api.pedersenHash.mock.calls.map(([{ inputs }]) => inputs.map((field: Uint8Array) => Buffer.from(field).toString("hex")));
+    const hashed = mocks.api.poseidon2Hash.mock.calls.map(([{ inputs }]) => inputs.map((field: Uint8Array) => Buffer.from(field).toString("hex")));
     expect(hashed[1]).toEqual([
       Buffer.from("veilpass-nullifier").toString("hex").padStart(64, "0"),
       credential.subjectSecret,
       publicInputs.challengeHash,
-      hashed[0][2],
+      hashed[0][3],
     ]);
+    expect(hashed[0][0]).toBe(Buffer.from("veilpass-app-id").toString("hex").padStart(64, "0"));
   });
 
   it.each([

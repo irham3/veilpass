@@ -15,7 +15,6 @@ export const issuedCredentialSchema = z.object({
   gateId: z.string(),
   epoch: z.number().int().positive(),
   commitment: field,
-  credentialSalt: field,
   credentialRoot: field,
   // Credentials issued before leaf indexes were persisted remain valid. A
   // fresh witness supplies the index and the next local save upgrades them.
@@ -28,6 +27,7 @@ export const issuedCredentialSchema = z.object({
   issuerPublicKey: z.string(),
   issuerSignature: z.string(),
 }).strict();
-export const storedCredentialSchema = issuedCredentialSchema.extend({ subjectSecret: z.string(), storedAt: z.string().datetime() }).strict();
+// The subject secret and the salt never leave this browser.
+export const storedCredentialSchema = issuedCredentialSchema.extend({ subjectSecret: z.string(), credentialSalt: field, storedAt: z.string().datetime() }).strict();
 export type IssuedCredential = z.infer<typeof issuedCredentialSchema>;
 export type StoredCredential = z.infer<typeof storedCredentialSchema>;

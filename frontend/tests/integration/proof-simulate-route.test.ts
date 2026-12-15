@@ -67,7 +67,6 @@ describe("POST /api/proof/simulate", () => {
         gateId: "premium-holder",
         epoch: 1,
         commitment: "1".repeat(64),
-        credentialSalt: "2".repeat(64),
         credentialRoot: "0".repeat(64),
         leafIndex: 0,
         leafNonce: "3".repeat(64),

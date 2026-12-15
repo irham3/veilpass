@@ -4,7 +4,6 @@ import type { MerkleWitness } from "./credential-tree";
 type IssuanceInput = {
   gateId: string;
   commitment: string;
-  credentialSalt: string;
   witness: MerkleWitness;
   issuerPublicKey: string;
   policy: Pick<GatePolicy, "active" | "epoch">;
@@ -14,7 +13,6 @@ type IssuanceInput = {
 export function buildIssuedCredentialPayload({
   gateId,
   commitment,
-  credentialSalt,
   witness,
   issuerPublicKey,
   policy,
@@ -26,7 +24,6 @@ export function buildIssuedCredentialPayload({
     gateId,
     epoch: policy.epoch,
     commitment,
-    credentialSalt,
     credentialRoot: witness.credentialRoot,
     leafIndex: witness.leafIndex,
     leafNonce: witness.leafNonce,
@@ -43,7 +40,6 @@ type SignedCredentialFields = Pick<
   | "gateId"
   | "epoch"
   | "commitment"
-  | "credentialSalt"
   | "leafNonce"
   | "revocationHash"
   | "expiresAt"
@@ -55,7 +51,6 @@ export function issuedCredentialCanonical(payload: SignedCredentialFields): stri
     payload.gateId,
     payload.epoch,
     payload.commitment,
-    payload.credentialSalt,
     payload.leafNonce,
     payload.revocationHash,
     payload.expiresAt,

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const circuitDirectory = join(process.cwd(), "packages", "proof", "circuits", "membership");
@@ -14,8 +15,11 @@ const outputs = [join(process.cwd(), "public", "proof"), join(process.cwd(), "ex
 execFileSync(process.execPath, [join(process.cwd(), "scripts", "noir-check.mjs")], { cwd: process.cwd(), stdio: "inherit" });
 if (!existsSync(circuit) || !existsSync(verificationKey)) throw new Error("Pinned Noir build did not produce its circuit artifact and verification key");
 
-// Nargo records the absolute source path. Keep the builder's directories out of a file browsers download.
-const circuitSource = (await readFile(circuit, "utf8")).replaceAll(`${circuitDirectory}/`, "");
+// Nargo records absolute source paths: the circuit directory and its git dependency cache.
+// Keep the builder's directories out of a file browsers download.
+const circuitSource = (await readFile(circuit, "utf8"))
+  .replaceAll(`${circuitDirectory}/`, "")
+  .replaceAll(`${join(homedir(), "nargo")}/`, "");
 const key = await readFile(verificationKey);
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const manifest = `${JSON.stringify({
