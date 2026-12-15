@@ -29,7 +29,7 @@ const footnotes: Record<Mode, string> = {
   veil: "Scoped to members.example.test. App B gets a different ID. Proof inputs reach the verifier only in transit.",
 };
 
-const row = "grid min-h-13 grid-cols-[7.25rem_1fr] items-center gap-4 border-b border-ink-950/8 font-mono text-sm sm:grid-cols-[9.5rem_1fr] sm:text-[0.9375rem]";
+const row = "grid min-h-13 grid-cols-[7.25rem_minmax(0,1fr)] items-center gap-4 border-b border-ink-950/8 font-mono text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:text-[0.9375rem]";
 const key = "text-[0.8125rem] text-ink-600";
 
 /**

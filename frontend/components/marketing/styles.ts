@@ -1,5 +1,5 @@
 /** Shared landing type and spacing so every section keeps one heading scale and one rhythm. */
-export const landingSection = "scroll-mt-20 border-t border-paper-50/8 px-5 py-20 sm:px-8 lg:py-34";
+export const landingSection = "scroll-mt-20 border-t border-paper-50/8 px-5 py-20 sm:px-8 lg:py-28";
 export const landingTitle = "max-w-[16ch] font-display text-[2.125rem] leading-[1.08] tracking-[-0.02em] text-balance sm:text-5xl lg:text-[3.25rem]";
 export const landingLead = "max-w-lg text-lg leading-[1.8rem] text-paper-200";
 export const primaryButton = "h-12 rounded-[0.625rem] px-5 text-base shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] hover:bg-[#cdf8dd]";

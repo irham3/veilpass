@@ -32,7 +32,7 @@ const parties = [
 export function PrivacyBoundary() {
   return (
     <section id="boundary" aria-labelledby="boundary-title" className={landingSection}>
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-[76rem]">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <h2 id="boundary-title" className={landingTitle}>
             Who sees what, and where it stops
