@@ -45,7 +45,7 @@ if (!result.ok) {
 }
 ```
 
-`verifiedLoginSchema` is strict. Its fields are `ok`, `eligible`, `privateAppId`, `gateId`, `epoch`, `origin`, and `expiresAt`. It rejects a wallet address, proof, commitment, nullifier, revocation hash, or any other additional field.
+`verifiedLoginSchema` is strict. Its fields are `ok`, `eligible`, `privateAppId`, `gateId`, `epoch`, `origin`, and `expiresAt`. It rejects a wallet address, proof, commitment, nullifier, revocation hash, or any other additional field. `expiresAt` is the proof expiry, about five minutes after the host issued the challenge. It is not a session length.
 
 ## Validate an origin
 

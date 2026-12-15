@@ -90,11 +90,13 @@ type VerifiedLogin = {
   gateId: string;
   epoch: number;
   origin: string;
-  expiresAt: string; // ISO-8601 timestamp
+  expiresAt: string; // ISO-8601 time the proof expires, about 5 minutes after the challenge. Not the session end
 };
 ```
 
 `privateAppId` is stable for the same enrolled credential, normalized host origin, and gate epoch; different origins receive different IDs. It is scoped pseudonymous identity, **not anonymity**, and may change after re-enrollment, epoch rotation, or policy changes.
+
+`expiresAt` is the proof expiry, not the end of the login. The host's `POST /api/verify` already set its own session by the time `login()` resolves, and the host chooses how long that session lasts.
 
 ## Error handling
 
