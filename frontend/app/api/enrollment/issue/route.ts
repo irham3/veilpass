@@ -13,6 +13,7 @@ import { originFailure, resolveTrustedOrigin } from "@/lib/server/request-origin
 import { publicError, requestId } from "@/lib/server/responses";
 import { readJsonLimited } from "@/lib/server/request-body";
 import { canonicalFieldHex } from "@/packages/shared/src/field";
+import { checkWalletEligibility } from "@/lib/stellar/eligibility";
 import { verifyStellarMessageSignature } from "@/lib/stellar/message-signature";
 
 const schema = z.object({ challengeId: z.string().uuid(), address: z.string().min(1).max(128), message: z.string().min(1).max(1024), gateId: z.string().min(1).max(128), signature: z.string().min(1).max(1024), commitment: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -31,6 +32,10 @@ export async function POST(request: NextRequest) {
   if (!verifyStellarMessageSignature(parsed.data)) return publicError("PROOF_INVALID", id, 400);
   const consumed = await enrollmentStore.consume({ challengeId: parsed.data.challengeId, address: parsed.data.address, message: parsed.data.message, gateId: parsed.data.gateId });
   if (!consumed) return publicError("CHALLENGE_SPENT", id, 400);
+  // The balance can move to another wallet during the five minutes a challenge lives, so check once more before the gate owner pays for a root.
+  const eligibility = await checkWalletEligibility(parsed.data.address).catch(() => ({ eligible: false, configured: false }));
+  if (!eligibility.configured) return publicError("SERVICE_UNAVAILABLE", id, 503);
+  if (!eligibility.eligible) return publicError("NOT_ELIGIBLE", id, 403);
   const issuerSecret = process.env.VEILPASS_ISSUER_SECRET;
   if (!issuerSecret) return publicError("SERVICE_UNAVAILABLE", id, 503);
   let issuer: Keypair; try { issuer = Keypair.fromSecret(issuerSecret); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }

@@ -3,8 +3,9 @@ import { NextRequest } from "next/server";
 import { Keypair } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { consume, reserve, release, issueCredential, config } = vi.hoisted(() => ({
+const { consume, reserve, release, issueCredential, checkEligibility, config } = vi.hoisted(() => ({
   consume: vi.fn(),
+  checkEligibility: vi.fn(),
   reserve: vi.fn(),
   release: vi.fn(),
   issueCredential: vi.fn(),
@@ -15,6 +16,8 @@ vi.mock("@/lib/server/enrollment-store", () => ({
   get durableEnrollmentStoreConfigured() { return config.enrollment; },
   enrollmentStore: { consume },
 }));
+
+vi.mock("@/lib/stellar/eligibility", () => ({ checkWalletEligibility: checkEligibility }));
 
 vi.mock("@/lib/server/enrollment-quota", () => ({ enrollmentQuota: { reserve, release } }));
 
@@ -75,6 +78,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     consume.mockResolvedValue(true);
     reserve.mockReset().mockResolvedValue("2026-12-15");
     release.mockReset().mockResolvedValue(undefined);
+    checkEligibility.mockReset().mockResolvedValue({ configured: true, eligible: true, hasTrustline: true });
     issueCredential.mockReset();
     issueCredential.mockResolvedValue({ pathElements: [], pathIndices: [], root: "0".repeat(64), credentialRoot: "0".repeat(64), leafIndex: 0, leafNonce: "3".repeat(64), merklePath: [], pathIsRight: [], revocationHash: "4".repeat(64) });
     vi.stubEnv("VEILPASS_ISSUER_SECRET", Keypair.random().secret());
@@ -121,6 +125,31 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
 
     expect(response.status).toBe(400);
     expect(consume).not.toHaveBeenCalled();
+    expect(issueCredential).not.toHaveBeenCalled();
+  });
+
+  it("checks eligibility again before issuing", async () => {
+    const wallet = Keypair.random();
+    expect((await POST(request(payload(wallet, wallet.signMessage(message))))).status).toBe(201);
+    expect(checkEligibility).toHaveBeenCalledWith(wallet.publicKey());
+  });
+
+  it("refuses a wallet that is no longer eligible without reserving quota", async () => {
+    const wallet = Keypair.random();
+    checkEligibility.mockResolvedValueOnce({ configured: true, eligible: false, hasTrustline: true });
+    const response = await POST(request(payload(wallet, wallet.signMessage(message))));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "NOT_ELIGIBLE" });
+    expect(consume).toHaveBeenCalledOnce();
+    expect(reserve).not.toHaveBeenCalled();
+    expect(issueCredential).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when eligibility cannot be checked at issue time", async () => {
+    const wallet = Keypair.random();
+    checkEligibility.mockRejectedValueOnce(new Error("horizon down"));
+    expect((await POST(request(payload(wallet, wallet.signMessage(message))))).status).toBe(503);
+    expect(reserve).not.toHaveBeenCalled();
     expect(issueCredential).not.toHaveBeenCalled();
   });
 
