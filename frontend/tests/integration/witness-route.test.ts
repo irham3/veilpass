@@ -3,8 +3,8 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { witnessForCredential, getGatePolicy, durable } = vi.hoisted(() => ({ witnessForCredential: vi.fn(), getGatePolicy: vi.fn(), durable: { value: true } }));
-vi.mock("@/lib/server/credential-tree", () => ({ get durableCredentialTreeStoreConfigured() { return durable.value; }, credentialTreeStore: { witnessForCredential } }));
+const { witnessForCredential, reconcile, status, getGatePolicy, durable } = vi.hoisted(() => ({ witnessForCredential: vi.fn(), reconcile: vi.fn(), status: vi.fn(), getGatePolicy: vi.fn(), durable: { value: true } }));
+vi.mock("@/lib/server/credential-tree", () => ({ get durableCredentialTreeStoreConfigured() { return durable.value; }, credentialTreeStore: { witnessForCredential, reconcile, status } }));
 vi.mock("@/lib/server/gate-policy", () => ({ isAllowedGate: (gateId: string) => gateId === "premium-holder", getGatePolicy }));
 
 import { POST } from "@/app/api/credentials/witness/route";
@@ -34,6 +34,8 @@ beforeEach(() => {
   vi.stubEnv("VEILPASS_LOGIN_ORIGIN", "http://localhost:3000");
   vi.stubEnv("VEILPASS_ISSUER_SECRET", issuer.secret());
   witnessForCredential.mockReset();
+  reconcile.mockReset().mockResolvedValue("in_sync");
+  status.mockReset().mockResolvedValue({ inSync: true, pending: false });
   durable.value = true;
   getGatePolicy.mockReset();
   getGatePolicy.mockResolvedValue({ active: true, epoch: 1, credentialRoot: field });
@@ -50,6 +52,39 @@ describe("POST /api/credentials/witness", () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(witness);
+  });
+
+  it("reconciles a lagging tree and asks again once", async () => {
+    const witness = { credentialRoot: field, leafIndex: 0 };
+    status.mockResolvedValue({ inSync: false, pending: true });
+    witnessForCredential.mockResolvedValueOnce(null).mockResolvedValueOnce(witness);
+    reconcile.mockResolvedValueOnce("committed");
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(witness);
+    expect(reconcile).toHaveBeenCalledExactlyOnceWith({ gateId: "premium-holder", chainRoot: field });
+    expect(witnessForCredential).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps CREDENTIAL_REVOKED while a pending issuance is unresolved or the tree diverged", async () => {
+    status.mockResolvedValue({ inSync: true, pending: true });
+    witnessForCredential.mockResolvedValue(null);
+    for (const outcome of ["waiting", "diverged"]) {
+      reconcile.mockResolvedValueOnce(outcome);
+      const response = await POST(request());
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({ error: "CREDENTIAL_REVOKED" });
+    }
+    expect(witnessForCredential).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not take the gate lock for a found witness or a credential missing from an in-sync tree", async () => {
+    witnessForCredential.mockResolvedValueOnce({ credentialRoot: field }).mockResolvedValueOnce(null);
+    expect((await POST(request())).status).toBe(200);
+    expect(status).not.toHaveBeenCalled();
+    expect((await POST(request())).status).toBe(400);
+    expect(status).toHaveBeenCalledOnce();
+    expect(reconcile).not.toHaveBeenCalled();
   });
 
   it("distinguishes a missing credential from an unavailable tree store", async () => {

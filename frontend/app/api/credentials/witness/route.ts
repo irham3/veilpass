@@ -13,6 +13,15 @@ import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 
 const schema = z.object({ credential: issuedCredentialSchema }).strict();
 
+/**
+ * True when the stored tree is behind the chain or has an issuance in flight. A revoked or replaced credential
+ * on an in-sync tree is simply gone, so it must not queue on the gate lock.
+ */
+async function treeLags(gateId: string, chainRoot: string): Promise<boolean> {
+  const status = await credentialTreeStore.status({ gateId, chainRoot });
+  return !status.inSync || status.pending;
+}
+
 /** Returns a fresh Merkle path after another credential changes the shared root. */
 export async function POST(request: NextRequest) {
   const id = requestId();
@@ -35,7 +44,14 @@ export async function POST(request: NextRequest) {
   if (!policy.active || policy.epoch !== credential.epoch) return publicError("STALE_EPOCH", id, 400);
   let witness;
   try {
-    witness = await credentialTreeStore.witnessForCredential({ gateId: credential.gateId, credentialCommitment: credential.commitment, expectedRoot: policy.credentialRoot });
+    const lookup = () => credentialTreeStore.witnessForCredential({ gateId: credential.gateId, credentialCommitment: credential.commitment, expectedRoot: policy.credentialRoot });
+    witness = await lookup();
+    if (!witness && await treeLags(credential.gateId, policy.credentialRoot)) {
+      // The stored tree can lag the chain: an interrupted issuance, or an enrollment between publish and save.
+      // reconcile() waits for the gate lock, so an in-flight enrollment has finished when it returns.
+      const outcome = await credentialTreeStore.reconcile({ gateId: credential.gateId, chainRoot: policy.credentialRoot });
+      if (outcome === "committed" || outcome === "discarded" || outcome === "in_sync") witness = await lookup();
+    }
   } catch (error) {
     console.error(JSON.stringify({ event: "credential_witness_failed", requestId: id, reason: error instanceof Error ? error.name : "unknown" }));
     return publicError("SERVICE_UNAVAILABLE", id, 503);
