@@ -91,6 +91,7 @@ describe("POST /api/credentials/witness", () => {
   it("rejects a disallowed gate before reading issuer or tree state", async () => {
     const response = await POSTWithCredential({ ...credential, gateId: "unknown-gate" });
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ error: "GATE_MISMATCH" });
     expect(witnessForCredential).not.toHaveBeenCalled();
     expect(getGatePolicy).not.toHaveBeenCalled();
   });

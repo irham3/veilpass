@@ -20,7 +20,8 @@ export async function POST(request: NextRequest) {
   try { resolveTrustedOrigin({ configuredOrigin: process.env.VEILPASS_LOGIN_ORIGIN, requestUrl: request.url, originHeader: request.headers.get("origin") }); }
   catch (error) { return originFailure(error, id); }
   const parsed = schema.safeParse(await readJsonLimited(request, 64_000).catch(() => null));
-  if (!parsed.success || !isAllowedGate(parsed.data.credential.gateId)) return publicError("PROOF_INVALID", id, 400);
+  if (!parsed.success) return publicError("PROOF_INVALID", id, 400);
+  if (!isAllowedGate(parsed.data.credential.gateId)) return publicError("GATE_MISMATCH", id, 400);
   const credential = parsed.data.credential;
   const issuerSecret = process.env.VEILPASS_ISSUER_SECRET;
   if (!issuerSecret) return publicError("SERVICE_UNAVAILABLE", id, 503);
