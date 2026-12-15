@@ -37,11 +37,13 @@ type GatePolicy = {
 
 type ProofVerifier = (proofResult: ProofResult) => Promise<boolean> | boolean;
 
+type ChallengeConsumeResult =
+  | { ok: true }
+  | { ok: false; error: VeilPassErrorCode };
+
 type ChallengeStore = {
-  consume(input: ChallengeConsumeInput): Promise<
-    | { ok: true }
-    | { ok: false; error: VeilPassErrorCode }
-  >;
+  consume(input: ChallengeConsumeInput): Promise<ChallengeConsumeResult>;
+  precheck?(input: ChallengeConsumeInput): Promise<ChallengeConsumeResult>;
 };
 ```
 
@@ -98,14 +100,17 @@ The verifier performs these checks before returning success:
 2. Normalized exact expected origin and expected gate ID.
 3. Proof creation time (with a limited five-minute future clock-skew allowance) and proof expiry.
 4. Active gate, matching epoch, and credential root.
-5. Your `verifyProof` callback, which must perform actual cryptographic verification using the pinned verification key for the deployed circuit.
-6. `store.consume`, which must atomically bind and consume the challenge and nullifier.
+5. Optional `store.precheck`, a read-only version of the store checks, so unknown, expired, spent or mismatched requests are refused before the proof check.
+6. Your `verifyProof` callback, which must perform actual cryptographic verification using the pinned verification key for the deployed circuit.
+7. `store.consume`, which must atomically bind and consume the challenge and nullifier.
+
+`verifyVeilPassProof` does not throw. A `verifyProof` or store method that throws gives `SERVICE_UNAVAILABLE`; a `verifyProof` that does not return exactly `true` gives `PROOF_INVALID`.
 
 The function does not itself query a chain. `GatePolicy` must come from a trusted current policy source and must fail closed if the policy read fails or is stale. Set `active: false` when the whole gate is disabled. Read the root from the chain on every login: revoking a credential publishes a new root, so a cached root keeps accepting revoked credentials. Do not derive policy or expected origin from untrusted proof inputs.
 
 ## Critical persistence contract
 
-The `ChallengeStore` interface intentionally contains only `consume`; challenge issuance belongs to your HTTP adapter. Your implementation must be durable across application instances and concurrent requests. In one database transaction or equivalent atomic primitive, it must:
+`ChallengeStore` has one required method, `consume`, and one optional method, `precheck`. Challenge issuance belongs to your HTTP adapter. Your implementation must be durable across application instances and concurrent requests. In one database transaction or equivalent atomic primitive, it must:
 
 - find and lock the unspent challenge by ID;
 - reject missing, expired, or spent challenges;
@@ -114,7 +119,9 @@ The `ChallengeStore` interface intentionally contains only `consume`; challenge 
 - insert a unique digest of the login nullifier; and
 - mark the challenge spent, committing both changes together.
 
-If either the challenge or nullifier is already consumed, return `{ ok: false, error: "CHALLENGE_SPENT" }`. Return stable `VeilPassErrorCode` values for other expected rejections. Throw only for unexpected infrastructure failures; catch those at your route boundary, return a safe `SERVICE_UNAVAILABLE` response, and never leak database messages.
+If either the challenge or nullifier is already consumed, return `{ ok: false, error: "CHALLENGE_SPENT" }`. Return stable `VeilPassErrorCode` values for other expected rejections. Throw only for unexpected infrastructure failures. The verifier catches them and returns `SERVICE_UNAVAILABLE` without logging the error, so database messages do not leak.
+
+`precheck` takes the same input and returns the same result as `consume`, but must not write or lock anything. Run the same checks as `consume`, plus a lookup of the nullifier digest, in one cheap indexed read; sharing one rule function between the two keeps them from drifting. It is advisory: an `ok` from `precheck` does not promise that `consume` will succeed, so never skip the transaction in `consume`. A request against a real challenge with a junk proof still costs one proof check, because a failed proof does not spend the challenge. Rate-limit your challenge and verify routes.
 
 The challenge route must issue 32 bytes of cryptographically secure random entropy, base64url-encode those raw bytes for the challenge response, and store only the protocol digest server-side. To match the current circuit, the public `challengeHash` is `fieldHexFromDigest(SHA256(base64urlDecode(challenge)))`; the helper maps the digest to the canonical 253-bit BN254 field representation. Do not hash the base64url text, compare the opaque challenge string as the field value, or invent a different encoding. The issuance and verification implementations must use compatible schema, encoding, gate, origin, and expiry rules. See lib/store.mjs in the [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) for a Postgres version that issues and consumes challenges, and packages/shared/src/field.ts for the field helpers.
 

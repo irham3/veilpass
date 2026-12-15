@@ -2,14 +2,15 @@ import { readFile } from "node:fs/promises";
 import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
 import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
 import { config } from "./env.mjs";
+import { createVerifyQueue } from "./verify-queue.mjs";
 
 // Pinned artifacts from the VeilPass release this starter targets (see proof/manifest.json).
 const verificationKey = new Uint8Array(await readFile(new URL("../proof/veilpass_membership.vk", import.meta.url)));
 
 const seconds = (iso) => Math.floor(Date.parse(iso) / 1_000);
 
-// shortcut: one verification at a time, queued in memory. Upgrade to a worker pool if you expect load.
-let queue = Promise.resolve();
+// One verification at a time, capped and timed out (see verify-queue.mjs). Use a worker pool if you expect load.
+const enqueue = createVerifyQueue({ maxQueued: config.verifyQueueMax, timeoutMs: config.verifyTimeoutMs });
 
 async function verify(proofResult) {
   const input = proofResult.publicInputs;
@@ -31,13 +32,14 @@ async function verify(proofResult) {
   }
 }
 
-/** Verifies the UltraHonk proof against the pinned key. Any failure means "not verified". */
+/**
+ * Verifies the UltraHonk proof against the pinned key. A rejected or unreadable proof resolves false.
+ * A full queue or a timeout rejects, which the verifier answers with SERVICE_UNAVAILABLE.
+ */
 export function verifyProof(proofResult) {
-  const run = queue.then(() => verify(proofResult)).catch((error) => {
+  return enqueue(() => verify(proofResult).catch((error) => {
     // Class name only. The message or the proof could carry sensitive input.
     console.error(JSON.stringify({ event: "proof_verification_failed", reason: error instanceof Error ? error.name : "unknown" }));
     return false;
-  });
-  queue = run.then(() => undefined);
-  return run;
+  }));
 }

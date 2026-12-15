@@ -137,3 +137,85 @@ describe("canonical public inputs", () => {
     expect(consume).not.toHaveBeenCalled();
   });
 });
+
+describe("precheck and failure containment", () => {
+  const proofResult = { challengeId: "challenge", proof: "proof", publicInputs: { gateId: "gate", epoch: 1, origin: ORIGIN, challengeHash: field(1), credentialRoot: field(2), privateAppId: field(3), loginNullifier: field(4), proofCreatedAt: "2026-08-02T08:00:00.000Z", proofExpiresAt: "2026-08-02T08:05:00.000Z" } };
+  const policy = { active: true, epoch: 1, credentialRoot: field(2) };
+  type Store = Parameters<typeof verifyVeilPassProof>[0]["store"];
+  function run(store: Store, verifyProof: () => Promise<boolean> | boolean = vi.fn(() => true)) {
+    return verifyVeilPassProof({ proofResult, expectedOrigin: ORIGIN, expectedGateId: "gate", store, policy, verifyProof, now: () => NOW, requestId: "contained" });
+  }
+  const okConsume = () => vi.fn(async () => ({ ok: true as const }));
+
+  it("refuses a precheck rejection before the proof check or consume", async () => {
+    const consume = okConsume();
+    const verifyProof = vi.fn(() => true);
+    await expect(run({ consume, precheck: async () => ({ ok: false, error: "PROOF_INVALID" }) }, verifyProof)).resolves.toEqual({ ok: false, error: "PROOF_INVALID", requestId: "contained" });
+    expect(verifyProof).not.toHaveBeenCalled();
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it("passes the precheck error code through", async () => {
+    const verifyProof = vi.fn(() => true);
+    await expect(run({ consume: okConsume(), precheck: async () => ({ ok: false, error: "CHALLENGE_SPENT" }) }, verifyProof)).resolves.toMatchObject({ ok: false, error: "CHALLENGE_SPENT" });
+    expect(verifyProof).not.toHaveBeenCalled();
+  });
+
+  it("runs precheck, then the proof check, then consume", async () => {
+    const consume = okConsume();
+    const precheck = vi.fn(async () => ({ ok: true as const }));
+    const verifyProof = vi.fn(() => true);
+    await expect(run({ consume, precheck }, verifyProof)).resolves.toMatchObject({ ok: true });
+    expect(verifyProof).toHaveBeenCalledTimes(1);
+    expect(consume).toHaveBeenCalledTimes(1);
+    expect(precheck.mock.invocationCallOrder[0]).toBeLessThan(verifyProof.mock.invocationCallOrder[0]);
+    expect(verifyProof.mock.invocationCallOrder[0]).toBeLessThan(consume.mock.invocationCallOrder[0]);
+  });
+
+  it("still accepts a store without precheck", async () => {
+    const consume = okConsume();
+    await expect(run({ consume })).resolves.toMatchObject({ ok: true });
+    expect(consume).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers SERVICE_UNAVAILABLE when precheck throws", async () => {
+    const verifyProof = vi.fn(() => true);
+    await expect(run({ consume: okConsume(), precheck: async () => { throw new Error("db down"); } }, verifyProof)).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+    expect(verifyProof).not.toHaveBeenCalled();
+  });
+
+  it("answers SERVICE_UNAVAILABLE when verifyProof throws", async () => {
+    const consume = okConsume();
+    await expect(run({ consume }, () => { throw new Error("verifier crashed"); })).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it("treats a truthy non-boolean proof answer as invalid", async () => {
+    for (const answer of ["yes" as unknown as boolean, 1 as unknown as boolean]) {
+      const consume = okConsume();
+      await expect(run({ consume }, () => answer)).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
+      expect(consume).not.toHaveBeenCalled();
+    }
+  });
+
+  it("answers SERVICE_UNAVAILABLE when consume throws", async () => {
+    await expect(run({ consume: async () => { throw new Error("db down"); } })).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("answers SERVICE_UNAVAILABLE for a malformed consume result", async () => {
+    await expect(run({ consume: async () => ({ ok: false, error: "NOT_A_CODE" }) as unknown as Awaited<ReturnType<Store["consume"]>> })).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+    await expect(run({ consume: async () => undefined as unknown as Awaited<ReturnType<Store["consume"]>> })).resolves.toMatchObject({ ok: false, error: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("never logs a caught error message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const leak = () => { throw new Error("db password leaked"); };
+    await run({ consume: okConsume(), precheck: async () => leak() });
+    await run({ consume: okConsume() }, leak);
+    await run({ consume: async () => leak() });
+    const logs = log.mock.calls.map((args) => String(args[0])).join(" ");
+    expect(log).toHaveBeenCalled();
+    expect(logs).not.toContain("db password leaked");
+    log.mockRestore();
+  });
+});

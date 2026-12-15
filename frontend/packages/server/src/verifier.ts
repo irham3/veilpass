@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { canonicalFieldHex, normalizeOrigin, proofResultSchema, type ProofResult, type VerifyResult, type VeilPassErrorCode } from "@veilpass/shared";
-import type { ChallengeStore } from "./types";
+import { canonicalFieldHex, normalizeOrigin, proofResultSchema, veilPassErrorCodeSchema, type ProofResult, type VerifyResult, type VeilPassErrorCode } from "@veilpass/shared";
+import type { ChallengeConsumeInput, ChallengeStore } from "./types";
 
 export type GatePolicy = { active: boolean; epoch: number; credentialRoot: string; owner?: string };
 export type ProofVerifier = (proofResult: ProofResult) => Promise<boolean> | boolean;
@@ -66,14 +66,38 @@ export async function verifyVeilPassProof({ proofResult, expectedOrigin, expecte
     return failure("PROOF_INVALID", requestId);
   }
   const canonicalResult: ProofResult = { ...result, publicInputs: { ...input, ...fields } };
-  if (!await verifyProof(canonicalResult)) {
+  const consumeInput: ChallengeConsumeInput = { challengeId: result.challengeId, challengeHash: fields.challengeHash, gateId: input.gateId, origin: input.origin, loginNullifier: fields.loginNullifier, proofExpiresAt: input.proofExpiresAt };
+  // A read-only store check before the expensive proof check. consume below stays the only authority.
+  if (store.precheck) {
+    let pre: unknown;
+    try { pre = await store.precheck(consumeInput); } catch {
+      logVerificationFailure(requestId, "SERVICE_UNAVAILABLE", "precheck_failed");
+      return failure("SERVICE_UNAVAILABLE", requestId);
+    }
+    if (!isOk(pre)) {
+      const error = storeErrorCode(pre);
+      logVerificationFailure(requestId, error, "precheck_rejected");
+      return failure(error, requestId);
+    }
+  }
+  let proofAccepted: unknown;
+  try { proofAccepted = await verifyProof(canonicalResult); } catch {
+    logVerificationFailure(requestId, "SERVICE_UNAVAILABLE", "verifier_failed");
+    return failure("SERVICE_UNAVAILABLE", requestId);
+  }
+  if (proofAccepted !== true) {
     logVerificationFailure(requestId, "PROOF_INVALID", "cryptographic_proof_rejected");
     return failure("PROOF_INVALID", requestId);
   }
-  const consumed = await store.consume({ challengeId: result.challengeId, challengeHash: fields.challengeHash, gateId: input.gateId, origin: input.origin, loginNullifier: fields.loginNullifier, proofExpiresAt: input.proofExpiresAt });
-  if (!consumed.ok) {
-    logVerificationFailure(requestId, consumed.error);
-    return failure(consumed.error, requestId);
+  let consumed: unknown;
+  try { consumed = await store.consume(consumeInput); } catch {
+    logVerificationFailure(requestId, "SERVICE_UNAVAILABLE", "consume_failed");
+    return failure("SERVICE_UNAVAILABLE", requestId);
+  }
+  if (!isOk(consumed)) {
+    const error = storeErrorCode(consumed);
+    logVerificationFailure(requestId, error, "consume_rejected");
+    return failure(error, requestId);
   }
   return { ok: true, eligible: true, privateAppId: fields.privateAppId, gateId: input.gateId, epoch: input.epoch, origin: input.origin, expiresAt: input.proofExpiresAt };
 }
@@ -81,6 +105,11 @@ export async function verifyVeilPassProof({ proofResult, expectedOrigin, expecte
 function failure(error: VeilPassErrorCode, requestId: string): VerifyResult { return { ok: false, error, requestId }; }
 function logVerificationFailure(requestId: string, reason: VeilPassErrorCode, stage?: string): void {
   console.error(JSON.stringify({ event: "proof_verification_rejected", requestId, reason, stage }));
+}
+function isOk(value: unknown): boolean { return typeof value === "object" && value !== null && (value as { ok?: unknown }).ok === true; }
+function storeErrorCode(value: unknown): VeilPassErrorCode {
+  const code = veilPassErrorCodeSchema.safeParse((value as { error?: unknown } | null | undefined)?.error);
+  return code.success ? code.data : "SERVICE_UNAVAILABLE";
 }
 function safeEqual(left: string, right: string): boolean { const a = createHash("sha256").update(left).digest(); const b = createHash("sha256").update(right).digest(); return timingSafeEqual(a, b); }
 type CanonicalFields = { challengeHash: string; credentialRoot: string; privateAppId: string; loginNullifier: string };

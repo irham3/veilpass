@@ -8,9 +8,11 @@ import { fieldHexFromDigest } from "@/packages/shared/src/field";
 
 type StoredChallenge = { challengeDigest: string; gateId: string; origin: string; expiresAtMs: number; spent: boolean };
 type ConsumeResult = { ok: true } | { ok: false; error: VeilPassErrorCode };
+type Rejection = { ok: false; error: VeilPassErrorCode };
+type ConsumeInput = { challengeId: string; challengeHash: string; gateId: string; origin: string; loginNullifier: string; proofExpiresAt: string };
 
 export type IssuedChallenge = { challengeId: string; challenge: string; gateId: string; origin: string; expiresAt: string };
-export interface ChallengeStoreLike { issue(input: { gateId: string; origin: string }): Promise<IssuedChallenge>; consume(input: { challengeId: string; challengeHash: string; gateId: string; origin: string; loginNullifier: string; proofExpiresAt: string }): Promise<ConsumeResult>; }
+export interface ChallengeStoreLike { issue(input: { gateId: string; origin: string }): Promise<IssuedChallenge>; consume(input: ConsumeInput): Promise<ConsumeResult>; precheck(input: ConsumeInput): Promise<ConsumeResult>; }
 
 export class ChallengeStore {
   private challenges = new Map<string, StoredChallenge>();
@@ -33,23 +35,35 @@ export class ChallengeStore {
     return { challengeId, challenge: raw.toString("base64url"), gateId, origin, expiresAt: new Date(expiresAtMs).toISOString() };
   }
 
-  consume(input: { challengeId: string; challengeHash: string; gateId: string; origin: string; loginNullifier: string; proofExpiresAt: string }): Promise<ConsumeResult> {
+  consume(input: ConsumeInput): Promise<ConsumeResult> {
     return this.atomic(() => {
-      const record = this.challenges.get(input.challengeId);
-      if (!record) return { ok: false, error: "PROOF_INVALID" };
-      if (record.spent || this.nullifiers.has(input.loginNullifier)) return { ok: false, error: "CHALLENGE_SPENT" };
-      if (this.now() > record.expiresAtMs) return { ok: false, error: "CHALLENGE_EXPIRED" };
-      const proofExpiresAt = Date.parse(input.proofExpiresAt);
-      if (!Number.isFinite(proofExpiresAt) || proofExpiresAt > record.expiresAtMs + 1_000) return { ok: false, error: "PROOF_INVALID" };
-      if (input.origin !== record.origin) return { ok: false, error: "ORIGIN_MISMATCH" };
-      if (input.gateId !== record.gateId) return { ok: false, error: "GATE_MISMATCH" };
-      const supplied = Buffer.from(input.challengeHash);
-      const expected = Buffer.from(record.challengeDigest);
-      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return { ok: false, error: "PROOF_INVALID" };
-      record.spent = true;
+      const checked = this.check(input);
+      if ("error" in checked) return checked;
+      checked.record.spent = true;
       this.nullifiers.add(input.loginNullifier);
       return { ok: true };
     });
+  }
+
+  /** Read-only: the same checks as consume, without spending anything. */
+  async precheck(input: ConsumeInput): Promise<ConsumeResult> {
+    const checked = this.check(input);
+    return "error" in checked ? checked : { ok: true };
+  }
+
+  private check(input: ConsumeInput): Rejection | { record: StoredChallenge } {
+    const record = this.challenges.get(input.challengeId);
+    if (!record) return { ok: false, error: "PROOF_INVALID" };
+    if (record.spent || this.nullifiers.has(input.loginNullifier)) return { ok: false, error: "CHALLENGE_SPENT" };
+    if (this.now() > record.expiresAtMs) return { ok: false, error: "CHALLENGE_EXPIRED" };
+    const proofExpiresAt = Date.parse(input.proofExpiresAt);
+    if (!Number.isFinite(proofExpiresAt) || proofExpiresAt > record.expiresAtMs + 1_000) return { ok: false, error: "PROOF_INVALID" };
+    if (input.origin !== record.origin) return { ok: false, error: "ORIGIN_MISMATCH" };
+    if (input.gateId !== record.gateId) return { ok: false, error: "GATE_MISMATCH" };
+    const supplied = Buffer.from(input.challengeHash);
+    const expected = Buffer.from(record.challengeDigest);
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return { ok: false, error: "PROOF_INVALID" };
+    return { record };
   }
 
   inspectForTest(challengeId: string): StoredChallenge | undefined { return this.challenges.get(challengeId); }

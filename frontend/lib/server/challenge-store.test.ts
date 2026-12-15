@@ -57,4 +57,18 @@ describe("ChallengeStore", () => {
     await expect(store.consume({ ...invalidExpiry, challengeHash: challengeHash(invalidExpiry.challenge), loginNullifier: "invalid-expiry", proofExpiresAt: "not-a-date" })).resolves.toEqual({ ok: false, error: "PROOF_INVALID" });
     await expect(store.consume({ ...invalidExpiry, challengeHash: challengeHash(invalidExpiry.challenge), loginNullifier: "future-expiry", proofExpiresAt: new Date(now + 6 * 60_000).toISOString() })).resolves.toEqual({ ok: false, error: "PROOF_INVALID" });
   });
+
+  it("prechecks with the consume rules and spends nothing", async () => {
+    let seed = 0;
+    const store = new ChallengeStore({ now: () => 1_000, randomBytes: () => Buffer.alloc(32, ++seed) });
+    const issued = await store.issue({ gateId: "gate-a", origin: "https://app.example" });
+    const claim = { ...issued, challengeHash: challengeHash(issued.challenge), loginNullifier: "nullifier-a", proofExpiresAt: issued.expiresAt };
+    await expect(store.precheck({ ...claim, challengeId: "missing" })).resolves.toEqual({ ok: false, error: "PROOF_INVALID" });
+    await expect(store.precheck({ ...claim, origin: "https://evil.example" })).resolves.toEqual({ ok: false, error: "ORIGIN_MISMATCH" });
+    await expect(store.precheck(claim)).resolves.toEqual({ ok: true });
+    await expect(store.consume(claim)).resolves.toEqual({ ok: true });
+    await expect(store.precheck(claim)).resolves.toEqual({ ok: false, error: "CHALLENGE_SPENT" });
+    const other = await store.issue({ gateId: "gate-a", origin: "https://app.example" });
+    await expect(store.precheck({ ...other, challengeHash: challengeHash(other.challenge), loginNullifier: "nullifier-a", proofExpiresAt: other.expiresAt })).resolves.toEqual({ ok: false, error: "CHALLENGE_SPENT" });
+  });
 });

@@ -4,8 +4,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Added
+
+- `ChallengeStore` has an optional, read-only `precheck` with the same input and result as `consume`. When a store has one, `verifyVeilPassProof` calls it before the proof check, so an unknown, expired, spent or mismatched challenge, or a used nullifier, is refused with one database read instead of a full zk verification. `consume` still decides. The memory and Postgres stores and the host starter's store implement it, sharing one rule function with `consume`. A request against a real challenge with a junk proof still costs one verification; rate limits remain the host's job.
+- Host starter: the verify queue holds at most `VERIFY_QUEUE_MAX` proofs (default 8) and stops waiting for a verification that takes longer than `VERIFY_TIMEOUT_MS` (default 30000). Both answer 503 `SERVICE_UNAVAILABLE`. A timed-out verification keeps its slot until it finishes, so slow proofs cannot run past the cap. The starter refuses to start when either setting is not a whole number in range.
+
 ### Fixed
 
+- `verifyVeilPassProof` no longer throws. A `verifyProof` callback or store method that throws, or a store result without a valid error code, gives `SERVICE_UNAVAILABLE`. A `verifyProof` that returns anything other than exactly `true` gives `PROOF_INVALID`.
 - `verifyVeilPassProof` now converts `privateAppId`, `loginNullifier`, `challengeHash` and `credentialRoot` to one form (64 lowercase hex characters, no `0x` prefix) before it compares, consumes or returns them, and rejects values that are not field elements with `PROOF_INVALID`. Before, a holder could spell one value in several ways and get several IDs or reuse a nullifier. Logins made by the hosted popup already used this form, so their IDs do not change. A host that accepted hand-made proofs may hold non-canonical IDs and should lowercase and pad them to 64 characters once.
 
 ### Host and login hardening
