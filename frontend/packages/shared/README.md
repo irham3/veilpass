@@ -87,7 +87,7 @@ The successful result deliberately omits the proof and those public inputs. It d
 | `RATE_LIMITED` | Service limit was reached | Back off; do not loop retries |
 | `SERVICE_UNAVAILABLE` | A required service is temporarily unavailable | Retry with backoff and a **new** challenge |
 
-The SDK can also raise local `VeilPassError` codes `POPUP_BLOCKED`, `POPUP_CLOSED`, and `TIMEOUT`; these are client lifecycle errors, not verifier response codes.
+The SDK can also raise local `VeilPassError` codes `POPUP_BLOCKED`, `POPUP_CLOSED`, `TIMEOUT`, `INVALID_OPTIONS`, and `LOGIN_IN_PROGRESS`; these are client lifecycle errors, not verifier response codes.
 
 ## Versioning and support
 

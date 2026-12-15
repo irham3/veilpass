@@ -17,6 +17,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - `verifyVeilPassProof` returns `CHALLENGE_EXPIRED` when the proof's lifetime has ended. It returned `CREDENTIAL_EXPIRED`, which told people to enroll again for a problem that a new login fixes. The proof always expires with the host's challenge, and the circuit enforces the credential's own expiry, so the verifier no longer returns `CREDENTIAL_EXPIRED`. If your host matches on that code, match `CHALLENGE_EXPIRED` instead.
 - In the hosted login, a credential past its own expiry is reported as `CREDENTIAL_EXPIRED` (it was `CREDENTIAL_REVOKED` with Postgres and a 503 with the in-memory store), a gate outside `VEILPASS_GATE_IDS` as `GATE_MISMATCH` (it was `PROOF_INVALID`), and a missing or malformed `VEILPASS_HOST_ORIGIN` or `VEILPASS_LOGIN_ORIGIN` as `SERVICE_UNAVAILABLE` with a `trusted_origin_misconfigured` log line (it was `ORIGIN_MISMATCH`).
 
+### SDK
+
+- Closing the login window while `/api/verify` is running no longer rejects the login with `POPUP_CLOSED`. Once the proof is sent, the verify reply decides the result, because the server has already used the challenge and may have created a session. The overall timeout stops at the same point.
+- An error body from your `/api/challenges` or `/api/verify` route now keeps its code, for example `RATE_LIMITED`, whatever the HTTP status. Any other failed or unreadable reply becomes `SERVICE_UNAVAILABLE` with the HTTP status in the message and the underlying error in `cause`, instead of a raw parser message.
+- `timeoutMs` and `loginOrigin` are checked before anything opens. A bad value throws `VeilPassError` with the new code `INVALID_OPTIONS` (for `loginOrigin` this replaces a plain `Error`).
+- A second `login()` on the same client while a window is open throws `LOGIN_IN_PROGRESS` instead of taking over the first window.
+- `VeilPassError.code` is now typed `VeilPassLoginErrorCode` (the shared codes plus the SDK's own). `VeilPassErrorCode` and `VerifiedLogin` are re-exported from `@veilpass/sdk`. Code that builds a `VeilPassError` with a code outside that list no longer type-checks.
+
 ## [0.3.0] - 2026-12-13
 
 ### Privacy fix (breaking)
