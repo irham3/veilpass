@@ -6,7 +6,7 @@ import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/freighter-api";
 import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { publicAppLinks } from "@/lib/public-app-links";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
+import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
@@ -26,6 +27,8 @@ type Eligibility = { eligible?: boolean; hasTrustline?: boolean };
 type ApiError = { error?: string; requestId?: string };
 type ClaimChallenge = { challengeId: string; message: string };
 type EnrollmentPhase = "ready" | "connecting" | "checking" | "preparing" | "signing" | "issuing" | "saving" | "complete";
+type OverwriteAnswer = "keep-id" | "new-id" | "cancel";
+type OverwritePrompt = { choice: Extract<SecretChoice, { kind: "ask-different" | "ask-unknown" }>; resolve: (answer: OverwriteAnswer) => void };
 
 const enrollmentSteps = [
   { label: "Connect Freighter", detail: "First prompt: share your address with VeilPass" },
@@ -101,6 +104,8 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   const [phase, setPhase] = useState<EnrollmentPhase>("ready");
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
   const [alreadyEnrolled, setAlreadyEnrolled] = useState(false);
+  const [overwritePrompt, setOverwritePrompt] = useState<OverwritePrompt | null>(null);
+  const overwriteCancelRef = useRef<HTMLButtonElement>(null);
   const usesNativeXlm = assetRule.type === "native";
   // The faucet mints a Testnet fixture. On Mainnet the holder must already own the configured asset.
   const offersDemoAsset = !usesNativeXlm && !stellarNetwork.isMainnet;
@@ -113,6 +118,32 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     }).catch(() => undefined);
     return () => { active = false; };
   }, []);
+
+  // The prompt appears mid-flow, after the wallet connected. Focus lands on Cancel, the choice that changes nothing.
+  useEffect(() => {
+    if (overwritePrompt) overwriteCancelRef.current?.focus();
+  }, [overwritePrompt]);
+
+  function askAboutExistingCredential(choice: OverwritePrompt["choice"]) {
+    return new Promise<OverwriteAnswer>((resolve) => setOverwritePrompt({ choice, resolve }));
+  }
+
+  function answerOverwritePrompt(answer: OverwriteAnswer) {
+    overwritePrompt?.resolve(answer);
+    setOverwritePrompt(null);
+  }
+
+  /** Keeps the stored secret when the same wallet renews, so every app keeps seeing the same private ID. */
+  async function secretToReuse(address: string): Promise<{ subjectSecret: string } | undefined> {
+    const existing = await loadCredential(defaultGateId).catch(() => null);
+    const choice = chooseSecret(existing, address);
+    if (choice.kind === "reuse") return { subjectSecret: choice.subjectSecret };
+    if (choice.kind === "new" || !existing) return undefined;
+    setStatus("This browser already holds a credential. Choose what happens to it.");
+    const answer = await askAboutExistingCredential(choice);
+    if (answer === "cancel") throw new Error("Enrollment cancelled. The credential in this browser is unchanged.");
+    return answer === "keep-id" ? { subjectSecret: existing.subjectSecret } : undefined;
+  }
 
   async function copyAssetDetails() {
     try {
@@ -170,8 +201,9 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
 
   async function completeEnrollment(address: string) {
     setPhase("preparing");
-    setStatus("Wallet is eligible. Creating a credential secret locally in this browser.");
-    const { subjectSecret, credentialSalt, commitment } = await createCredentialSecrets();
+    const reuse = await secretToReuse(address);
+    setStatus(reuse ? "Wallet is eligible. Renewing the credential in this browser and keeping your private IDs." : "Wallet is eligible. Creating a credential secret locally in this browser.");
+    const { subjectSecret, credentialSalt, commitment } = await createCredentialSecrets(reuse);
     setStatus("Creating a fresh one-time enrollment request.");
     const challengeResponse = await fetch("/api/enrollment/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, gateId: defaultGateId }) });
     const challenge = await responseJson<{ challengeId: string; message: string; gateId: string } & ApiError>(challengeResponse);
@@ -201,7 +233,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     if (!issued.success) throw new Error("Issuer returned an unexpected response shape. Try again in a moment.");
     setPhase("saving");
     setStatus("Credential issued. Saving it only in this browser.");
-    await saveCredential({ ...issued.data, subjectSecret, credentialSalt, storedAt: new Date().toISOString() });
+    await saveCredential({ ...issued.data, subjectSecret, credentialSalt, walletTag: walletTagFor(address), storedAt: new Date().toISOString() });
     setComplete(true);
     setPhase("complete");
     if (returnTo) {
@@ -314,7 +346,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       {alreadyEnrolled && !started ? (
         <section aria-labelledby="already-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
           <h2 id="already-title" className="text-lg font-medium">This browser is already enrolled</h2>
-          <p className="mt-2 leading-7 text-paper-200">You can skip this page. Enroll again only to use a different wallet.</p>
+          <p className="mt-2 leading-7 text-paper-200">You can skip this page. Come back when the credential is about to expire. Enrolling again with the same wallet keeps your private IDs.</p>
           <NextApps returnTo={returnTo} />
         </section>
       ) : null}
@@ -344,6 +376,8 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
           {!disclosed ? <p id="enrollment-button-help" className="text-sm leading-6 text-paper-200">Tick the box first.</p> : null}
         </div>
       </section>
+
+      {overwritePrompt ? <OverwriteConfirmation prompt={overwritePrompt} walletLabel={walletLabel} cancelRef={overwriteCancelRef} onAnswer={answerOverwritePrompt} /> : null}
 
       {issue ? (
         <Alert variant="destructive" className="rounded-2xl border-alert-400/35 bg-alert-400/[0.08] p-5">
@@ -379,11 +413,38 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       {complete && !returnTo ? (
         <section aria-labelledby="complete-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
           <h2 id="complete-title" className="text-lg font-medium">You are enrolled</h2>
-          <p className="mt-2 leading-7 text-paper-200">Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential.</p>
+          <p className="mt-2 leading-7 text-paper-200">Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential. You would then need to enroll again, and apps would see new IDs.</p>
           <NextApps />
         </section>
       ) : null}
     </div>
+  );
+}
+
+function OverwriteConfirmation({ prompt, walletLabel, cancelRef, onAnswer }: { prompt: OverwritePrompt; walletLabel: string | null; cancelRef: RefObject<HTMLButtonElement | null>; onAnswer: (answer: OverwriteAnswer) => void }) {
+  const different = prompt.choice.kind === "ask-different";
+  const button = "min-h-11 rounded-[0.625rem] px-4";
+  const outline = `${button} border-paper-50/18 bg-transparent hover:bg-paper-50/8`;
+  return (
+    <section role="alert" aria-labelledby="overwrite-title" className="rounded-2xl border border-alert-400/35 bg-ink-900 p-5 sm:p-6">
+      <h2 id="overwrite-title" className="text-lg font-medium">{different ? "Replace the credential in this browser?" : "Is this the same wallet as before?"}</h2>
+      <p className="mt-2 leading-7 text-paper-200">
+        {prompt.choice.kind === "ask-different"
+          ? `This browser holds a credential for wallet ${prompt.choice.existingTag}. Enrolling ${walletLabel ?? "this wallet"} replaces it, and every app will see a new private ID for you. The old ID stops working here.`
+          : "This browser already holds a credential from an earlier enrollment. If it is the same wallet, you keep your private ID in every app. If it is a different wallet, you get a new ID and the old one stops working here."}
+      </p>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {different ? (
+          <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("new-id")}>Replace it</Button>
+        ) : (
+          <>
+            <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("keep-id")}>Same wallet, keep my ID</Button>
+            <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("new-id")}>Different wallet, new ID</Button>
+          </>
+        )}
+        <Button ref={cancelRef} type="button" className={button} onClick={() => onAnswer("cancel")}>Cancel</Button>
+      </div>
+    </section>
   );
 }
 

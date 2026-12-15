@@ -658,4 +658,83 @@ describe("enrollment interaction", () => {
   });
 });
 
+describe("renewing a credential in the same browser", () => {
+  const sameTag = "GAAAAA…AAAWHF";
+  const storedCredential = (walletTag?: string) => ({ ...issuedCredential, subjectSecret: "kept-secret", credentialSalt: "8".repeat(64), storedAt: "2026-11-01T00:00:00.000Z", ...(walletTag ? { walletTag } : {}) });
+  function stubIssuer() {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ challengeId: "renew-challenge", message: "renew me", gateId: "premium-holder" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  function startEnrollment() {
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+  }
+
+  it("keeps the secret for the same wallet without asking, and never sends it or the tag", async () => {
+    loadCredential.mockResolvedValue(storedCredential(sameTag));
+    const fetchMock = stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith({ subjectSecret: "kept-secret" });
+    expect(screen.queryByRole("heading", { name: "Replace the credential in this browser?" })).not.toBeInTheDocument();
+    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ walletTag: sameTag }));
+    expect(Object.keys(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).sort()).toEqual(["address", "challengeId", "commitment", "gateId", "message", "signature"]);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(String(init?.body)).not.toContain("kept-secret");
+      expect(String(init?.body)).not.toContain(sameTag);
+    }
+  });
+
+  it("asks before a different wallet replaces the credential, and Cancel changes nothing", async () => {
+    loadCredential.mockResolvedValue(storedCredential("GBBBBB…BBBXYZ"));
+    stubIssuer();
+    startEnrollment();
+
+    expect(await screen.findByRole("heading", { name: "Replace the credential in this browser?" })).toBeInTheDocument();
+    expect(screen.getByText(/wallet GBBBBB…BBBXYZ/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(createCredentialSecrets).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("Enrollment cancelled. The credential in this browser is unchanged.")).toBeInTheDocument();
+    expect(signMessage).not.toHaveBeenCalled();
+    expect(saveCredential).not.toHaveBeenCalled();
+  });
+
+  it("makes a new secret when the user chooses to replace the credential with another wallet", async () => {
+    loadCredential.mockResolvedValue(storedCredential("GBBBBB…BBBXYZ"));
+    stubIssuer();
+    startEnrollment();
+    fireEvent.click(await screen.findByRole("button", { name: "Replace it" }));
+
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+    expect(saveCredential).toHaveBeenCalledWith(expect.objectContaining({ subjectSecret: "secret", walletTag: sameTag }));
+  });
+
+  it("asks about a credential saved before wallet tags, and keeps the secret only for the same wallet", async () => {
+    loadCredential.mockResolvedValue(storedCredential());
+    stubIssuer();
+    startEnrollment();
+    expect(await screen.findByRole("heading", { name: "Is this the same wallet as before?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Same wallet, keep my ID" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith({ subjectSecret: "kept-secret" });
+    cleanup();
+
+    createCredentialSecrets.mockClear();
+    stubIssuer();
+    startEnrollment();
+    fireEvent.click(await screen.findByRole("button", { name: "Different wallet, new ID" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(createCredentialSecrets).toHaveBeenCalledWith(undefined);
+  });
+});
 import { EnrollmentFlow } from "./enrollment-flow";
