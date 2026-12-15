@@ -3,8 +3,9 @@ import { NextRequest } from "next/server";
 import { Keypair } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { consume, reserve, release, issueCredential, config } = vi.hoisted(() => ({
+const { consume, reserve, release, issueCredential, checkEligibility, config } = vi.hoisted(() => ({
   consume: vi.fn(),
+  checkEligibility: vi.fn(),
   reserve: vi.fn(),
   release: vi.fn(),
   issueCredential: vi.fn(),
@@ -15,6 +16,8 @@ vi.mock("@/lib/server/enrollment-store", () => ({
   get durableEnrollmentStoreConfigured() { return config.enrollment; },
   enrollmentStore: { consume },
 }));
+
+vi.mock("@/lib/stellar/eligibility", () => ({ checkWalletEligibility: checkEligibility }));
 
 vi.mock("@/lib/server/enrollment-quota", () => ({ enrollmentQuota: { reserve, release } }));
 
@@ -45,7 +48,7 @@ import { publishCredentialRoot } from "@/lib/server/root-publisher";
 import { CredentialTreeIssueError } from "@/lib/server/credential-tree";
 
 const challengeId = "2fe46d77-e928-44be-8725-8bbbd1c18df7";
-const message = "VeilPass enrollment\norigin:http://localhost:3000\ngate:premium-holder\nnonce:test";
+const message = "VeilPass enrollment\nSign this only on http://localhost:3000. If another site sent you here, do not sign.\norigin:http://localhost:3000\nwallet:GTEST\nnetwork:Test SDF Network ; September 2015\ngate:premium-holder\nexpires:2026-12-15T10:05:00.000Z\nnonce:test";
 
 function request(body: unknown) {
   return new NextRequest("http://localhost:3000/api/enrollment/issue", {
@@ -75,6 +78,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     consume.mockResolvedValue(true);
     reserve.mockReset().mockResolvedValue("2026-12-15");
     release.mockReset().mockResolvedValue(undefined);
+    checkEligibility.mockReset().mockResolvedValue({ configured: true, eligible: true, hasTrustline: true });
     issueCredential.mockReset();
     issueCredential.mockResolvedValue({ pathElements: [], pathIndices: [], root: "0".repeat(64), credentialRoot: "0".repeat(64), leafIndex: 0, leafNonce: "3".repeat(64), merklePath: [], pathIsRight: [], revocationHash: "4".repeat(64) });
     vi.stubEnv("VEILPASS_ISSUER_SECRET", Keypair.random().secret());
@@ -121,6 +125,31 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
 
     expect(response.status).toBe(400);
     expect(consume).not.toHaveBeenCalled();
+    expect(issueCredential).not.toHaveBeenCalled();
+  });
+
+  it("checks eligibility again before issuing", async () => {
+    const wallet = Keypair.random();
+    expect((await POST(request(payload(wallet, wallet.signMessage(message))))).status).toBe(201);
+    expect(checkEligibility).toHaveBeenCalledWith(wallet.publicKey());
+  });
+
+  it("refuses a wallet that is no longer eligible without reserving quota", async () => {
+    const wallet = Keypair.random();
+    checkEligibility.mockResolvedValueOnce({ configured: true, eligible: false, hasTrustline: true });
+    const response = await POST(request(payload(wallet, wallet.signMessage(message))));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "NOT_ELIGIBLE" });
+    expect(consume).toHaveBeenCalledOnce();
+    expect(reserve).not.toHaveBeenCalled();
+    expect(issueCredential).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when eligibility cannot be checked at issue time", async () => {
+    const wallet = Keypair.random();
+    checkEligibility.mockRejectedValueOnce(new Error("horizon down"));
+    expect((await POST(request(payload(wallet, wallet.signMessage(message))))).status).toBe(503);
+    expect(reserve).not.toHaveBeenCalled();
     expect(issueCredential).not.toHaveBeenCalled();
   });
 
@@ -188,6 +217,15 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     expect(publishCredentialRoot).not.toHaveBeenCalled();
   });
 
+  it("answers a repeated commitment with PROOF_INVALID and keeps the quota unit", async () => {
+    const wallet = Keypair.random();
+    issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "duplicate_commitment", beforePublication: false }));
+    const response = await POST(request(payload(wallet, wallet.signMessage(message))));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
+    expect(release).not.toHaveBeenCalled();
+  });
+
   it("gives back the quota unit only when issuance failed before a root was published", async () => {
     const wallet = Keypair.random();
     const signed = payload(wallet, wallet.signMessage(message));
@@ -207,6 +245,17 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     expect((await POST(request(signed))).status).toBe(503);
     expect(release).not.toHaveBeenCalled();
     vi.mocked(console.error).mockRestore();
+  });
+
+  it("passes a keyed digest of the wallet so a new enrollment replaces the earlier one", async () => {
+    const first = Keypair.random();
+    const second = Keypair.random();
+    expect((await POST(request(payload(first, first.signMessage(message))))).status).toBe(201);
+    expect((await POST(request(payload(second, second.signMessage(message))))).status).toBe(201);
+    const [one, two] = issueCredential.mock.calls.map(([input]) => (input as { holderDigest: string }).holderDigest);
+    expect(one).toMatch(/^[a-f0-9]{64}$/);
+    expect(two).toMatch(/^[a-f0-9]{64}$/);
+    expect(one).not.toBe(two);
   });
 
   it("passes a root reader that the tree store calls while holding its lock", async () => {

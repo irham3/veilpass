@@ -89,6 +89,27 @@ describe("PostgreSQL credential Merkle tree", () => {
     expect(String(credentialInsert)).toContain("credential_merkle_credentials");
   });
 
+  it("rejects a repeated commitment before publishing a root", async () => {
+    connectionUnsafe.mockImplementation(async (query: string) => query.startsWith("select 1") ? [{ "?column?": 1 }] : []);
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    await expect(store.issue(issueInput)).rejects.toMatchObject({ name: "CredentialTreeIssueError", stage: "duplicate_commitment", beforePublication: false });
+    expect(issueInput.publishRoot).not.toHaveBeenCalled();
+    expect(sql.begin).not.toHaveBeenCalled();
+  });
+
+  it("zeroes the wallet's earlier live leaf and stores the holder digest", async () => {
+    const earlierLeaf = { level: 0, node_index: 7, node_value: `${"00".repeat(31)}01` };
+    connectionUnsafe.mockImplementation(async (query: string) => query.includes("holder_digest") ? [{ leaf_index: 7 }, { leaf_index: 9 }] : query.includes("credential_tree_nodes") ? [earlierLeaf] : []);
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    await store.issue({ ...issueInput, holderDigest: "h1" });
+    expect(issueInput.publishRoot).toHaveBeenCalledOnce();
+    const nodeWrites = txUnsafe.mock.calls.filter(([query]) => String(query).includes("credential_tree_nodes"));
+    // Leaf 9 was already zeroed (revoked), so only the new leaf and leaf 7 are written.
+    expect(nodeWrites).toHaveLength(2);
+    expect(nodeWrites.map(([, params]) => (params as unknown[]).slice(0, 4))).toContainEqual(["premium-holder", 0, 7, "00".repeat(32)]);
+    expect((txUnsafe.mock.calls.at(-1)![1] as unknown[]).at(-1)).toBe("h1");
+  });
+
   it("fails closed for unsynchronized trees and skips missing, expired, or root-mismatched witnesses", async () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     connectionUnsafe.mockImplementation(async (query: string) => query.includes("credential_tree_nodes") ? [{ level: CREDENTIAL_TREE_DEPTH, node_index: 0, node_value: `${"00".repeat(31)}03` }] : []);

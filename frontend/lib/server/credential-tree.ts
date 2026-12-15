@@ -33,6 +33,8 @@ export type CredentialTreeIssueInput = {
   readGateRoot?: () => Promise<string>;
   /** Publish exactly this proposed root before the issuer makes it usable. */
   publishRoot: (newRoot: string, currentRoot: string) => Promise<void>;
+  /** Keyed digest of the wallet. The wallet's earlier live leaves in this gate are zeroed in the same publication. */
+  holderDigest?: string;
 };
 
 /** Stages that run before the root is sent to the chain: nothing was published, so the caller may give back quota. */
@@ -71,7 +73,7 @@ export interface CredentialTreeStoreLike {
 }
 
 type NodeMap = Map<string, string>;
-type CredentialRecord = MerkleWitness & { credentialCommitment: string; expiresAt: string; epoch: number };
+type CredentialRecord = MerkleWitness & { credentialCommitment: string; expiresAt: string; epoch: number; holderDigest?: string };
 
 let pedersenPromise: Promise<BarretenbergSync> | undefined;
 async function getPedersen(): Promise<BarretenbergSync> {
@@ -133,6 +135,13 @@ async function writeLeaf(nodes: NodeMap, leafIndex: number, leaf: string): Promi
   }
 }
 
+/** Copies the tree with the given leaves zeroed, so the caller can publish one root that drops them and adds a new leaf. */
+async function withLeavesZeroed(nodes: NodeMap, leafIndexes: number[]): Promise<NodeMap> {
+  const working = new Map(nodes);
+  for (const index of leafIndexes) await writeLeaf(working, index, ZERO_FIELD);
+  return working;
+}
+
 /**
  * Zeroes the leaf in `nodes` and publishes the new root. Publishing comes first and is never rolled back:
  * a failed save must leave the credential blocked. Running the command again finds the root already
@@ -189,15 +198,18 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
         expectedRoot = canonicalFieldHex(input.readGateRoot ? await input.readGateRoot() : input.expectedRoot);
       } catch (error) { throw issueError("read_gate_root", error); }
       if (nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) !== expectedRoot) throw new CredentialTreeIssueError("load_tree", "Credential tree is out of sync with the contract root");
+      if (this.credentials.has(`${input.gateId}:${canonicalFieldHex(input.credentialCommitment)}`)) throw new CredentialTreeIssueError("duplicate_commitment", "Credential commitment is already in this gate");
+      let working: NodeMap;
       let prepared;
       try {
-        prepared = await this.prepareLeaf(nodes, input);
+        working = await withLeavesZeroed(nodes, this.liveLeavesOf(input.gateId, input.holderDigest, nodes));
+        prepared = await this.prepareLeaf(working, input);
       } catch (error) { throw issueError("build_witness", error); }
       const { leafIndex, leafNonce, revocationHash, leaf, witness } = prepared;
       await input.publishRoot(witness.credentialRoot, expectedRoot);
-      await writeLeaf(nodes, leafIndex, leaf);
-      this.nodesByGate.set(input.gateId, nodes);
-      const record: CredentialRecord = { ...witness, leafNonce, revocationHash, credentialCommitment: canonicalFieldHex(input.credentialCommitment), expiresAt: input.expiresAt, epoch: input.epoch };
+      await writeLeaf(working, leafIndex, leaf);
+      this.nodesByGate.set(input.gateId, working);
+      const record: CredentialRecord = { ...witness, leafNonce, revocationHash, credentialCommitment: canonicalFieldHex(input.credentialCommitment), expiresAt: input.expiresAt, epoch: input.epoch, holderDigest: input.holderDigest };
       this.credentials.set(`${input.gateId}:${record.credentialCommitment}`, record);
       return record;
     });
@@ -227,6 +239,13 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
     const witness = await merkleWitnessForLeaf(nodes, record.leafIndex, leaf);
     if (witness.credentialRoot !== canonicalFieldHex(expectedRoot)) return null;
     return { ...witness, leafNonce: record.leafNonce, revocationHash: record.revocationHash };
+  }
+
+  private liveLeavesOf(gateId: string, holderDigest: string | undefined, nodes: NodeMap): number[] {
+    if (!holderDigest) return [];
+    return [...this.credentials]
+      .filter(([key, record]) => key.startsWith(`${gateId}:`) && record.holderDigest === holderDigest && nodeValue(nodes, 0, record.leafIndex) !== ZERO_FIELD)
+      .map(([, record]) => record.leafIndex);
   }
 
   private async prepareLeaf(nodes: NodeMap, input: CredentialTreeIssueInput) {
@@ -280,11 +299,20 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       const nodes = await loadNodes(connection, input.gateId);
       if (nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) !== expectedRoot) throw new Error("Credential tree is out of sync with the contract root");
       stage = "build_witness";
-      const leafIndex = chooseCredentialLeafIndex(nodes);
+      const [existing] = await connection.unsafe("select 1 from veilpass.credential_merkle_credentials where gate_id = $1 and commitment = $2", [input.gateId, canonicalFieldHex(input.credentialCommitment)]);
+      if (existing) { stage = "duplicate_commitment"; throw new Error("Credential commitment is already in this gate"); }
+      const replaced: number[] = [];
+      if (input.holderDigest) {
+        const earlier = await connection.unsafe<Array<{ leaf_index: number }>>("select leaf_index from veilpass.credential_merkle_credentials where gate_id = $1 and holder_digest = $2", [input.gateId, input.holderDigest]);
+        for (const { leaf_index } of earlier) if (nodeValue(nodes, 0, leaf_index) !== ZERO_FIELD) replaced.push(leaf_index);
+      }
+      // The rollback root is expectedRoot, the tree before this call, so a failed persist leaves the earlier leaves live.
+      const working = await withLeavesZeroed(nodes, replaced);
+      const leafIndex = chooseCredentialLeafIndex(working);
       const leafNonce = randomFieldHex(randomBytes(32));
       const revocationHash = randomFieldHex(randomBytes(32));
       const leaf = await credentialLeaf({ credentialCommitment: input.credentialCommitment, gateIdHash: await deterministicGateIdHash(input.gateId), epoch: input.epoch, credentialExpirySeconds: expirySeconds(input.expiresAt), leafNonce, revocationHash });
-      const witness = await merkleWitnessForLeaf(nodes, leafIndex, leaf);
+      const witness = await merkleWitnessForLeaf(working, leafIndex, leaf);
       stage = "publish_contract_root";
       await input.publishRoot(witness.credentialRoot, expectedRoot);
       publishedRoot = witness.credentialRoot;
@@ -293,11 +321,12 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       // client API that owns `.begin()`. Keep its session-level gate lock while
       // using the pool client for the short atomic persistence transaction.
       await this.sql.begin(async (tx) => {
-        await writeLeaf(nodes, leafIndex, leaf);
-        await saveLeafPath(tx, input.gateId, nodes, leafIndex);
+        await writeLeaf(working, leafIndex, leaf);
+        await saveLeafPath(tx, input.gateId, working, leafIndex);
+        for (const index of replaced) await saveLeafPath(tx, input.gateId, working, index);
         await tx.unsafe(
-          "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index, credential_root) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-          [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), leafNonce, revocationHash, leafIndex, witness.credentialRoot],
+          "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index, credential_root, holder_digest) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+          [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), leafNonce, revocationHash, leafIndex, witness.credentialRoot, input.holderDigest ?? null],
         );
       });
       return { ...witness, leafNonce, revocationHash };

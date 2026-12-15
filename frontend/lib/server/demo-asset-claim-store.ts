@@ -27,6 +27,8 @@ export class DemoAssetClaimStore implements DemoAssetClaimStoreLike {
   private claims = new Map<string, ClaimRecord>();
 
   async issue(input: IssueInput): Promise<DemoAssetChallenge> {
+    const cutoff = Date.now() - 60 * 60_000;
+    for (const [key, challenge] of this.challenges) if (challenge.expiresAtMs < cutoff) this.challenges.delete(key);
     const challengeId = randomUUID();
     const expiresAtMs = Date.now() + 5 * 60_000;
     const message = messageFor({ ...input, nonce: randomBytes(32).toString("base64url") });
@@ -72,6 +74,8 @@ export class PostgresDemoAssetClaimStore implements DemoAssetClaimStoreLike {
     const expiresAt = new Date(Date.now() + 5 * 60_000);
     const message = messageFor({ ...input, nonce: randomBytes(32).toString("base64url") });
     await this.sql`insert into veilpass.demo_asset_claim_challenges (id, address_digest, message_digest, expires_at) values (${challengeId}, ${digest(input.address)}, ${digest(message)}, ${expiresAt})`;
+    // Rows are useless one hour after they expire. A failed sweep must never block a claim.
+    await this.sql`delete from veilpass.demo_asset_claim_challenges where expires_at < now() - interval '1 hour'`.catch(() => undefined);
     return { challengeId, message, expiresAt: expiresAt.toISOString() };
   }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EnrollmentStore } from "./enrollment-store";
+import { EnrollmentStore, enrollmentMessage } from "./enrollment-store";
 
 const input = { address: "GTESTADDRESS", gateId: "premium-holder", origin: "https://login.veilpass.dev" };
 
@@ -47,7 +47,7 @@ describe("in-memory enrollment challenges", () => {
     const first = await store.issue(input);
     const second = await store.issue(input);
     expect(first.challengeId).not.toBe(second.challengeId);
-    expect(first.message).toContain("origin:https://login.veilpass.dev\ngate:premium-holder\nnonce:");
+    expect(first.message).toMatch(/^VeilPass enrollment\nSign this only on https:\/\/login\.veilpass\.dev\. .+\norigin:https:\/\/login\.veilpass\.dev\nwallet:GTESTADDRESS\nnetwork:Test SDF Network ; September 2015\ngate:premium-holder\nexpires:2026-09-25T10:05:00\.000Z\nnonce:[\w-]+$/);
     expect(first.message).not.toBe(second.message);
     expect(first.expiresAt).toBe("2026-09-25T10:05:00.000Z");
 
@@ -55,6 +55,19 @@ describe("in-memory enrollment challenges", () => {
     expect(await store.consume(claim)).toBe(true);
     expect(await store.consume(claim)).toBe(false);
     expect(await store.consume({ ...claim, challengeId: second.challengeId, message: second.message })).toBe(true);
+  });
+
+  it("keeps the message under the issue route's 1024 character limit", () => {
+    expect(enrollmentMessage({ origin: "https://" + "a".repeat(80) + ".example", address: "G" + "A".repeat(55), gateId: "g".repeat(128), expiresAt: new Date() }).length).toBeLessThan(1024);
+  });
+
+  it("drops challenges an hour after they expire", async () => {
+    vi.useFakeTimers();
+    const store = new EnrollmentStore();
+    await store.issue(input);
+    vi.advanceTimersByTime(61 * 60_000 + 5 * 60_000);
+    await store.issue(input);
+    expect(store["records"].size).toBe(1);
   });
 
   it("rejects unknown, mismatched, and expired challenges without spending a valid one", async () => {

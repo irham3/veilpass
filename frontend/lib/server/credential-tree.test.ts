@@ -71,6 +71,31 @@ describe("credential Merkle tree", () => {
     expect(refreshed).toMatchObject({ credentialRoot: root, leafNonce: first.leafNonce, revocationHash: first.revocationHash });
   });
 
+  it("rejects a repeated commitment before publishing", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    let root = zero;
+    const input = { gateId: "premium-holder", epoch: 1, credentialCommitment: "0f".padStart(64, "0"), expiresAt: expiry };
+    await store.issue({ ...input, expectedRoot: root, publishRoot: async (next) => { root = next; } });
+    const publishRoot = vi.fn(async () => undefined);
+    await expect(store.issue({ ...input, expectedRoot: root, publishRoot })).rejects.toMatchObject({ stage: "duplicate_commitment", beforePublication: false });
+    expect(publishRoot).not.toHaveBeenCalled();
+  });
+
+  it("replaces a wallet's earlier credential in the same publication", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    let root = zero;
+    const publishRoot = vi.fn(async (next: string) => { root = next; });
+    const issue = (commitment: string, holderDigest: string) => store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment.padStart(64, "0"), expiresAt: expiry, expectedRoot: root, publishRoot, holderDigest });
+    await issue("21", "h1");
+    await issue("22", "h1");
+    await issue("23", "h2");
+    expect(publishRoot).toHaveBeenCalledTimes(3);
+    const witness = (commitment: string) => store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: commitment.padStart(64, "0"), expectedRoot: root });
+    await expect(witness("21")).resolves.toBeNull();
+    await expect(witness("22")).resolves.toMatchObject({ credentialRoot: root });
+    await expect(witness("23")).resolves.toMatchObject({ credentialRoot: root });
+  });
+
   it("does not commit a leaf when publishing its root fails", async () => {
     const store = new InMemoryCredentialTreeStore();
     await expect(store.issue({
