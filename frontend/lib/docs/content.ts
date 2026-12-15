@@ -17,7 +17,7 @@ export const docPath = (slug: string) => `/docs${slug ? `/${slug}` : ""}`;
 
 export const sectionId = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const testnetContractId = "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK";
+const testnetContractId = "CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W";
 const install = `npm install @veilpass/sdk @veilpass/shared @veilpass/server`;
 const client = `import { VeilPass } from "@veilpass/sdk";
 

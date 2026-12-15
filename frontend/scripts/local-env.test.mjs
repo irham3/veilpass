@@ -6,7 +6,7 @@ const values = {
   hostOrigin: "http://localhost:3000",
   loginOrigin: "http://localhost:3000",
   rpcUrl: "https://soroban-testnet.stellar.org",
-  contractId: "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK",
+  contractId: "CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W",
   sourceAccount: "GDVP7QVOCQ4L4CDNXVWD53ATXGYDXTDOYVFPJ3UA5OTWJW7XGXSNFXRJ",
   gateId: "premium-holder",
   gateEpoch: 1,
@@ -24,7 +24,7 @@ describe("local environment setup", () => {
   test("renders a usable ignored .env.local without production database defaults", () => {
     const text = buildLocalEnvText(values);
 
-    expect(text).toContain("NEXT_PUBLIC_VEILPASS_CONTRACT_ID=CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK");
+    expect(text).toContain("NEXT_PUBLIC_VEILPASS_CONTRACT_ID=CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W");
     expect(text).toContain("VEILPASS_CREDENTIAL_ROOT=0000000000000000000000000000000000000000000000000000000000000000");
     expect(text).toContain("VEILPASS_ASSET_TYPE=native");
     expect(text).toContain("VEILPASS_ASSET_CODE=XLM");
@@ -38,7 +38,7 @@ describe("local environment setup", () => {
 
     expect(summary).toContain(".env.local");
     expect(summary).toContain("native XLM");
-    expect(summary).toContain("CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK");
+    expect(summary).toContain("CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W");
     expect(summary).not.toContain("issuer-secret");
     expect(summary).not.toContain("simulator-secret");
     expect(summary).not.toContain("fixture-secret");

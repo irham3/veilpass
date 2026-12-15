@@ -11,7 +11,7 @@ export const DEFAULT_TESTNET_DEPLOYMENT = {
   hostOrigin: "http://localhost:3000,http://app-a.localhost:3000,http://app-b.localhost:3000",
   loginOrigin: "http://localhost:3000",
   rpcUrl: "https://soroban-testnet.stellar.org",
-  contractId: "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK",
+  contractId: "CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W",
   sourceAccount: "GDVP7QVOCQ4L4CDNXVWD53ATXGYDXTDOYVFPJ3UA5OTWJW7XGXSNFXRJ",
   gateId: "premium-holder",
   gateEpoch: 1,

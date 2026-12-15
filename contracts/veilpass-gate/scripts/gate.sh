@@ -51,7 +51,7 @@ case "$network" in
     rpc_url="${rpc_url:-https://soroban-testnet.stellar.org}"
     gate="${gate:-premium-holder}"
     if [ "$command" = smoke ]; then
-      contract="${contract:-CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK}"
+      contract="${contract:-CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W}"
       source="${source:-GDVP7QVOCQ4L4CDNXVWD53ATXGYDXTDOYVFPJ3UA5OTWJW7XGXSNFXRJ}"
     fi ;;
   mainnet)
