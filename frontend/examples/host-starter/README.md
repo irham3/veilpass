@@ -56,6 +56,7 @@ This is a starting point, not a hardened service.
 - **Pinned proof files.** `proof/` is copied from the VeilPass release this was built against (`proof/manifest.json`). Update all three files together when the circuit changes; a mismatched key rejects every proof.
 - **One verification at a time.** `lib/zk.mjs` queues proofs in memory. Use a worker pool if you expect load.
 - **No rate limiting.** Put limits on `/api/challenges` and `/api/verify` yourself.
+- **Session length.** A login lasts `SESSION_HOURS`, 12 by default. The proof expires after 5 minutes, but that only limits when it can be submitted. A credential revoked after login keeps working until its session ends, so pick a shorter length if revocation has to take effect quickly.
 - **Stateless sessions.** The cookie cannot be revoked before it expires. Use a server-side session table if you need that.
 - **Do not log proofs or public inputs.** They are sensitive. The starter logs only request IDs and error codes.
 - **Not anonymous.** The issuer saw the wallet at enrollment, and IP address, timing and on-chain activity are still visible.
