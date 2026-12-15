@@ -30,14 +30,14 @@ describe("credential Merkle tree", () => {
   it("uses the root read inside the lock instead of the stale expectedRoot", async () => {
     const store = new InMemoryCredentialTreeStore();
     const publishRoot = vi.fn(async () => undefined);
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0c".padStart(64, "0"), credentialSalt: "0d".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), readGateRoot: async () => zero, publishRoot })).resolves.toMatchObject({ leafIndex: expect.any(Number) });
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0c".padStart(64, "0"), expiresAt: expiry, expectedRoot: "01".repeat(32), readGateRoot: async () => zero, publishRoot })).resolves.toMatchObject({ leafIndex: expect.any(Number) });
     expect(publishRoot).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^[0-9a-f]{64}$/), zero);
   });
 
   it("reports a failing root reader as read_gate_root", async () => {
     const store = new InMemoryCredentialTreeStore();
     const publishRoot = vi.fn(async () => undefined);
-    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0e".padStart(64, "0"), credentialSalt: "0f".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, readGateRoot: async () => { throw new Error("rpc down"); }, publishRoot })).rejects.toMatchObject({ stage: "read_gate_root", beforePublication: true });
+    await expect(store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0e".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, readGateRoot: async () => { throw new Error("rpc down"); }, publishRoot })).rejects.toMatchObject({ stage: "read_gate_root", beforePublication: true });
     expect(publishRoot).not.toHaveBeenCalled();
   });
 
