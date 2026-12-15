@@ -196,6 +196,12 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     expect((await POST(request(signed))).status).toBe(503);
     expect(release).toHaveBeenCalledExactlyOnceWith({ address: wallet.publicKey(), gateId: "premium-holder", day: "2026-12-15" });
 
+    // A refund that fails is logged; the visitor still gets the 503, not a crash.
+    release.mockRejectedValueOnce(new Error("quota offline"));
+    issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "load_tree", beforePublication: true }));
+    expect((await POST(request(signed))).status).toBe(503);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("enrollment_quota_release_failed"));
+
     release.mockClear();
     issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "publish_contract_root", beforePublication: false }));
     expect((await POST(request(signed))).status).toBe(503);
