@@ -139,7 +139,7 @@ From `frontend/`, `npm run production:acceptance` checks hosted-login health, th
 Use only a disposable Testnet credential, and record the request ID plus error code rather than sensitive request bodies. Current evidence is in [`live-acceptance-checklist.md`](evidence/live-acceptance-checklist.md), [`host-network-capture-redacted-2026-09-29.md`](evidence/host-network-capture-redacted-2026-09-29.md), and [`test-report.md`](evidence/test-report.md).
 
 - **Replay:** a consumed host challenge must return `CHALLENGE_SPENT`; a fresh attempt requires a new server challenge.
-- **Expiry:** an unused proof sent after its `proofExpiresAt` must return `CREDENTIAL_EXPIRED`. If the shorter server challenge expires first, `CHALLENGE_EXPIRED` is also a correct fail-closed result. Record the times and returned code to distinguish them.
+- **Expiry:** an unused proof sent after its `proofExpiresAt` (the host challenge's expiry) must return `CHALLENGE_EXPIRED`. `CREDENTIAL_EXPIRED` now means the credential itself ran out and appears only in the hosted login. Record the times and the returned code.
 - **Revocation:** the gate operator runs `npm run credential:revoke -- --gate <gate> --hash <revocation hash>`, which removes the credential from the tree and publishes the new root. Verify the Testnet transaction, then start a fresh login. It must return `CREDENTIAL_REVOKED`. Existing host sessions may remain valid until their own expiry; revocation blocks new proof acceptance, not retroactive cookie invalidation.
 - **Origin/gate mismatch:** an origin outside the exact allowlist must be rejected. Public acceptance sends an untrusted challenge request and expects HTTP 403; no login popup is required for that check.
 

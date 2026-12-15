@@ -74,12 +74,12 @@ The successful result deliberately omits the proof and those public inputs. It d
 | `WRONG_NETWORK` | Wallet is not on the configured Stellar network | Ask the user to switch to that network |
 | `USER_REJECTED` | User declined a wallet prompt | Let the user retry deliberately |
 | `NOT_ELIGIBLE` | Account failed the configured asset rule | Explain the active gate rule without exposing balance data to the host |
-| `CHALLENGE_EXPIRED` | One-time challenge expired | Start a fresh login and challenge |
+| `CHALLENGE_EXPIRED` | One-time challenge, and the proof made for it, expired | Start a fresh login and challenge. No re-enrollment needed |
 | `CHALLENGE_SPENT` | Challenge/nullifier was already consumed | Start a fresh login; never replay the old payload |
 | `ORIGIN_MISMATCH` | Trusted origin did not match proof/challenge | Fail closed and investigate configuration |
 | `GATE_MISMATCH` | Gate differs from configured policy | Fail closed and use an allowed gate ID |
 | `STALE_EPOCH` | Credential belongs to an old gate epoch | Re-enrollment may be required |
-| `CREDENTIAL_EXPIRED` | Credential proof lifetime ended | Re-enrollment may be required |
+| `CREDENTIAL_EXPIRED` | The credential's own lifetime ended | Raised by the hosted login before a proof exists; the user must enroll again |
 | `CREDENTIAL_REVOKED` | Gate/credential was revoked | Do not retry the same credential |
 | `PROOF_INVALID` | Schema, binding, root, or cryptographic proof failed | Fail closed; log only request ID and safe code |
 | `ASSET_TRUSTLINE_REQUIRED` | Configured credit asset trustline is missing | Only relevant to a credit-asset deployment |
