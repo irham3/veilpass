@@ -58,10 +58,16 @@ export async function POST(request: NextRequest) {
       credentialCommitment: parsed.data.commitment,
       expiresAt,
       expectedRoot: policy.credentialRoot,
+      readGateRoot: async () => (await getGatePolicy(parsed.data.gateId)).credentialRoot,
       publishRoot: async (newRoot, currentRoot) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, currentRoot, newRoot }),
     });
   } catch (error) {
     const stage = error instanceof CredentialTreeIssueError ? error.stage : "unknown";
+    if (error instanceof CredentialTreeIssueError && error.beforePublication) {
+      // Nothing reached the chain, so the visitor should not lose a daily enrollment for our failure.
+      await enrollmentQuota.release({ address: parsed.data.address, gateId: parsed.data.gateId })
+        .catch(() => console.error(JSON.stringify({ event: "enrollment_quota_release_failed", requestId: id })));
+    }
     return unavailable(id, `credential_tree.${stage}`);
   }
   let payload;

@@ -9,6 +9,8 @@ type Limits = { wallet: number; gate: number };
 /** Counts one enrollment for today (UTC). Resolves false, and counts nothing, when the wallet or the gate has used its daily limit. */
 export interface EnrollmentQuota {
   reserve(input: ReserveInput): Promise<boolean>;
+  /** Gives back one unit taken by `reserve` when the enrollment failed before anything was published. Never goes below zero. */
+  release(input: ReserveInput): Promise<void>;
 }
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -35,14 +37,25 @@ export class MemoryEnrollmentQuota implements EnrollmentQuota {
       this.counts.clear();
     }
     const limits = dailyLimits();
-    const gateKey = JSON.stringify([gateId]);
-    const walletKey = JSON.stringify([gateId, digest(address)]);
+    const { gateKey, walletKey } = this.keys({ address, gateId });
     const gateCount = this.counts.get(gateKey) ?? 0;
     const walletCount = this.counts.get(walletKey) ?? 0;
     if (gateCount >= limits.gate || walletCount >= limits.wallet) return false;
     this.counts.set(gateKey, gateCount + 1);
     this.counts.set(walletKey, walletCount + 1);
     return true;
+  }
+
+  async release(input: ReserveInput) {
+    if (utcDay() !== this.day) return;
+    for (const key of Object.values(this.keys(input))) {
+      const count = this.counts.get(key) ?? 0;
+      if (count > 0) this.counts.set(key, count - 1);
+    }
+  }
+
+  private keys({ address, gateId }: ReserveInput) {
+    return { gateKey: JSON.stringify([gateId]), walletKey: JSON.stringify([gateId, digest(address)]) };
   }
 }
 
@@ -63,6 +76,13 @@ export class PostgresEnrollmentQuota implements EnrollmentQuota {
       if (Number(usage.gate_total) >= limits.gate || Number(usage.wallet_total) >= limits.wallet) return false;
       await tx.unsafe("insert into veilpass.enrollment_quota (gate_id, day, address_digest, count) values ($1, $2::date, $3, 1) on conflict (gate_id, day, address_digest) do update set count = veilpass.enrollment_quota.count + 1", [gateId, today, addressDigest]);
       return true;
+    });
+  }
+
+  async release({ address, gateId }: ReserveInput) {
+    await this.sql.begin(async (tx) => {
+      await tx.unsafe("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`enrollment_quota:${gateId}`]);
+      await tx.unsafe("update veilpass.enrollment_quota set count = greatest(count - 1, 0) where gate_id = $1 and day = $2::date and address_digest = $3", [gateId, utcDay(), digest(address)]);
     });
   }
 }

@@ -32,6 +32,22 @@ describe("in-memory enrollment quota", () => {
     expect(await quota.reserve(wallet)).toBe(true);
     expect(await quota.reserve({ ...wallet, address: "GOTHER" })).toBe(false);
   });
+
+  it("gives back a released unit", async () => {
+    const quota = new MemoryEnrollmentQuota();
+    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
+    await quota.release(wallet);
+    expect(await quota.reserve(wallet)).toBe(true);
+    expect(await quota.reserve(wallet)).toBe(false);
+  });
+
+  it("never releases below zero", async () => {
+    const quota = new MemoryEnrollmentQuota();
+    await quota.reserve({ ...wallet, gateId: "gate-other" });
+    await quota.release(wallet);
+    for (let attempt = 0; attempt < 3; attempt += 1) expect(await quota.reserve(wallet)).toBe(true);
+    expect(await quota.reserve(wallet)).toBe(false);
+  });
 });
 
 describe("PostgreSQL enrollment quota", () => {
@@ -51,6 +67,15 @@ describe("PostgreSQL enrollment quota", () => {
     usage(gate, own);
     expect(await new PostgresEnrollmentQuota("postgres://test").reserve(wallet)).toBe(false);
     expect(queries().some((query) => query.startsWith("insert"))).toBe(false);
+  });
+
+  it("releases under the same lock without going below zero", async () => {
+    txUnsafe.mockResolvedValue([]);
+    await new PostgresEnrollmentQuota("postgres://test").release(wallet);
+    expect(queries()[0]).toContain("pg_advisory_xact_lock");
+    expect(txUnsafe.mock.calls[0][1]).toEqual(["enrollment_quota:gate-a"]);
+    expect(queries()[1]).toContain("greatest(count - 1, 0)");
+    expect(txUnsafe.mock.calls[1][1]).toEqual(["gate-a", "2026-12-13", createHash("sha256").update("GWALLET").digest("hex")]);
   });
 
   it("is used whenever a database is configured", async () => {
