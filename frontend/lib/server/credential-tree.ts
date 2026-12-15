@@ -38,7 +38,16 @@ export type CredentialTreeIssueInput = {
 };
 
 /** Stages that run before the root is sent to the chain: nothing was published, so the caller may give back quota. */
-const BEFORE_PUBLICATION_STAGES: ReadonlySet<string> = new Set(["reserve_connection", "acquire_gate_lock", "read_gate_root", "load_tree", "build_witness"]);
+const BEFORE_PUBLICATION_STAGES: ReadonlySet<string> = new Set(["reserve_connection", "acquire_gate_lock", "read_gate_root", "reconcile_pending", "pending_unresolved", "tree_diverged", "load_tree", "build_witness", "persist_pending"]);
+
+/**
+ * A transaction sent by a process that then died can still land until its time bounds expire. Do not
+ * discard a pending issuance sooner. The root publisher keeps preparation plus time bounds under this.
+ */
+export const PENDING_DISCARD_GRACE_MS = 5 * 60_000;
+
+export type ReconcileOutcome = "in_sync" | "committed" | "discarded" | "waiting" | "diverged";
+export type TreeStatus = { inSync: boolean; pending: boolean };
 
 /** A safe, server-log-only marker for the exact durable issuance step that failed. */
 export class CredentialTreeIssueError extends Error {
@@ -70,6 +79,10 @@ export interface CredentialTreeStoreLike {
   revoke(input: CredentialRevokeInput): Promise<CredentialRevokeResult>;
   revocationHashes(gateId: string): Promise<string[]>;
   witnessForCredential(input: { gateId: string; credentialCommitment: string; expectedRoot: string }): Promise<MerkleWitness | null>;
+  /** Finishes or discards an interrupted issuance for the gate. Takes the gate lock, so it also waits for an enrollment that is mid-flight. */
+  reconcile(input: { gateId: string; chainRoot: string }): Promise<ReconcileOutcome>;
+  /** Compares the stored tree root with the chain root. No side effects. Used by the token-protected health detail. */
+  status(input: { gateId: string; chainRoot: string }): Promise<TreeStatus>;
 }
 
 type NodeMap = Map<string, string>;
@@ -241,6 +254,15 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
     return { ...witness, leafNonce: record.leafNonce, revocationHash: record.revocationHash };
   }
 
+  /** The memory store is dev-only and keeps no pending state, so it can only report whether the roots match. */
+  async reconcile({ gateId, chainRoot }: { gateId: string; chainRoot: string }): Promise<ReconcileOutcome> {
+    return (await this.status({ gateId, chainRoot })).inSync ? "in_sync" : "diverged";
+  }
+
+  async status({ gateId, chainRoot }: { gateId: string; chainRoot: string }): Promise<TreeStatus> {
+    return { inSync: nodeValue(this.nodesByGate.get(gateId) ?? new Map(), CREDENTIAL_TREE_DEPTH, 0) === canonicalFieldHex(chainRoot), pending: false };
+  }
+
   private liveLeavesOf(gateId: string, holderDigest: string | undefined, nodes: NodeMap): number[] {
     if (!holderDigest) return [];
     return [...this.credentials]
@@ -295,8 +317,12 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       locked = true;
       stage = "read_gate_root";
       if (input.readGateRoot) expectedRoot = canonicalFieldHex(await input.readGateRoot());
+      stage = "reconcile_pending";
+      const reconciled = await this.reconcileLocked(connection, input.gateId, expectedRoot);
+      if (reconciled.outcome === "waiting") { stage = "pending_unresolved"; throw new Error("An earlier root publication has not resolved yet"); }
+      if (reconciled.outcome === "diverged" && reconciled.hadPending) { stage = "tree_diverged"; throw new Error("The contract root matches neither side of the pending issuance"); }
       stage = "load_tree";
-      const nodes = await loadNodes(connection, input.gateId);
+      const { nodes } = reconciled;
       if (nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) !== expectedRoot) throw new Error("Credential tree is out of sync with the contract root");
       stage = "build_witness";
       const [existing] = await connection.unsafe("select 1 from veilpass.credential_merkle_credentials where gate_id = $1 and commitment = $2", [input.gateId, canonicalFieldHex(input.credentialCommitment)]);
@@ -313,8 +339,22 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       const revocationHash = randomFieldHex(randomBytes(32));
       const leaf = await credentialLeaf({ credentialCommitment: input.credentialCommitment, gateIdHash: await deterministicGateIdHash(input.gateId), epoch: input.epoch, credentialExpirySeconds: expirySeconds(input.expiresAt), leafNonce, revocationHash });
       const witness = await merkleWitnessForLeaf(working, leafIndex, leaf);
+      stage = "persist_pending";
+      // Saved before anything is sent, so whoever next holds the gate lock can finish or drop this issuance
+      // even if this process dies or never learns whether the root landed. A plain insert: reconcileLocked
+      // has cleared any earlier row, and a leftover one must stop this publication rather than be overwritten.
+      await this.sql.unsafe(
+        "insert into veilpass.credential_tree_pending (gate_id, base_root, new_root, leaf_index, leaf, commitment, epoch, expires_at, leaf_nonce, revocation_hash, holder_digest, replaced_leaf_indexes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::integer[])",
+        [input.gateId, expectedRoot, witness.credentialRoot, leafIndex, canonicalFieldHex(leaf), canonicalFieldHex(input.credentialCommitment), input.epoch, new Date(input.expiresAt), leafNonce, revocationHash, input.holderDigest ?? null, `{${replaced.join(",")}}`],
+      );
       stage = "publish_contract_root";
-      await input.publishRoot(witness.credentialRoot, expectedRoot);
+      try {
+        await input.publishRoot(witness.credentialRoot, expectedRoot);
+      } catch (error) {
+        // An unconfirmed publication may still land: keep the record for reconcile. Anything else left the root unchanged.
+        if (!(error instanceof Error && error.name === "RootPublicationUnconfirmedError")) await this.deletePending(input.gateId).catch(() => undefined);
+        throw error;
+      }
       publishedRoot = witness.credentialRoot;
       stage = "persist_tree";
       // `reserve()` returns a dedicated query connection, not the postgres.js
@@ -328,6 +368,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
           "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index, credential_root, holder_digest) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
           [canonicalFieldHex(input.credentialCommitment), input.gateId, input.epoch, new Date(input.expiresAt), leafNonce, revocationHash, leafIndex, witness.credentialRoot, input.holderDigest ?? null],
         );
+        await tx.unsafe("delete from veilpass.credential_tree_pending where gate_id = $1", [input.gateId]);
       });
       return { ...witness, leafNonce, revocationHash };
     } catch (error) {
@@ -340,6 +381,8 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
         try {
           await input.publishRoot(expectedRoot, publishedRoot);
           stage = "persist_tree";
+          // The chain is back on the base root. If this delete fails, reconcile discards the row after the grace period.
+          await this.deletePending(input.gateId).catch(() => undefined);
         } catch {
           // The stage marker below intentionally records the more serious
           // rollback failure without returning implementation details.
@@ -350,6 +393,83 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       if (locked && connection) await connection.unsafe("select pg_advisory_unlock(hashtext($1))", [input.gateId]).catch(() => undefined);
       connection?.release();
     }
+  }
+
+  async reconcile({ gateId, chainRoot }: { gateId: string; chainRoot: string }): Promise<ReconcileOutcome> {
+    const connection = await this.sql.reserve();
+    let locked = false;
+    try {
+      await connection.unsafe("select pg_advisory_lock(hashtext($1))", [gateId]);
+      locked = true;
+      return (await this.reconcileLocked(connection, gateId, canonicalFieldHex(chainRoot))).outcome;
+    } finally {
+      if (locked) await connection.unsafe("select pg_advisory_unlock(hashtext($1))", [gateId]).catch(() => undefined);
+      connection.release();
+    }
+  }
+
+  async status({ gateId, chainRoot }: { gateId: string; chainRoot: string }): Promise<TreeStatus> {
+    const [nodes, pending] = await Promise.all([
+      loadNodes(this.sql, gateId),
+      this.sql.unsafe("select 1 from veilpass.credential_tree_pending where gate_id = $1", [gateId]),
+    ]);
+    return { inSync: nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) === canonicalFieldHex(chainRoot), pending: pending.length > 0 };
+  }
+
+  /**
+   * Settles an interrupted issuance against the chain root. Call only while holding the gate lock: every
+   * write to the pending table happens under it, so the row cannot change underneath. Returns the tree as
+   * stored once this returns.
+   */
+  private async reconcileLocked(connection: SqlQueries, gateId: string, chainRoot: string): Promise<{ outcome: ReconcileOutcome; hadPending: boolean; nodes: NodeMap }> {
+    const [pending] = await connection.unsafe<PendingIssuance[]>(
+      "select base_root, new_root, leaf_index, leaf, commitment, epoch, expires_at, leaf_nonce, revocation_hash, holder_digest, replaced_leaf_indexes, created_at <= now() - $2::integer * interval '1 millisecond' as past_grace from veilpass.credential_tree_pending where gate_id = $1",
+      [gateId, PENDING_DISCARD_GRACE_MS],
+    );
+    const nodes = await loadNodes(connection, gateId);
+    const dbRoot = nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0);
+    if (!pending) {
+      if (dbRoot === chainRoot) return { outcome: "in_sync", hadPending: false, nodes };
+      console.error(JSON.stringify({ event: "credential_tree_out_of_sync", gateId, chainRoot, dbRoot }));
+      return { outcome: "diverged", hadPending: false, nodes };
+    }
+    const newRoot = canonicalFieldHex(pending.new_root);
+    const baseRoot = canonicalFieldHex(pending.base_root);
+    const diverged = () => {
+      console.error(JSON.stringify({ event: "credential_tree_diverged", gateId, chainRoot, dbRoot, pendingNewRoot: newRoot, pendingBaseRoot: baseRoot }));
+      return { outcome: "diverged" as const, hadPending: true, nodes };
+    };
+    if (chainRoot === newRoot) {
+      // The root landed. Rebuild exactly what was published, replaced leaves included, so none of them stays live.
+      const replaced = pending.replaced_leaf_indexes.map(Number);
+      const working = await withLeavesZeroed(nodes, replaced);
+      await writeLeaf(working, pending.leaf_index, pending.leaf);
+      if (nodeValue(working, CREDENTIAL_TREE_DEPTH, 0) !== newRoot) return diverged();
+      await this.sql.begin(async (tx) => {
+        await saveLeafPath(tx, gateId, working, pending.leaf_index);
+        for (const index of replaced) await saveLeafPath(tx, gateId, working, index);
+        await tx.unsafe(
+          "insert into veilpass.credential_merkle_credentials (commitment, gate_id, epoch, expires_at, leaf_nonce, revocation_hash, leaf_index, credential_root, holder_digest) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+          [canonicalFieldHex(pending.commitment), gateId, pending.epoch, pending.expires_at, pending.leaf_nonce, pending.revocation_hash, pending.leaf_index, newRoot, pending.holder_digest],
+        );
+        await tx.unsafe("delete from veilpass.credential_tree_pending where gate_id = $1", [gateId]);
+      });
+      console.error(JSON.stringify({ event: "credential_tree_reconciled", gateId, action: "committed", newRoot, baseRoot }));
+      return { outcome: "committed", hadPending: true, nodes: working };
+    }
+    if (chainRoot === baseRoot) {
+      // The contract refuses a late update_root once its expected root is gone, but the base root is still live here,
+      // so only the expiry of the old transaction's time bounds makes dropping the record safe.
+      if (!pending.past_grace) return { outcome: "waiting", hadPending: true, nodes };
+      await this.deletePending(gateId);
+      console.error(JSON.stringify({ event: "credential_tree_reconciled", gateId, action: "discarded", newRoot, baseRoot }));
+      return { outcome: "discarded", hadPending: true, nodes };
+    }
+    return diverged();
+  }
+
+  private async deletePending(gateId: string): Promise<void> {
+    await this.sql.unsafe("delete from veilpass.credential_tree_pending where gate_id = $1", [gateId]);
   }
 
   async revoke(input: CredentialRevokeInput): Promise<CredentialRevokeResult> {
@@ -391,7 +511,10 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
   }
 }
 
-async function loadNodes(sql: { unsafe: ReturnType<typeof postgres>["unsafe"] }, gateId: string): Promise<NodeMap> {
+type SqlQueries = { unsafe: ReturnType<typeof postgres>["unsafe"] };
+type PendingIssuance = { base_root: string; new_root: string; leaf_index: number; leaf: string; commitment: string; epoch: number; expires_at: Date; leaf_nonce: string; revocation_hash: string; holder_digest: string | null; replaced_leaf_indexes: number[]; past_grace: boolean };
+
+async function loadNodes(sql: SqlQueries, gateId: string): Promise<NodeMap> {
   const rows = await sql.unsafe<Array<{ level: number; node_index: number; node_value: string }>>(
     "select level, node_index, node_value from veilpass.credential_tree_nodes where gate_id = $1",
     [gateId],

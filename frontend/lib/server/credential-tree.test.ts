@@ -27,6 +27,18 @@ describe("credential Merkle tree", () => {
     expect(new CredentialTreeIssueError("persist_tree").beforePublication).toBe(false);
   });
 
+  it("reconciles in memory only by comparing roots, since there is no pending state", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    await expect(store.reconcile({ gateId: "premium-holder", chainRoot: zero })).resolves.toBe("in_sync");
+    await expect(store.reconcile({ gateId: "premium-holder", chainRoot: "01".repeat(32) })).resolves.toBe("diverged");
+    await expect(store.status({ gateId: "premium-holder", chainRoot: zero })).resolves.toEqual({ inSync: true, pending: false });
+    await expect(store.status({ gateId: "premium-holder", chainRoot: "01".repeat(32) })).resolves.toEqual({ inSync: false, pending: false });
+  });
+
+  it("lets the caller refund quota for stages that settle an earlier issuance", () => {
+    for (const stage of ["reconcile_pending", "pending_unresolved", "tree_diverged", "persist_pending"]) expect(new CredentialTreeIssueError(stage).beforePublication).toBe(true);
+  });
+
   it("uses the root read inside the lock instead of the stale expectedRoot", async () => {
     const store = new InMemoryCredentialTreeStore();
     const publishRoot = vi.fn(async () => undefined);
