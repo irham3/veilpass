@@ -45,6 +45,27 @@ describe("browser credential commitment", () => {
     }
   }, 60_000);
 
+  it("keeps a renewed secret but draws a new salt, so the commitment changes and the private IDs do not", async () => {
+    const first = await createCredentialSecrets();
+    const renewed = await createCredentialSecrets({ subjectSecret: first.subjectSecret });
+    expect(renewed.subjectSecret).toBe(first.subjectSecret);
+    expect(renewed.credentialSalt).not.toBe(first.credentialSalt);
+    expect(renewed.commitment).not.toBe(first.commitment);
+
+    const api = await Barretenberg.new({ skipSrsInit: true });
+    try {
+      const domain = "7665696c706173732d636f6d6d69746d656e74".padStart(64, "0");
+      const hash = await api.poseidon2Hash({ inputs: [bytes(domain), bytes(renewed.subjectSecret), bytes(renewed.credentialSalt)] });
+      expect(renewed.commitment).toBe(Buffer.from(hash.hash).toString("hex"));
+    } finally {
+      await api.destroy();
+    }
+  }, 60_000);
+
+  it("rejects a reused secret that is not a field element", async () => {
+    await expect(createCredentialSecrets({ subjectSecret: "zz" })).rejects.toThrow("field element");
+  });
+
   // Full UltraHonk prove + verify is covered by lib/server/zk-verifier.test.ts (Node env).
   // jsdom cannot load the SharedArrayBuffer/worker-dependent WASM backend for proof generation.
   // These tests verify the proveMembership API contract: expiry guards fire BEFORE touching WASM,
