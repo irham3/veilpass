@@ -23,5 +23,12 @@ export type ChallengeConsumeResult =
  * challenge and nullifier atomically to prevent concurrent replay.
  */
 export interface ChallengeStore {
+  /** Atomically spends the challenge and the nullifier. The only authority on replay. */
   consume(input: ChallengeConsumeInput): Promise<ChallengeConsumeResult>;
+  /**
+   * Optional, read-only. Applies the same checks as `consume` without changing anything, so the verifier
+   * can refuse an unknown, expired, spent or mismatched request before it pays for a proof check.
+   * It is advisory: `consume` decides. Throw only for infrastructure failures.
+   */
+  precheck?(input: ChallengeConsumeInput): Promise<ChallengeConsumeResult>;
 }
