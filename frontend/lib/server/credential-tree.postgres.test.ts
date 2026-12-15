@@ -97,6 +97,18 @@ describe("PostgreSQL credential Merkle tree", () => {
     expect(sql.begin).not.toHaveBeenCalled();
   });
 
+  it("zeroes the wallet's earlier live leaf and stores the holder digest", async () => {
+    const earlierLeaf = { level: 0, node_index: 7, node_value: `${"00".repeat(31)}01` };
+    connectionUnsafe.mockImplementation(async (query: string) => query.includes("holder_digest") ? [{ leaf_index: 7 }] : query.includes("credential_tree_nodes") ? [earlierLeaf] : []);
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    await store.issue({ ...issueInput, holderDigest: "h1" });
+    expect(issueInput.publishRoot).toHaveBeenCalledOnce();
+    const nodeWrites = txUnsafe.mock.calls.filter(([query]) => String(query).includes("credential_tree_nodes"));
+    expect(nodeWrites).toHaveLength(2);
+    expect(nodeWrites.map(([, params]) => (params as unknown[]).slice(0, 4))).toContainEqual(["premium-holder", 0, 7, "00".repeat(32)]);
+    expect((txUnsafe.mock.calls.at(-1)![1] as unknown[]).at(-1)).toBe("h1");
+  });
+
   it("fails closed for unsynchronized trees and skips missing, expired, or root-mismatched witnesses", async () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     connectionUnsafe.mockImplementation(async (query: string) => query.includes("credential_tree_nodes") ? [{ level: CREDENTIAL_TREE_DEPTH, node_index: 0, node_value: `${"00".repeat(31)}03` }] : []);

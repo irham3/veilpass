@@ -247,6 +247,17 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     vi.mocked(console.error).mockRestore();
   });
 
+  it("passes a keyed digest of the wallet so a new enrollment replaces the earlier one", async () => {
+    const first = Keypair.random();
+    const second = Keypair.random();
+    expect((await POST(request(payload(first, first.signMessage(message))))).status).toBe(201);
+    expect((await POST(request(payload(second, second.signMessage(message))))).status).toBe(201);
+    const [one, two] = issueCredential.mock.calls.map(([input]) => (input as { holderDigest: string }).holderDigest);
+    expect(one).toMatch(/^[a-f0-9]{64}$/);
+    expect(two).toMatch(/^[a-f0-9]{64}$/);
+    expect(one).not.toBe(two);
+  });
+
   it("passes a root reader that the tree store calls while holding its lock", async () => {
     const wallet = Keypair.random();
     expect((await POST(request(payload(wallet, wallet.signMessage(message))))).status).toBe(201);

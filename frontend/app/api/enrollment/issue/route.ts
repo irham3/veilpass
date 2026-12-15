@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { Keypair } from "@stellar/stellar-sdk";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -39,6 +39,8 @@ export async function POST(request: NextRequest) {
   const issuerSecret = process.env.VEILPASS_ISSUER_SECRET;
   if (!issuerSecret) return publicError("SERVICE_UNAVAILABLE", id, 503);
   let issuer: Keypair; try { issuer = Keypair.fromSecret(issuerSecret); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
+  // Keyed and gate-scoped, so the stored value names no wallet. Never log or return it.
+  const holderDigest = createHmac("sha256", issuerSecret).update(`veilpass:holder:v1:${parsed.data.gateId}:${parsed.data.address}`).digest("hex");
   let policy;
   try { policy = await getGatePolicy(parsed.data.gateId); }
   catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
@@ -63,6 +65,7 @@ export async function POST(request: NextRequest) {
       credentialCommitment: parsed.data.commitment,
       expiresAt,
       expectedRoot: policy.credentialRoot,
+      holderDigest,
       readGateRoot: async () => (await getGatePolicy(parsed.data.gateId)).credentialRoot,
       publishRoot: async (newRoot, currentRoot) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, currentRoot, newRoot }),
     });
