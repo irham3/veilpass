@@ -47,6 +47,8 @@ type ChallengeStore = {
 
 The full `ChallengeConsumeInput` fields are `challengeId`, `challengeHash`, `gateId`, `origin`, `loginNullifier`, and `proofExpiresAt`.
 
+Before it compares, consumes or returns them, the verifier converts `challengeHash`, `credentialRoot`, `privateAppId` and `loginNullifier` to 64 lowercase hex characters with no `0x` prefix. Any value that is not a BN254 field element fails with `PROOF_INVALID`. The returned `privateAppId` therefore has exactly one spelling per holder, origin and gate, and your store receives `challengeHash` and `loginNullifier` in that form. If you call `store.consume` from another path, canonicalize those two values first with `canonicalFieldHex` from `@veilpass/shared`.
+
 ## Basic invocation
 
 ```ts

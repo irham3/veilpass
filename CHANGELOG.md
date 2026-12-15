@@ -2,6 +2,12 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [Unreleased]
+
+### Fixed
+
+- `verifyVeilPassProof` now converts `privateAppId`, `loginNullifier`, `challengeHash` and `credentialRoot` to one form (64 lowercase hex characters, no `0x` prefix) before it compares, consumes or returns them, and rejects values that are not field elements with `PROOF_INVALID`. Before, a holder could spell one value in several ways and get several IDs or reuse a nullifier. Logins made by the hosted popup already used this form, so their IDs do not change. A host that accepted hand-made proofs may hold non-canonical IDs and should lowercase and pad them to 64 characters once.
+
 ## [0.4.0] - 2026-12-15
 
 ### Privacy fix (breaking)
