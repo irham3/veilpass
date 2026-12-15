@@ -72,7 +72,7 @@ loginButton.addEventListener("click", async () => {
 });
 ```
 
-The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `600_000` ms, because a first-time visitor enrolls inside the same window.
+The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `600_000` ms, because a first-time visitor enrolls inside the same window. `timeoutMs` must be a whole number from 1 to 2147483647. Once the proof is sent, the response from `/api/verify` decides the result: closing the window or reaching the timeout no longer rejects the login.
 
 ### Stellar network
 
@@ -98,7 +98,7 @@ type VerifiedLogin = {
 
 ## Error handling
 
-`VeilPassError.code` is a stable code. Verifier errors include `CHALLENGE_EXPIRED`, `CHALLENGE_SPENT`, `ORIGIN_MISMATCH`, `GATE_MISMATCH`, `STALE_EPOCH`, `CREDENTIAL_EXPIRED`, `CREDENTIAL_REVOKED`, `PROOF_INVALID`, and `SERVICE_UNAVAILABLE`. Local popup lifecycle errors are `POPUP_BLOCKED`, `POPUP_CLOSED`, and `TIMEOUT`. Wallet-specific errors may be surfaced by the hosted login UI.
+`VeilPassError.code` is a stable code. `VeilPassError.code` is typed as `VeilPassLoginErrorCode`, and `VeilPassError.cause` holds the underlying problem when there is one. Verifier errors include `CHALLENGE_EXPIRED`, `CHALLENGE_SPENT`, `ORIGIN_MISMATCH`, `GATE_MISMATCH`, `STALE_EPOCH`, `CREDENTIAL_EXPIRED`, `CREDENTIAL_REVOKED`, `PROOF_INVALID`, and `SERVICE_UNAVAILABLE`. Errors the SDK raises itself are `POPUP_BLOCKED`, `POPUP_CLOSED`, `TIMEOUT`, `INVALID_OPTIONS` (a bad `loginOrigin` or `timeoutMs`) and `LOGIN_IN_PROGRESS` (a second `login()` while a window is open on the same client). An error body from your own routes keeps its code, so a `RATE_LIMITED` reply from `/api/challenges` arrives as `RATE_LIMITED`. Any other failed or unreadable reply becomes `SERVICE_UNAVAILABLE`, with the HTTP status in the message. Wallet-specific errors may be surfaced by the hosted login UI.
 
 Start a new login for an expired or spent challenge. For `SERVICE_UNAVAILABLE`, use bounded exponential backoff and create a new challenge. Do not automatically retry user rejection, eligibility failure, or a revoked credential.
 
