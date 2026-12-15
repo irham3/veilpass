@@ -217,6 +217,15 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
     expect(publishCredentialRoot).not.toHaveBeenCalled();
   });
 
+  it("answers a repeated commitment with PROOF_INVALID and keeps the quota unit", async () => {
+    const wallet = Keypair.random();
+    issueCredential.mockRejectedValueOnce(Object.assign(new CredentialTreeIssueError("x"), { stage: "duplicate_commitment", beforePublication: false }));
+    const response = await POST(request(payload(wallet, wallet.signMessage(message))));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "PROOF_INVALID" });
+    expect(release).not.toHaveBeenCalled();
+  });
+
   it("gives back the quota unit only when issuance failed before a root was published", async () => {
     const wallet = Keypair.random();
     const signed = payload(wallet, wallet.signMessage(message));

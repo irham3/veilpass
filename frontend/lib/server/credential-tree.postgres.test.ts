@@ -89,6 +89,14 @@ describe("PostgreSQL credential Merkle tree", () => {
     expect(String(credentialInsert)).toContain("credential_merkle_credentials");
   });
 
+  it("rejects a repeated commitment before publishing a root", async () => {
+    connectionUnsafe.mockImplementation(async (query: string) => query.startsWith("select 1") ? [{ "?column?": 1 }] : []);
+    const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+    await expect(store.issue(issueInput)).rejects.toMatchObject({ name: "CredentialTreeIssueError", stage: "duplicate_commitment", beforePublication: false });
+    expect(issueInput.publishRoot).not.toHaveBeenCalled();
+    expect(sql.begin).not.toHaveBeenCalled();
+  });
+
   it("fails closed for unsynchronized trees and skips missing, expired, or root-mismatched witnesses", async () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     connectionUnsafe.mockImplementation(async (query: string) => query.includes("credential_tree_nodes") ? [{ level: CREDENTIAL_TREE_DEPTH, node_index: 0, node_value: `${"00".repeat(31)}03` }] : []);

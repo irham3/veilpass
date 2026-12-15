@@ -189,6 +189,7 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
         expectedRoot = canonicalFieldHex(input.readGateRoot ? await input.readGateRoot() : input.expectedRoot);
       } catch (error) { throw issueError("read_gate_root", error); }
       if (nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) !== expectedRoot) throw new CredentialTreeIssueError("load_tree", "Credential tree is out of sync with the contract root");
+      if (this.credentials.has(`${input.gateId}:${canonicalFieldHex(input.credentialCommitment)}`)) throw new CredentialTreeIssueError("duplicate_commitment", "Credential commitment is already in this gate");
       let prepared;
       try {
         prepared = await this.prepareLeaf(nodes, input);
@@ -280,6 +281,8 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
       const nodes = await loadNodes(connection, input.gateId);
       if (nodeValue(nodes, CREDENTIAL_TREE_DEPTH, 0) !== expectedRoot) throw new Error("Credential tree is out of sync with the contract root");
       stage = "build_witness";
+      const [existing] = await connection.unsafe("select 1 from veilpass.credential_merkle_credentials where gate_id = $1 and commitment = $2", [input.gateId, canonicalFieldHex(input.credentialCommitment)]);
+      if (existing) { stage = "duplicate_commitment"; throw new Error("Credential commitment is already in this gate"); }
       const leafIndex = chooseCredentialLeafIndex(nodes);
       const leafNonce = randomFieldHex(randomBytes(32));
       const revocationHash = randomFieldHex(randomBytes(32));

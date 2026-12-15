@@ -67,6 +67,8 @@ export async function POST(request: NextRequest) {
       publishRoot: async (newRoot, currentRoot) => publishCredentialRoot({ gateId: parsed.data.gateId, expectedEpoch: policy.epoch, currentRoot, newRoot }),
     });
   } catch (error) {
+    // A repeated commitment is the client's fault and nothing was published. It keeps its quota unit so it is no free probe.
+    if (error instanceof CredentialTreeIssueError && error.stage === "duplicate_commitment") return publicError("PROOF_INVALID", id, 400);
     const stage = error instanceof CredentialTreeIssueError ? error.stage : "unknown";
     if (error instanceof CredentialTreeIssueError && error.beforePublication) {
       // Nothing reached the chain, so the visitor should not lose a daily enrollment for our failure.

@@ -71,6 +71,16 @@ describe("credential Merkle tree", () => {
     expect(refreshed).toMatchObject({ credentialRoot: root, leafNonce: first.leafNonce, revocationHash: first.revocationHash });
   });
 
+  it("rejects a repeated commitment before publishing", async () => {
+    const store = new InMemoryCredentialTreeStore();
+    let root = zero;
+    const input = { gateId: "premium-holder", epoch: 1, credentialCommitment: "0f".padStart(64, "0"), expiresAt: expiry };
+    await store.issue({ ...input, expectedRoot: root, publishRoot: async (next) => { root = next; } });
+    const publishRoot = vi.fn(async () => undefined);
+    await expect(store.issue({ ...input, expectedRoot: root, publishRoot })).rejects.toMatchObject({ stage: "duplicate_commitment", beforePublication: false });
+    expect(publishRoot).not.toHaveBeenCalled();
+  });
+
   it("does not commit a leaf when publishing its root fails", async () => {
     const store = new InMemoryCredentialTreeStore();
     await expect(store.issue({
