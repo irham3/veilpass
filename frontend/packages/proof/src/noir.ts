@@ -19,6 +19,10 @@ type CompiledCircuit = { bytecode: string };
 
 /** ASCII "veilpass-nullifier", the same constant as NULLIFIER_DOMAIN in main.nr. */
 const NULLIFIER_DOMAIN = "7665696c706173732d6e756c6c6966696572".padStart(64, "0");
+/** ASCII "veilpass-app-id", the same constant as APP_ID_DOMAIN in main.nr. */
+const APP_ID_DOMAIN = "7665696c706173732d6170702d6964".padStart(64, "0");
+/** ASCII "veilpass-commitment", the same constant as COMMITMENT_DOMAIN in main.nr. */
+const COMMITMENT_DOMAIN = "7665696c706173732d636f6d6d69746d656e74".padStart(64, "0");
 /** A host sets the challenge expiry, and hosts issue challenges for 5 minutes. The rest is clock skew. */
 const MAX_CHALLENGE_LIFETIME_MS = 10 * 60_000;
 
@@ -50,9 +54,26 @@ function seconds(isoTime: string): number {
   return Math.floor(milliseconds / 1_000);
 }
 
-async function pedersenHash(api: Barretenberg, inputs: string[]): Promise<string> {
-  const result = await api.pedersenHash({ inputs: inputs.map(fieldBytes), hashIndex: 0 });
+type Poseidon2Api = Pick<Barretenberg, "poseidon2Hash">;
+
+async function poseidon2Hash(api: Poseidon2Api, inputs: string[]): Promise<string> {
+  const result = await api.poseidon2Hash({ inputs: inputs.map(fieldBytes) });
   return fieldHexFromBytes(result.hash);
+}
+
+/** Must match private_app_id_for in main.nr. Poseidon2, because a Pedersen ID links one holder across origins. */
+export function privateAppIdFor(api: Poseidon2Api, subjectSecret: string, gateIdHash: string, originHash: string): Promise<string> {
+  return poseidon2Hash(api, [APP_ID_DOMAIN, subjectSecret, gateIdHash, originHash]);
+}
+
+/** Must match login_nullifier_for in main.nr. */
+export function loginNullifierFor(api: Poseidon2Api, subjectSecret: string, challengeHash: string, originHash: string): Promise<string> {
+  return poseidon2Hash(api, [NULLIFIER_DOMAIN, subjectSecret, challengeHash, originHash]);
+}
+
+/** Must match credential_commitment_for in main.nr. */
+export function credentialCommitmentFor(api: Poseidon2Api, subjectSecret: string, credentialSalt: string): Promise<string> {
+  return poseidon2Hash(api, [COMMITMENT_DOMAIN, subjectSecret, credentialSalt]);
 }
 
 function expectedProofFields(input: { credential: StoredCredential; gateIdHash: string; originHash: string; challengeHash: string; proofExpiresAt: string; proofCreatedAt: string; privateAppId: string; loginNullifier: string }): string[] {
@@ -98,8 +119,8 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
   const ownedApi = !_api;
   const api = _api ?? await Barretenberg.new();
   try {
-    const privateAppId = await pedersenHash(api, [credential.subjectSecret, gateIdHash, originHash]);
-    const loginNullifier = await pedersenHash(api, [NULLIFIER_DOMAIN, credential.subjectSecret, challengeHash, originHash]);
+    const privateAppId = await privateAppIdFor(api, credential.subjectSecret, gateIdHash, originHash);
+    const loginNullifier = await loginNullifierFor(api, credential.subjectSecret, challengeHash, originHash);
     const publicInputs: PublicInputs = {
       gateId: credential.gateId,
       epoch: credential.epoch,
@@ -142,7 +163,7 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
   }
 }
 
-/** Used at enrollment before the wallet ever sends its public credential commitment. */
+/** Used at enrollment. Only the commitment leaves the browser; the secret and the salt stay in local storage. */
 export async function createCredentialSecrets(): Promise<{ subjectSecret: string; credentialSalt: string; commitment: string }> {
   const secretBytes = crypto.getRandomValues(new Uint8Array(32));
   const saltBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -152,7 +173,7 @@ export async function createCredentialSecrets(): Promise<{ subjectSecret: string
   const credentialSalt = fieldHexFromBytes(saltBytes);
   const api = await Barretenberg.new({ skipSrsInit: true });
   try {
-    return { subjectSecret, credentialSalt, commitment: await pedersenHash(api, [subjectSecret, credentialSalt]) };
+    return { subjectSecret, credentialSalt, commitment: await credentialCommitmentFor(api, subjectSecret, credentialSalt) };
   } finally {
     await api.destroy();
   }

@@ -4,3 +4,4 @@ type = "bin"
 authors = ["VeilPass contributors"]
 
 [dependencies]
+poseidon = { tag = "v0.4.0", git = "https://github.com/noir-lang/poseidon" }

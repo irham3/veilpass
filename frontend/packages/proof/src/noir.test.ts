@@ -6,7 +6,7 @@ import { Barretenberg } from "@aztec/bb.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fieldHexFromBytes, hashTextToFieldHex } from "../../shared/src/field";
-import { createCredentialSecrets, proveMembership } from "./noir";
+import { createCredentialSecrets, credentialCommitmentFor, proveMembership } from "./noir";
 import { verifyNoirMembershipProof } from "../../../lib/server/zk-verifier";
 
 function bytes(value: string) {
@@ -26,7 +26,7 @@ function numberBytes(value: number) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("browser credential commitment", () => {
-  it("binds two fresh browser secrets with the pinned Pedersen hash", async () => {
+  it("binds two fresh browser secrets with the domain-tagged Poseidon2 commitment", async () => {
     const first = await createCredentialSecrets();
     const second = await createCredentialSecrets();
     expect(first.subjectSecret).toMatch(/^[a-f0-9]{64}$/);
@@ -37,7 +37,8 @@ describe("browser credential commitment", () => {
 
     const api = await Barretenberg.new({ skipSrsInit: true });
     try {
-      const hash = await api.pedersenHash({ inputs: [bytes(first.subjectSecret), bytes(first.credentialSalt)], hashIndex: 0 });
+      const domain = "7665696c706173732d636f6d6d69746d656e74".padStart(64, "0");
+      const hash = await api.poseidon2Hash({ inputs: [bytes(domain), bytes(first.subjectSecret), bytes(first.credentialSalt)] });
       expect(first.commitment).toBe(Buffer.from(hash.hash).toString("hex"));
     } finally {
       await api.destroy();
@@ -70,7 +71,7 @@ describe("browser credential commitment", () => {
     let root: string;
     try {
       const hash = async (inputs: string[]) => fieldHexFromBytes((await api.pedersenHash({ inputs: inputs.map(bytes), hashIndex: 0 })).hash);
-      commitment = await hash([subjectSecret, credentialSalt]);
+      commitment = await credentialCommitmentFor(api, subjectSecret, credentialSalt);
       root = await hash([commitment, gateIdHash, "01".padStart(64, "0"), fieldHexFromBytes(numberBytes(Math.floor(Date.parse(expiresAt) / 1000))), leafNonce, revocationHash]);
       for (let index = 0; index < 16; index += 1) root = await hash([root, "00".repeat(32)]);
     } finally {
