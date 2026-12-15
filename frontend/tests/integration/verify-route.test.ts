@@ -161,6 +161,9 @@ describe("POST /api/verify server session boundary", () => {
     });
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toContain("Max-Age=43200");
+    // Max-Age counts down from the session expiry, so a slow runner may lose a second.
+    const maxAge = Number(/Max-Age=(\d+)/.exec(response.headers.get("set-cookie") ?? "")?.[1]);
+    expect(maxAge).toBeGreaterThan(43_190);
+    expect(maxAge).toBeLessThanOrEqual(43_200);
   });
 });
