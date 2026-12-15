@@ -21,6 +21,8 @@ export function resolveTrustedOrigin({ configuredOrigin, requestUrl, originHeade
     if (!trustedOrigins.includes(requestedOrigin)) throw new Error("Request origin mismatch");
     return requestedOrigin;
   }
+  // Without configuration the request URL is attacker-influenced (`Host: localhost:N`). Only development may fall back to it.
+  if (process.env.NODE_ENV === "production") throw new TrustedOriginConfigError("A configured host origin is required in production");
   const requestOrigin = new URL(requestUrl).origin;
   const hostname = new URL(requestOrigin).hostname.replace(/^\[|\]$/g, "");
   if (!new Set(["localhost", "127.0.0.1", "::1"]).has(hostname)) throw new TrustedOriginConfigError("A configured host origin is required outside loopback development");

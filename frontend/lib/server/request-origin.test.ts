@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TrustedOriginConfigError, originFailure, resolveTrustedOrigin } from "./request-origin";
 
 describe("resolveTrustedOrigin", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("uses deployment configuration and requires the request Origin to match", () => {
     expect(resolveTrustedOrigin({ configuredOrigin: "https://APP.Example:443", requestUrl: "http://internal:3000/api", originHeader: "https://app.example" })).toBe("https://app.example");
     expect(() => resolveTrustedOrigin({ configuredOrigin: "https://app.example", requestUrl: "https://app.example/api", originHeader: "https://evil.example" })).toThrow("origin mismatch");
@@ -11,6 +13,13 @@ describe("resolveTrustedOrigin", () => {
   it("permits request URL fallback only for loopback development", () => {
     expect(resolveTrustedOrigin({ requestUrl: "http://localhost:3000/api", originHeader: "http://localhost:3000" })).toBe("http://localhost:3000");
     expect(() => resolveTrustedOrigin({ requestUrl: "https://app.example/api", originHeader: "https://app.example" })).toThrow("configured host origin");
+  });
+
+  it("refuses the loopback fallback in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => resolveTrustedOrigin({ requestUrl: "http://localhost:3000/api", originHeader: "http://localhost:3000" })).toThrow("configured host origin");
+    expect(() => resolveTrustedOrigin({ requestUrl: "http://localhost:3000/api", originHeader: "http://localhost:3000" })).toThrow(TrustedOriginConfigError);
+    expect(resolveTrustedOrigin({ configuredOrigin: "http://localhost:3000", requestUrl: "http://localhost:3000/api", originHeader: "http://localhost:3000" })).toBe("http://localhost:3000");
   });
 
   it("accepts only a configured member of an explicit host allowlist", () => {
