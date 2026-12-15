@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -117,5 +117,24 @@ describe("published and hosted docs stay aligned with the implementation", () =>
     expect(contractId).toBeDefined();
     expect(networks).toContain(`"Contract ID","${contractId}"`);
     expect(githubReadme).toContain(`| Contract ID | \`${contractId}\` |`);
+  });
+
+  it("sends integrators to the host starter and keeps the new integration facts in the docs", () => {
+    const serverReadme = read("packages/server/README.md");
+    for (const file of ["lib/zk.mjs", "lib/policy.mjs", "lib/store.mjs"]) {
+      expect(existsSync(join(frontendRoot, "examples/host-starter", file)), `${file} is missing from the host starter`).toBe(true);
+      expect(hostedDocs, `Website docs do not name ${file}`).toContain(file);
+      expect(serverReadme, `Server README does not name ${file}`).toContain(file);
+    }
+    for (const text of [githubReadme, llmsText, read("packages/sdk/README.md"), serverReadme]) expect(text).toContain("frontend/examples/host-starter");
+    for (const text of [hostedDocs, serverReadme]) {
+      expect(text).toContain("veilpass:gate:");
+      expect(text).toContain("veilpass:origin:");
+      expect(text).toContain("veilpass_membership.vk");
+    }
+    expect(hostedDocs).not.toContain("verifyNoirMembershipProof");
+    expect(serverReadme).not.toContain("verifyWithPinnedNoirKey");
+    expect(hostedDocs).not.toContain("time after which the login is no longer valid");
+    expect(serverReadme).not.toContain("to bound its lifetime");
   });
 });
