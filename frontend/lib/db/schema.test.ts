@@ -16,4 +16,11 @@ describe("durable VeilPass schema", () => {
     expect(getTableConfig(credentialTreeNodes).primaryKeys[0]?.columns.map(({ name }) => name)).toEqual(["gate_id", "level", "node_index"]);
     expect(getTableConfig(enrollmentQuota).primaryKeys[0]?.columns.map(({ name }) => name)).toEqual(["gate_id", "day", "address_digest"]);
   });
+
+  it("indexes challenge expiry for the sweep and the holder digest for re-enrollment", () => {
+    const indexed = (table: Parameters<typeof getTableConfig>[0]) => getTableConfig(table).indexes.map(({ config }) => [config.name, config.columns.map((column) => ("name" in column ? column.name : ""))]);
+    expect(indexed(enrollmentChallenges)).toEqual([["enrollment_challenges_expires_idx", ["expires_at"]]]);
+    expect(indexed(demoAssetClaimChallenges)).toEqual([["demo_asset_claim_challenges_expires_idx", ["expires_at"]]]);
+    expect(indexed(credentialMerkleCredentials)).toEqual([["credential_merkle_credentials_holder_idx", ["gate_id", "holder_digest"]]]);
+  });
 });
