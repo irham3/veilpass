@@ -37,7 +37,7 @@ export function VeilScan({ children }: { children: ReactNode }) {
       });
       timeline.fromTo(line, { top: 0, autoAlpha: 1 }, { top: "100%", duration: cells.length }, 0);
       cells.forEach((cell, index) => {
-        timeline.fromTo(cell, { clipPath: "inset(0 100% 0 0)", autoAlpha: 0.2 }, { clipPath: "inset(0 0% 0 0)", autoAlpha: 1, duration: 0.6 }, index + 0.25);
+        timeline.fromTo(cell, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6 }, index + 0.25);
       });
       timeline.to(line, { autoAlpha: 0, duration: 0.3 }, cells.length - 0.3);
     });
