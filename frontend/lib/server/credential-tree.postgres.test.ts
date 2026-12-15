@@ -309,6 +309,16 @@ describe("PostgreSQL credential Merkle tree", () => {
       expect(pendingDeletes()).toHaveLength(0);
     });
 
+    it("survives a lost connection during the database rollback and a failed cleanup after the chain rollback", async () => {
+      database([["insert into veilpass.credential_merkle_credentials", new Error("database write failed")], ["delete from veilpass.credential_tree_pending", new Error("offline")]]);
+      const answer = connectionUnsafe.getMockImplementation()!;
+      connectionUnsafe.mockImplementation(async (query: string, params: unknown[]) => query === "rollback" ? Promise.reject(new Error("connection lost")) : answer(query, params));
+      const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+      await expect(store.issue(issueInput)).rejects.toMatchObject({ stage: "persist_tree", reason: "database write failed" });
+      expect(issueInput.publishRoot).toHaveBeenCalledTimes(2);
+      expect(pendingDeletes()).toHaveLength(1);
+    });
+
     it("does not send a rollback it could not record", async () => {
       database([["insert into veilpass.credential_merkle_credentials", new Error("database write failed")], ["set rollback_sent_at", new Error("connection lost")]]);
       const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
@@ -425,6 +435,13 @@ describe("PostgreSQL credential Merkle tree", () => {
       connectionUnsafe.mockRejectedValueOnce(new Error("lock unavailable"));
       await expect(store.reconcile({ gateId: "premium-holder", chainRoot: one })).rejects.toThrow("lock unavailable");
       expect(sql.connection.release).toHaveBeenCalledTimes(6);
+    });
+
+    it("still releases the connection when the unlock after a reconcile fails", async () => {
+      database([["pg_advisory_unlock", new Error("connection closed")]]);
+      const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
+      await expect(store.reconcile({ gateId: "premium-holder", chainRoot: emptyRoot })).resolves.toBe("in_sync");
+      expect(sql.connection.release).toHaveBeenCalledOnce();
     });
 
     it("answers busy at once when another session holds the gate lock", async () => {
