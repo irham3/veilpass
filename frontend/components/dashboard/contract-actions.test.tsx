@@ -17,7 +17,7 @@ vi.mock("@/packages/contract-bindings/src", () => ({ Client: class {
 
 import { ContractActions } from "./contract-actions";
 
-const props = { contractId: "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK", rpcUrl: "https://soroban-testnet.stellar.org", configured: true, gateId: "premium-holder", epoch: 1 };
+const props = { contractId: "CDENQIJD2CJJPBW74JQWF35SPRFK53XPF6FFFBJTD2UYESHI6I7CHYEK", rpcUrl: "https://soroban-testnet.stellar.org", configured: true, gateId: "premium-holder", epoch: 1, root: "00".repeat(32) };
 
 beforeEach(() => {
   // Radix measures a checkbox inside a form; jsdom has no ResizeObserver.
@@ -61,7 +61,7 @@ describe("contract operation controls", () => {
     render(<ContractActions {...props} />);
     type("Gate ID", " premium-holder ");
     publish();
-    await waitFor(() => expect(updateRoot).toHaveBeenCalledWith(expect.objectContaining({ gate_id: "premium-holder", expected_epoch: 1, new_root: Buffer.alloc(32) })));
+    await waitFor(() => expect(updateRoot).toHaveBeenCalledWith(expect.objectContaining({ gate_id: "premium-holder", expected_epoch: 1, expected_root: Buffer.alloc(32), new_root: Buffer.alloc(32) })));
     expect(await screen.findByText("Confirmed on Stellar Testnet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "abc123" })).toHaveAttribute("href", "https://stellar.expert/explorer/testnet/tx/abc123");
   });
@@ -82,7 +82,20 @@ describe("contract operation controls", () => {
     type("New credential root", ZERO);
     press("Rotate epoch with Freighter");
     expect(await screen.findByText("The transaction result had no hash; check its status before retrying")).toBeInTheDocument();
-    expect(rotateEpoch).toHaveBeenCalled();
+    expect(rotateEpoch).toHaveBeenCalledWith(expect.objectContaining({ expected_epoch: 1, new_root: Buffer.alloc(32) }));
+  });
+
+  it("flags a missing current root and a missing epoch on rotate", () => {
+    render(<ContractActions {...props} root={undefined} epoch={undefined} />);
+    expect(screen.getByText("The live root could not be read")).toBeInTheDocument();
+    publish();
+    expect(screen.getByText(HEX_ERROR)).toBeInTheDocument();
+    expect(getNetwork).not.toHaveBeenCalled();
+    open("Rotate epoch");
+    type("New credential root", ZERO);
+    press("Rotate epoch with Freighter");
+    expect(screen.getByText("Enter the gate's current epoch as a positive integer")).toBeInTheDocument();
+    expect(getNetwork).not.toHaveBeenCalled();
   });
 
   it("reports a contract rejection and offers no revoke operation the verifier would ignore", async () => {

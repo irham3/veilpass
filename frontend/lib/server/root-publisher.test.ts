@@ -36,7 +36,7 @@ describe("gate root publisher", () => {
   it("publishes and confirms the exact proposed root at the expected epoch", async () => {
     await publishCredentialRoot(input);
     expect(updateRoot).toHaveBeenCalledWith({
-      owner: owner.publicKey(), gate_id: input.gateId, expected_epoch: 1, new_root: Buffer.from(root, "hex"),
+      owner: owner.publicKey(), gate_id: input.gateId, expected_epoch: 1, expected_root: Buffer.from(initialRoot, "hex"), new_root: Buffer.from(root, "hex"),
     });
     expect(clientOptions).toHaveBeenCalledWith(expect.objectContaining({ contractId: process.env.NEXT_PUBLIC_VEILPASS_CONTRACT_ID, publicKey: owner.publicKey() }));
     expect(readGateState).toHaveBeenCalledTimes(2);

@@ -25,8 +25,7 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, currentRoot
   const state = await readGateState({ contractId, gateId, rpcUrl, networkPassphrase, sourceAccount: owner.publicKey() });
   if (state.owner !== owner.publicKey()) throw new Error("Configured root signer does not own this gate");
   if (state.epoch !== expectedEpoch) throw new Error("Gate epoch changed before root publication");
-  // The contract compares only the epoch. Without this check, a caller that read the root before a
-  // revocation was published could write a root that brings the revoked credential back.
+  // The contract now checks the epoch and the root atomically. These reads fail fast with a clear message before a transaction is built; the contract is the authority if another writer wins the race.
   if (Buffer.from(state.credential_root).toString("hex") !== canonicalFieldHex(currentRoot)) throw new Error("Gate root changed before root publication");
 
   const client = new Client({
@@ -40,6 +39,7 @@ export async function publishCredentialRoot({ gateId, expectedEpoch, currentRoot
     owner: owner.publicKey(),
     gate_id: gateId,
     expected_epoch: expectedEpoch,
+    expected_root: Buffer.from(canonicalFieldHex(currentRoot), "hex"),
     new_root: Buffer.from(canonicalFieldHex(newRoot), "hex"),
   });
   const submitted = await transaction.signAndSend();
