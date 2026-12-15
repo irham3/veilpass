@@ -82,7 +82,7 @@ describe("credential Merkle tree", () => {
       vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
       const store = new InMemoryCredentialTreeStore();
       const commitment = "0c".padStart(64, "0");
-      const issued = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment, credentialSalt: "0d".padStart(64, "0"), expiresAt: "2026-12-02T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined });
+      const issued = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment, expiresAt: "2026-12-02T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined });
       vi.setSystemTime(new Date("2026-12-03T00:00:00.000Z"));
       await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: commitment, expectedRoot: issued.credentialRoot })).resolves.toBeNull();
     } finally {
