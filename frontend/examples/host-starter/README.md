@@ -62,8 +62,8 @@ It uses the published packages `@veilpass/sdk`, `@veilpass/server` and `@veilpas
 This is a starting point, not a hardened service.
 
 - **Pinned proof files.** `proof/` is copied from the VeilPass release this was built against (`proof/manifest.json`). Update all three files together when the circuit changes; a mismatched key rejects every proof.
-- **One verification at a time.** `lib/zk.mjs` queues proofs in memory. Use a worker pool if you expect load.
-- **No rate limiting.** Put limits on `/api/challenges` and `/api/verify` yourself.
+- **One verification at a time.** `lib/zk.mjs` verifies proofs one by one. At most `VERIFY_QUEUE_MAX` (default 8) run or wait, and a verification that takes longer than `VERIFY_TIMEOUT_MS` (default 30000) is dropped. Both answer 503 `SERVICE_UNAVAILABLE`, and clients retry with a fresh challenge. Use a worker pool if you expect load.
+- **No rate limiting.** The store's `precheck` refuses an unknown, expired, spent or mismatched challenge before the proof check, so a made-up request costs one database read. Someone can still request a real challenge and post junk proofs against it, and each one costs a full verification. Put limits on `/api/challenges` and `/api/verify` yourself.
 - **Session length.** A login lasts `SESSION_HOURS`, 12 by default. The proof expires after 5 minutes, but that only limits when it can be submitted. A credential that is revoked or expires after login keeps working until its session ends, so pick a shorter length if revocation has to take effect quickly.
 - **Stateless sessions.** The cookie cannot be revoked before it expires. Use a server-side session table if you need that. Log out clears the cookie, but a copied cookie works until it expires.
 - **Do not log proofs or public inputs.** They are sensitive. The starter logs only request IDs and error codes.
