@@ -9,8 +9,10 @@ import { createSession, readSession } from "./lib/session.mjs";
 import { challengeStore, issueChallenge } from "./lib/store.mjs";
 import { verifyProof } from "./lib/zk.mjs";
 
-const { HOST_ORIGIN, LOGIN_ORIGIN, GATE_ID = "premium-holder", PORT = "3000" } = process.env;
+const { HOST_ORIGIN, LOGIN_ORIGIN, GATE_ID = "premium-holder", PORT = "3000", SESSION_HOURS = "12" } = process.env;
 if (!HOST_ORIGIN) throw new Error("HOST_ORIGIN is required");
+const sessionHours = Number(SESSION_HOURS);
+if (!Number.isInteger(sessionHours) || sessionHours < 1 || sessionHours > 168) throw new Error("SESSION_HOURS must be a whole number from 1 to 168");
 if (!LOGIN_ORIGIN) throw new Error("LOGIN_ORIGIN is required: the VeilPass login service for your network");
 await assertRpcNetwork();
 
@@ -56,7 +58,8 @@ app.post("/api/verify", async (req, res) => {
     console.error(JSON.stringify({ event: "verification_rejected", requestId, reason: result.error }));
     return noStore(res).status(result.error === "SERVICE_UNAVAILABLE" ? 503 : 400).json(result);
   }
-  const expiresAtMs = Date.parse(result.expiresAt);
+  // The proof expiry only limits when the proof can be submitted. The session length is this host's choice.
+  const expiresAtMs = Date.now() + sessionHours * 3_600_000;
   res.cookie("vp_session", createSession({ privateAppId: result.privateAppId, gateId: result.gateId, expiresAtMs }), {
     httpOnly: true, sameSite: "lax", secure: HOST_ORIGIN.startsWith("https:"), maxAge: Math.max(1_000, expiresAtMs - Date.now()),
   });

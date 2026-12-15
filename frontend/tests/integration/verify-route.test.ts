@@ -154,13 +154,13 @@ describe("POST /api/verify server session boundary", () => {
     expect(log).toHaveBeenCalled();
   });
 
-  it("keeps cookie lifetime positive if the verified result expires during session creation", async () => {
+  it("keeps the session for its own length, not the five-minute proof expiry", async () => {
     verify.mockResolvedValue({
       ok: true, eligible: true, privateAppId: body.publicInputs.privateAppId, gateId: "premium-holder",
-      epoch: 1, origin: body.publicInputs.origin, expiresAt: new Date(Date.now() - 1_000).toISOString(),
+      epoch: 1, origin: body.publicInputs.origin, expiresAt: new Date(Date.now() + 300_000).toISOString(),
     });
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toContain("Max-Age=1");
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=43200");
   });
 });

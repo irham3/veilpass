@@ -11,6 +11,8 @@ import { verifyNoirMembershipProof } from "@/lib/server/zk-verifier";
 import { proofResultSchema } from "@/packages/shared/src/contracts";
 import { verifyVeilPassProof } from "@/packages/server/src/verifier";
 
+const DEMO_SESSION_MS = 12 * 3_600_000;
+
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
@@ -57,7 +59,8 @@ export async function POST(request: NextRequest) {
     const status = result.ok ? 200 : result.error === "SERVICE_UNAVAILABLE" ? 503 : result.error === "ORIGIN_MISMATCH" ? 403 : 400;
     const response = NextResponse.json(result, { status, headers: { "Cache-Control": "no-store" } });
     if (result.ok) {
-      const expiresAtMs = Date.parse(result.expiresAt);
+      // The proof expiry only limits when the proof can be submitted; the demo host keeps its own session length.
+      const expiresAtMs = Date.now() + DEMO_SESSION_MS;
       const token = await sessionStore.create({ privateAppId: result.privateAppId, gateId: result.gateId, expiresAtMs });
       response.cookies.set("vp_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: Math.max(1, Math.floor((expiresAtMs - Date.now()) / 1000)) });
     }
