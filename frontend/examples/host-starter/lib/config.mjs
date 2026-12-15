@@ -42,6 +42,10 @@ export function parseConfig(env) {
   if (gateId.length > 128) problems.push("GATE_ID must be at most 128 characters");
   const sessionHours = Number(text("SESSION_HOURS") || "12");
   if (!Number.isInteger(sessionHours) || sessionHours < 1 || sessionHours > 168) problems.push("SESSION_HOURS must be a whole number from 1 to 168");
+  const verifyQueueMax = Number(text("VERIFY_QUEUE_MAX") || "8");
+  if (!Number.isInteger(verifyQueueMax) || verifyQueueMax < 1 || verifyQueueMax > 1_000) problems.push("VERIFY_QUEUE_MAX must be a whole number from 1 to 1000");
+  const verifyTimeoutMs = Number(text("VERIFY_TIMEOUT_MS") || "30000");
+  if (!Number.isInteger(verifyTimeoutMs) || verifyTimeoutMs < 1_000 || verifyTimeoutMs > 600_000) problems.push("VERIFY_TIMEOUT_MS must be a whole number from 1000 to 600000");
   const port = Number(text("PORT") || "3000");
   if (!Number.isInteger(port) || port < 1 || port > 65_535) problems.push("PORT must be a whole number from 1 to 65535");
   if (!isPostgresUrl(text("DATABASE_URL"))) problems.push("DATABASE_URL must be a postgres:// URL (see .env.example)");
@@ -63,6 +67,8 @@ export function parseConfig(env) {
     gateId,
     sessionHours,
     port,
+    verifyQueueMax,
+    verifyTimeoutMs,
     databaseUrl: text("DATABASE_URL"),
     sessionSecret,
     contractId: text("VEILPASS_CONTRACT_ID"),

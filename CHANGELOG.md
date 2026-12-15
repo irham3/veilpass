@@ -7,7 +7,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Added
 
 - `ChallengeStore` has an optional, read-only `precheck` with the same input and result as `consume`. When a store has one, `verifyVeilPassProof` calls it before the proof check, so an unknown, expired, spent or mismatched challenge, or a used nullifier, is refused with one database read instead of a full zk verification. `consume` still decides. The memory and Postgres stores and the host starter's store implement it, sharing one rule function with `consume`. A request against a real challenge with a junk proof still costs one verification; rate limits remain the host's job.
-- Host starter: the verify queue holds at most `VERIFY_QUEUE_MAX` proofs (default 8) and drops a verification that takes longer than `VERIFY_TIMEOUT_MS` (default 30000). Both answer 503 `SERVICE_UNAVAILABLE`.
+- Host starter: the verify queue holds at most `VERIFY_QUEUE_MAX` proofs (default 8) and stops waiting for a verification that takes longer than `VERIFY_TIMEOUT_MS` (default 30000). Both answer 503 `SERVICE_UNAVAILABLE`. A timed-out verification keeps its slot until it finishes, so slow proofs cannot run past the cap. The starter refuses to start when either setting is not a whole number in range.
 
 ### Fixed
 

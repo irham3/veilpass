@@ -4,6 +4,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 
 import { ConfigError, parseConfig } from "../lib/config.mjs";
 import { verifyFailureStatus } from "../lib/status.mjs";
+import { createVerifyQueue } from "../lib/verify-queue.mjs";
 
 const valid = {
   HOST_ORIGIN: "http://localhost:3000",
@@ -37,4 +38,25 @@ test("a verifier rejection maps to the status the API docs list", () => {
   assert.equal(verifyFailureStatus("ORIGIN_MISMATCH"), 403);
   assert.equal(verifyFailureStatus("SERVICE_UNAVAILABLE"), 503);
   assert.equal(verifyFailureStatus("PROOF_INVALID"), 400);
+});
+
+test("queue settings must be positive whole numbers", () => {
+  assert.equal(parseConfig(valid).verifyQueueMax, 8);
+  assert.equal(parseConfig(valid).verifyTimeoutMs, 30_000);
+  assert.throws(() => parseConfig({ ...valid, VERIFY_QUEUE_MAX: "0", VERIFY_TIMEOUT_MS: "abc" }), (error) => {
+    assert.deepEqual(error.problems.map((problem) => problem.split(" ")[0]), ["VERIFY_QUEUE_MAX", "VERIFY_TIMEOUT_MS"]);
+    return true;
+  });
+  assert.throws(() => createVerifyQueue({ maxQueued: Number.NaN, timeoutMs: 10 }), RangeError);
+});
+
+test("a timed-out verification keeps its queue slot until it finishes", async () => {
+  const enqueue = createVerifyQueue({ maxQueued: 1, timeoutMs: 10 });
+  let finish;
+  const slow = new Promise((resolve) => { finish = resolve; });
+  await assert.rejects(enqueue(() => slow), /verifier_timeout/);
+  await assert.rejects(enqueue(async () => true), /verifier_busy/);
+  finish(false);
+  await new Promise((resolve) => setImmediate(resolve)); // let the slot release run
+  assert.equal(await enqueue(async () => true), true);
 });
