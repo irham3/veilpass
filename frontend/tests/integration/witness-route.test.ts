@@ -16,7 +16,7 @@ const unsigned = {
   gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), credentialSalt: "2".repeat(64),
   credentialRoot: field, leafIndex: 0, leafNonce: "3".repeat(64), merklePath: Array.from({ length: 16 }, () => field),
   pathIsRight: Array.from({ length: 16 }, () => false), revocationHash: "4".repeat(64),
-  expiresAt: "2030-01-01T00:00:00.000Z", issuerPublicKey: issuer.publicKey(),
+  expiresAt: "2099-01-01T00:00:00.000Z", issuerPublicKey: issuer.publicKey(),
 };
 const credential = {
   ...unsigned,
@@ -62,6 +62,16 @@ describe("POST /api/credentials/witness", () => {
     const unavailable = await POST(request());
     expect(unavailable.status).toBe(503);
     await expect(unavailable.json()).resolves.toMatchObject({ error: "SERVICE_UNAVAILABLE" });
+  });
+
+  it("reports a credential past its own expiry as CREDENTIAL_EXPIRED before reading policy or the tree", async () => {
+    const expiredUnsigned = { ...unsigned, expiresAt: "2020-01-01T00:00:00.000Z" };
+    const expired = { ...expiredUnsigned, issuerSignature: issuer.sign(createHash("sha256").update(issuedCredentialCanonical(expiredUnsigned)).digest()).toString("base64") };
+    const response = await POSTWithCredential(expired);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, error: "CREDENTIAL_EXPIRED" });
+    expect(getGatePolicy).not.toHaveBeenCalled();
+    expect(witnessForCredential).not.toHaveBeenCalled();
   });
 
   it("fails closed if the contract policy cannot be read", async () => {

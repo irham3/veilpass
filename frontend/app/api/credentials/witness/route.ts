@@ -28,6 +28,8 @@ export async function POST(request: NextRequest) {
   let issuer: Keypair;
   try { issuer = Keypair.fromSecret(issuerSecret); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   if (credential.issuerPublicKey !== issuer.publicKey() || !issuer.verify(createHash("sha256").update(issuedCredentialCanonical(credential)).digest(), Buffer.from(credential.issuerSignature, "base64"))) return publicError("PROOF_INVALID", id, 400);
+  // The issuer signed expiresAt, so it can be trusted here. Checking first also spares a chain read.
+  if (Date.parse(credential.expiresAt) <= Date.now()) return publicError("CREDENTIAL_EXPIRED", id, 400);
   let policy;
   try { policy = await getGatePolicy(credential.gateId); } catch { return publicError("SERVICE_UNAVAILABLE", id, 503); }
   if (!policy.active || policy.epoch !== credential.epoch) return publicError("STALE_EPOCH", id, 400);

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CREDENTIAL_TREE_DEPTH, CredentialTreeIssueError, chooseCredentialLeafIndex, credentialLeaf, merkleWitnessForLeaf, InMemoryCredentialTreeStore } from "./credential-tree";
 
 const zero = "00".repeat(32);
-const expiry = "2027-01-01T00:00:00.000Z";
+const expiry = "2099-01-01T00:00:00.000Z";
 
 describe("credential Merkle tree", () => {
   it("uses a fresh random slot, scans after repeated collisions, and reports a full tree", () => {
@@ -77,6 +77,20 @@ describe("credential Merkle tree", () => {
     const valid = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: "0a".padStart(64, "0"), credentialSalt: "0b".padStart(64, "0"), expiresAt: expiry, expectedRoot: zero, publishRoot: async () => undefined });
     await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: "0a".padStart(64, "0"), expectedRoot: "01".repeat(32) })).resolves.toBeNull();
     expect(valid.credentialRoot).not.toBe("01".repeat(32));
+  });
+
+  it("treats an expired credential as absent instead of failing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
+      const store = new InMemoryCredentialTreeStore();
+      const commitment = "0c".padStart(64, "0");
+      const issued = await store.issue({ gateId: "premium-holder", epoch: 1, credentialCommitment: commitment, credentialSalt: "0d".padStart(64, "0"), expiresAt: "2026-12-02T00:00:00.000Z", expectedRoot: zero, publishRoot: async () => undefined });
+      vi.setSystemTime(new Date("2026-12-03T00:00:00.000Z"));
+      await expect(store.witnessForCredential({ gateId: "premium-holder", credentialCommitment: commitment, expectedRoot: issued.credentialRoot })).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("handles right-hand Merkle paths and validates numeric leaf inputs", async () => {
