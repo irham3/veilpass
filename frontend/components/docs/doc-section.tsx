@@ -29,7 +29,7 @@ export function DocSection({ section }: { section: Section }) {
       <h2 id={`${id}-heading`} className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">
         <a href={`#${id}`} className="rounded-sm underline-offset-4 hover:underline">{section.heading}</a>
       </h2>
-      <p className="mt-3 max-w-[68ch] leading-7 text-paper-200">{section.body}</p>
+      <p className="mt-3 max-w-[68ch] leading-7 text-paper-200 [overflow-wrap:anywhere]">{section.body}</p>
       {section.points ? <ul className="mt-4 max-w-[68ch] list-disc space-y-1.5 pl-5 leading-7 text-paper-200 marker:text-signal-600">{section.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
       {section.table ? <Table label={section.heading} table={section.table} /> : null}
       {section.code ? <CodeBlock code={section.code} language={section.language} /> : null}
