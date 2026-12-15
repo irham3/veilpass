@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { normalizeOrigin, proofResultSchema, type ProofResult, type VerifyResult, type VeilPassErrorCode } from "@veilpass/shared";
+import { canonicalFieldHex, normalizeOrigin, proofResultSchema, type ProofResult, type VerifyResult, type VeilPassErrorCode } from "@veilpass/shared";
 import type { ChallengeStore } from "./types";
 
 export type GatePolicy = { active: boolean; epoch: number; credentialRoot: string; owner?: string };
@@ -49,22 +49,27 @@ export async function verifyVeilPassProof({ proofResult, expectedOrigin, expecte
     logVerificationFailure(requestId, "STALE_EPOCH");
     return failure("STALE_EPOCH", requestId);
   }
-  const normalizedInputRoot = normalizeHex(input.credentialRoot);
-  const normalizedPolicyRoot = normalizeHex(policy.credentialRoot);
-  if (!safeEqual(normalizedInputRoot, normalizedPolicyRoot)) {
+  const fields = canonicalFields(input);
+  const policyRoot = canonicalOrNull(policy.credentialRoot);
+  if (!fields) {
+    logVerificationFailure(requestId, "PROOF_INVALID", "non_canonical_field");
+    return failure("PROOF_INVALID", requestId);
+  }
+  if (!policyRoot || !safeEqual(fields.credentialRoot, policyRoot)) {
     logVerificationFailure(requestId, "PROOF_INVALID", "credential_root_mismatch");
     return failure("PROOF_INVALID", requestId);
   }
-  if (!await verifyProof(result)) {
+  const canonicalResult: ProofResult = { ...result, publicInputs: { ...input, ...fields } };
+  if (!await verifyProof(canonicalResult)) {
     logVerificationFailure(requestId, "PROOF_INVALID", "cryptographic_proof_rejected");
     return failure("PROOF_INVALID", requestId);
   }
-  const consumed = await store.consume({ challengeId: result.challengeId, challengeHash: input.challengeHash, gateId: input.gateId, origin: input.origin, loginNullifier: input.loginNullifier, proofExpiresAt: input.proofExpiresAt });
+  const consumed = await store.consume({ challengeId: result.challengeId, challengeHash: fields.challengeHash, gateId: input.gateId, origin: input.origin, loginNullifier: fields.loginNullifier, proofExpiresAt: input.proofExpiresAt });
   if (!consumed.ok) {
     logVerificationFailure(requestId, consumed.error);
     return failure(consumed.error, requestId);
   }
-  return { ok: true, eligible: true, privateAppId: input.privateAppId, gateId: input.gateId, epoch: input.epoch, origin: input.origin, expiresAt: input.proofExpiresAt };
+  return { ok: true, eligible: true, privateAppId: fields.privateAppId, gateId: input.gateId, epoch: input.epoch, origin: input.origin, expiresAt: input.proofExpiresAt };
 }
 
 function failure(error: VeilPassErrorCode, requestId: string): VerifyResult { return { ok: false, error, requestId }; }
@@ -72,4 +77,17 @@ function logVerificationFailure(requestId: string, reason: VeilPassErrorCode, st
   console.error(JSON.stringify({ event: "proof_verification_rejected", requestId, reason, stage }));
 }
 function safeEqual(left: string, right: string): boolean { const a = createHash("sha256").update(left).digest(); const b = createHash("sha256").update(right).digest(); return timingSafeEqual(a, b); }
-function normalizeHex(value: string): string { return value.trim().toLowerCase().replace(/^0x/i, ""); }
+type CanonicalFields = { challengeHash: string; credentialRoot: string; privateAppId: string; loginNullifier: string };
+function canonicalFields(input: ProofResult["publicInputs"]): CanonicalFields | null {
+  try {
+    return {
+      challengeHash: canonicalFieldHex(input.challengeHash),
+      credentialRoot: canonicalFieldHex(input.credentialRoot),
+      privateAppId: canonicalFieldHex(input.privateAppId),
+      loginNullifier: canonicalFieldHex(input.loginNullifier),
+    };
+  } catch { return null; }
+}
+function canonicalOrNull(value: string): string | null {
+  try { return canonicalFieldHex(value); } catch { return null; }
+}
