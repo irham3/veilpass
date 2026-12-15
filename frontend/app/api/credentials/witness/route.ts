@@ -48,8 +48,9 @@ export async function POST(request: NextRequest) {
     witness = await lookup();
     if (!witness && await treeLags(credential.gateId, policy.credentialRoot)) {
       // The stored tree can lag the chain: an interrupted issuance, or an enrollment between publish and save.
-      // reconcile() waits for the gate lock, so an in-flight enrollment has finished when it returns.
+      // reconcile() never waits for the gate lock, so this public route cannot pile up pool connections behind it.
       const outcome = await credentialTreeStore.reconcile({ gateId: credential.gateId, chainRoot: policy.credentialRoot });
+      if (outcome === "busy") return publicError("SERVICE_UNAVAILABLE", id, 503);
       if (outcome === "committed" || outcome === "discarded" || outcome === "in_sync") witness = await lookup();
     }
   } catch (error) {

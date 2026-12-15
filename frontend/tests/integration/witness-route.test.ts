@@ -78,6 +78,16 @@ describe("POST /api/credentials/witness", () => {
     expect(witnessForCredential).toHaveBeenCalledTimes(2);
   });
 
+  it("answers SERVICE_UNAVAILABLE at once when the gate lock is busy, so the popup retries", async () => {
+    status.mockResolvedValue({ inSync: false, pending: false });
+    witnessForCredential.mockResolvedValue(null);
+    reconcile.mockResolvedValueOnce("busy");
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({ error: "SERVICE_UNAVAILABLE" });
+    expect(witnessForCredential).toHaveBeenCalledOnce();
+  });
+
   it("does not take the gate lock for a found witness or a credential missing from an in-sync tree", async () => {
     witnessForCredential.mockResolvedValueOnce({ credentialRoot: field }).mockResolvedValueOnce(null);
     expect((await POST(request())).status).toBe(200);

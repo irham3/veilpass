@@ -11,5 +11,6 @@ CREATE TABLE IF NOT EXISTS "veilpass"."credential_tree_pending" (
   "revocation_hash" text NOT NULL,
   "holder_digest" text,
   "replaced_leaf_indexes" integer[] NOT NULL DEFAULT '{}',
+  "rollback_sent_at" timestamptz,
   "created_at" timestamptz NOT NULL DEFAULT now()
 );

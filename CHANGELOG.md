@@ -17,7 +17,9 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - `gate.sh deploy --network mainnet` now needs `--policy-hash` and checks it before it spends any XLM. Before, a bad or missing hash surfaced only at `create`, after the deploy had paid. Testnet `deploy` is unchanged.
 - An enrollment whose root publication was interrupted no longer wedges the gate. The issuer saves the proposed leaf, and the leaves it replaces, in a new `credential_tree_pending` table before publishing. The next request that takes the gate lock compares the chain root with that record: it saves the issuance if the root landed, drops the record once the old transaction can no longer land (five minutes), and otherwise answers 503 and refunds the quota unit. A root that matches neither side is left alone and logged as `credential_tree_diverged`.
 - A root read-back that lags after `update_root` is retried with backoff (about 7.5 seconds in total) instead of failing the enrollment. A send or read-back that stays unclear is logged as `root_publication_ambiguous`. Root transactions now expire after 180 seconds, and one that took more than a minute to prepare is not sent.
-- A login whose witness lookup fails while the stored tree lags the chain reconciles the tree once and asks again, so a just-finished or interrupted enrollment no longer shows other holders as revoked.
+- A login whose witness lookup fails while the stored tree lags the chain reconciles the tree once and asks again, so an interrupted enrollment no longer shows other holders as revoked. That reconcile never waits for the gate lock: while an enrollment holds it the route answers 503 `SERVICE_UNAVAILABLE`, and one process runs at most one reconcile per gate at a time.
+- Everything the issuer runs under the gate lock now uses the connection that holds the lock, so a lock holder never waits for a second pool connection.
+- A rollback sent after a failed save is recorded on the pending row first. Reconcile does not save that issuance until the rollback transaction has expired, so a late rollback cannot move the chain away from the saved tree.
 
 ### Docs
 
