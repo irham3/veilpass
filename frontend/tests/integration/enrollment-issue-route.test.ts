@@ -48,7 +48,7 @@ import { publishCredentialRoot } from "@/lib/server/root-publisher";
 import { CredentialTreeIssueError } from "@/lib/server/credential-tree";
 
 const challengeId = "2fe46d77-e928-44be-8725-8bbbd1c18df7";
-const message = "VeilPass enrollment\norigin:http://localhost:3000\ngate:premium-holder\nnonce:test";
+const message = "VeilPass enrollment\nSign this only on http://localhost:3000. If another site sent you here, do not sign.\norigin:http://localhost:3000\nwallet:GTEST\nnetwork:Test SDF Network ; September 2015\ngate:premium-holder\nexpires:2026-12-15T10:05:00.000Z\nnonce:test";
 
 function request(body: unknown) {
   return new NextRequest("http://localhost:3000/api/enrollment/issue", {
