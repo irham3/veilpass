@@ -1,13 +1,16 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import Link from "next/link";
 
+import { HeroFacts, HeroFrame } from "@/components/marketing/hero-frame";
 import { EnrollmentSteps } from "@/components/marketing/enrollment-steps";
 import { HostDocument } from "@/components/marketing/host-document";
 import { LandingFaq } from "@/components/marketing/landing-faq";
 import { PayloadComparison } from "@/components/marketing/payload-comparison";
 import { PrivacyBoundary } from "@/components/marketing/privacy-boundary";
+import { RedactedWord } from "@/components/marketing/redacted-word";
 import { landingLead, landingSection, landingTitle, primaryButton, quietButton, textLink } from "@/components/marketing/styles";
 import { TwoAppDiagram } from "@/components/marketing/two-app-diagram";
+import { HeroEntrance } from "@/components/motion/hero-entrance";
 import { Reveal } from "@/components/motion/reveal";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Button } from "@/components/ui/button";
@@ -99,40 +102,43 @@ export default function Home() {
       />
       <SmoothScroll />
       <main>
-        {/* Hero: one claim, one action, and the payload a host actually receives */}
-        <section aria-labelledby="hero-title" className="flex min-h-[calc(100dvh-4rem)] items-center px-5 pb-18 pt-10 sm:px-8 sm:pt-14">
-          <div className="mx-auto grid w-full max-w-7xl items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20">
-            <Reveal>
-              <p className="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-[0.8125rem] text-ink-400">
-                <span>Stellar {stellarNetwork.label}</span><span aria-hidden="true">·</span><span>Soroban gate</span><span aria-hidden="true">·</span><span>Noir proof</span>
+        {/* Hero: one claim, one action, the payload a host actually receives, and the facts behind it */}
+        <section aria-labelledby="hero-title" className="relative isolate flex min-h-[calc(100dvh-4rem)] flex-col px-5 sm:px-8">
+          <HeroFrame />
+          <div className="mx-auto grid w-full max-w-[76rem] flex-1 items-center gap-12 py-14 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20 lg:py-10">
+            <HeroEntrance className="min-w-0">
+              <p data-enter-item className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[0.8125rem] text-ink-400">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-signal-400" />
+                <span>Live on Stellar {stellarNetwork.label}</span><span aria-hidden="true">·</span><span>Soroban gate</span><span aria-hidden="true">·</span><span>Noir proof</span>
               </p>
-              <h1 id="hero-title" className="mt-5 font-display text-[2.75rem] leading-[1.03] tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.75rem]">
+              <h1 id="hero-title" data-enter-title className="mt-6 font-display text-[2.75rem] leading-[1.02] tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.875rem]">
                 Prove access. Keep the wallet private.
               </h1>
-              <p className="mt-6 max-w-lg text-lg leading-[1.75rem] text-paper-200 sm:text-[1.1875rem] sm:leading-[1.875rem]">
+              <p data-enter-item className="mt-7 max-w-lg text-lg leading-[1.75rem] text-paper-200 sm:text-[1.1875rem] sm:leading-[1.875rem]">
                 A Stellar dApp asks whether your wallet qualifies. VeilPass answers with a verdict and an ID that only works on that app. The address stays with you.
               </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <div data-enter-item className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
                 <Button asChild size="lg" className={primaryButton}>
                   <Link href="/demo">Try the demo <Arrow /></Link>
                 </Button>
                 <Link href="/docs" className={textLink}>Read the docs</Link>
               </div>
-              <p className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
+              <p data-enter-item className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
                 Needs Freighter on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
               </p>
-            </Reveal>
-            <Reveal delay="medium" className="w-full lg:max-w-[33.75rem] lg:justify-self-end">
+            </HeroEntrance>
+            <Reveal delay="medium" className="w-full min-w-0 lg:max-w-[33.75rem] lg:justify-self-end">
               <HostDocument />
             </Reveal>
           </div>
+          <HeroFacts />
         </section>
 
         <PayloadComparison />
 
         {/* Two apps: the scoped ID made visible, then the way into the guided demo */}
         <section id="two-app-demo" aria-labelledby="apps-title" className={landingSection}>
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-[76rem]">
             <div className="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
               <div>
                 <h2 id="apps-title" className={landingTitle}>One wallet, two apps, two IDs</h2>
@@ -159,7 +165,7 @@ export default function Home() {
 
         {/* Enrollment */}
         <section id="enroll" aria-labelledby="enroll-title" className={landingSection}>
-          <div className="mx-auto grid max-w-7xl items-start gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-24">
+          <div className="mx-auto grid max-w-[76rem] items-start gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-24">
             <div className="lg:sticky lg:top-28">
               <h2 id="enroll-title" className={landingTitle}>Enrollment takes two Freighter prompts</h2>
               <p className={`mt-5 ${landingLead}`}>
@@ -180,7 +186,7 @@ export default function Home() {
 
         {/* The response and the evidence behind it */}
         <section id="check" aria-labelledby="check-title" className={landingSection}>
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-[76rem]">
             <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
               <h2 id="check-title" className={landingTitle}>Read the response, then check the claims</h2>
               <p className={landingLead}>
@@ -207,7 +213,7 @@ export default function Home() {
         </section>
 
         <section id="faq" aria-labelledby="faq-title" className={landingSection}>
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+          <div className="mx-auto grid max-w-[76rem] gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
             <div>
               <h2 id="faq-title" className={landingTitle}>Questions reviewers ask first</h2>
               <p className={`mt-5 ${landingLead}`}>Short answers on privacy, deployment and the proof.</p>
@@ -217,9 +223,9 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="close-title" className={landingSection}>
-          <div className="mx-auto max-w-7xl">
-            <h2 id="close-title" className="max-w-[18ch] font-display text-[2.5rem] leading-[1.04] tracking-[-0.03em] text-balance sm:text-6xl lg:text-7xl">
-              One wallet. Two apps. Two private host IDs.
+          <div className="mx-auto max-w-[76rem]">
+            <h2 id="close-title" className="max-w-[16ch] font-display text-[2.75rem] leading-[1] tracking-[-0.035em] text-balance sm:text-7xl lg:text-[7.25rem] lg:leading-[0.96]">
+              Check the rule. Leave the <RedactedWord>address</RedactedWord> out.
             </h2>
             <p className={`mt-6 ${landingLead}`}>The demo runs on two live sites and takes three steps.</p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
@@ -241,7 +247,7 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-paper-50/8 px-5 py-6 text-sm text-ink-400 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <div className="mx-auto flex max-w-[76rem] flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <span>VeilPass, private wallet login for Stellar dApps</span>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
             <Link className="inline-flex min-h-11 items-center transition-colors duration-150 ease-veil hover:text-paper-50" href="/docs/threat-model">Security</Link>

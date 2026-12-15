@@ -105,7 +105,16 @@ describe("Reveal", () => {
 });
 
 describe("SmoothScroll", () => {
+  it("leaves native scrolling alone when reduced motion is requested", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    animation.tickerAdd.mockClear();
+    render(<SmoothScroll />);
+    expect(animation.tickerAdd).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("drives Lenis from the GSAP ticker, feeds ScrollTrigger, and restores the ticker on unmount", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
     const { container, unmount } = render(<SmoothScroll />);
     expect(container).toBeEmptyDOMElement();
     expect(animation.lenis.options).toEqual({ autoRaf: false, anchors: true });

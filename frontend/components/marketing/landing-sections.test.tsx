@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("./veil-scan", () => ({ VeilScan: ({ children }: { children: React.ReactNode }) => children }));
 
 import { LandingFaq } from "./landing-faq";
 import { PayloadComparison } from "./payload-comparison";

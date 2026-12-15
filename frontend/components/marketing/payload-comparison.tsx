@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 
 import { landingLead, landingSection, landingTitle } from "./styles";
+import { VeilScan } from "./veil-scan";
 
 type Cell = { text: string; exposed?: boolean; withheld?: boolean; mono?: boolean; verdict?: boolean; muted?: boolean };
 
@@ -30,7 +31,7 @@ function CellContent({ cell }: { cell: Cell }) {
 export function PayloadComparison() {
   return (
     <section id="host" aria-labelledby="comparison-title" className={landingSection}>
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-[76rem]">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-16">
           <h2 id="comparison-title" className={landingTitle}>
             The host learns one thing: whether you qualify
@@ -40,12 +41,14 @@ export function PayloadComparison() {
           </p>
         </div>
 
-        <table className="mt-14 w-full border-collapse text-base">
+        <div className="mt-14">
+        <VeilScan>
+        <table className="w-full border-collapse text-base">
           <thead className="sr-only sm:not-sr-only">
             <tr>
               <th scope="col" className="w-[34%] pb-4 text-left text-sm font-medium text-ink-400">What the host can learn</th>
               <th scope="col" className="w-[33%] px-4 pb-4 text-left text-sm font-medium text-ink-400">{columns[0]}</th>
-              <th scope="col" className="w-[33%] px-4 pb-4 text-left text-sm font-medium text-paper-50">{columns[1]}</th>
+              <th scope="col" data-veil-column className="w-[33%] px-4 pb-4 text-left text-sm font-medium text-paper-50">{columns[1]}</th>
             </tr>
           </thead>
           <tbody>
@@ -55,13 +58,15 @@ export function PayloadComparison() {
                 {([row.wallet, row.veil] as const).map((cell, index) => (
                   <td key={columns[index]} className={cn("py-1 text-paper-200 sm:px-4 sm:py-5", index === 1 && "sm:bg-paper-50/[0.025]")}>
                     <span className="mb-0.5 block font-mono text-xs text-ink-400 sm:hidden">{columns[index]}</span>
-                    <CellContent cell={cell} />
+                    {index === 1 ? <span data-veil-cell className="inline-block"><CellContent cell={cell} /></span> : <CellContent cell={cell} />}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+        </VeilScan>
+        </div>
       </div>
     </section>
   );
