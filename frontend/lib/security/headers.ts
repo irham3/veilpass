@@ -1,5 +1,11 @@
 import { getStellarNetwork } from "../stellar/network";
 
+// Radix Tabs server-renders these exact style attributes. Hashing them keeps every other inline style blocked.
+const RADIX_STYLE_ATTRIBUTE_HASHES = [
+  "'sha256-MtxTLcyxVEJFNLEIqbVTaqR4WWr0+lYSZ78AzGmNsuA='", // outline:none
+  "'sha256-PhrR5O1xWiklTp5YfH8xWeig83Y/rhbrdb5whLn1pSg='", // animation-duration:0s
+].join(" ");
+
 export function createContentSecurityPolicy(
   nonce: string,
   isDevelopment: boolean,
@@ -9,7 +15,7 @@ export function createContentSecurityPolicy(
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-inline'" : ""}`,
+    `style-src 'self' 'nonce-${nonce}' 'unsafe-hashes' ${RADIX_STYLE_ATTRIBUTE_HASHES}${isDevelopment ? " 'unsafe-inline'" : ""}`,
     "img-src 'self' blob: data:",
     "font-src 'self'",
     // Barretenberg loads its bundled WASM through fetch(data:application/gzip)
