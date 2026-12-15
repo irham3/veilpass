@@ -43,6 +43,13 @@
       "when": 1797292800000,
       "tag": "0005_drop_credential_salt",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797379200000,
+      "tag": "0006_challenge_expiry_index",
+      "breakpoints": true
     }
   ]
 }

@@ -61,6 +61,15 @@ describe("PostgreSQL demo-asset claim adapter", () => {
     expect(sql.mock.calls.at(-2)).toContain(null);
   });
 
+  it("deletes challenge rows an hour after they expire, and a failed sweep does not fail the issue", async () => {
+    const store = new PostgresDemoAssetClaimStore("postgresql://test.invalid/db");
+    await store.issue(claimInput);
+    expect(String(sql.mock.calls[1][0])).toContain("delete from veilpass.demo_asset_claim_challenges");
+    expect(String(sql.mock.calls[1][0])).toContain("interval '1 hour'");
+    sql.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("x"));
+    await expect(store.issue(claimInput)).resolves.toMatchObject({ challengeId: expect.any(String) });
+  });
+
   it("rejects missing, spent, expired, and mismatched challenge records", async () => {
     const store = new PostgresDemoAssetClaimStore("postgresql://test.invalid/db");
     const challenge = await store.issue(claimInput);

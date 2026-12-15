@@ -61,6 +61,15 @@ describe("in-memory enrollment challenges", () => {
     expect(enrollmentMessage({ origin: "https://" + "a".repeat(80) + ".example", address: "G" + "A".repeat(55), gateId: "g".repeat(128), expiresAt: new Date() }).length).toBeLessThan(1024);
   });
 
+  it("drops challenges an hour after they expire", async () => {
+    vi.useFakeTimers();
+    const store = new EnrollmentStore();
+    await store.issue(input);
+    vi.advanceTimersByTime(61 * 60_000 + 5 * 60_000);
+    await store.issue(input);
+    expect(store["records"].size).toBe(1);
+  });
+
   it("rejects unknown, mismatched, and expired challenges without spending a valid one", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-25T10:00:00.000Z"));

@@ -34,6 +34,8 @@ export class EnrollmentStore implements EnrollmentStoreLike {
   private records = new Map<string, Record>();
 
   async issue({ address, gateId, origin }: IssueInput): Promise<IssuedEnrollmentChallenge> {
+    const cutoff = Date.now() - 60 * 60_000;
+    for (const [key, record] of this.records) if (record.expiresAtMs < cutoff) this.records.delete(key);
     const challengeId = randomUUID();
     const expiresAtMs = Date.now() + 5 * 60_000;
     const message = enrollmentMessage({ origin, address, gateId, expiresAt: new Date(expiresAtMs) });
@@ -60,6 +62,8 @@ export class PostgresEnrollmentStore implements EnrollmentStoreLike {
     const expiresAt = new Date(Date.now() + 5 * 60_000);
     const message = enrollmentMessage({ origin, address, gateId, expiresAt });
     await this.sql`insert into veilpass.enrollment_challenges (id, address_digest, message_digest, gate_id, expires_at) values (${challengeId}, ${digest(address)}, ${digest(message)}, ${gateId}, ${expiresAt})`;
+    // Rows are useless one hour after they expire. A failed sweep must never block an enrollment.
+    await this.sql`delete from veilpass.enrollment_challenges where expires_at < now() - interval '1 hour'`.catch(() => undefined);
     return { challengeId, message, gateId, expiresAt: expiresAt.toISOString() };
   }
 

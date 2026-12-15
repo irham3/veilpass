@@ -17,6 +17,15 @@ describe("DemoAssetClaimStore", () => {
     await expect(store.consumeAndReserve({ challengeId: secondChallenge.challengeId, address, message: secondChallenge.message, dailyLimit: 100 })).resolves.toEqual({ kind: "already_claimed" });
   });
 
+  it("drops challenges an hour after they expire", async () => {
+    vi.useFakeTimers();
+    const store = new DemoAssetClaimStore();
+    await store.issue(input);
+    vi.advanceTimersByTime(61 * 60_000 + 5 * 60_000);
+    await store.issue(input);
+    expect(store["challenges"].size).toBe(1);
+  });
+
   it("rejects a changed message without consuming the valid challenge", async () => {
     const store = new DemoAssetClaimStore();
     const challenge = await store.issue(input);

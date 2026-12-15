@@ -47,6 +47,15 @@ describe("PostgreSQL enrollment challenges", () => {
     expect(txUnsafe.mock.calls.filter(([query]) => String(query).startsWith("update"))).toHaveLength(1);
   });
 
+  it("deletes challenge rows an hour after they expire, and a failed sweep does not fail the issue", async () => {
+    const store = new PostgresEnrollmentStore("postgresql://test.invalid/db");
+    await store.issue(input);
+    expect(String(sql.mock.calls[1][0])).toContain("delete from veilpass.enrollment_challenges");
+    expect(String(sql.mock.calls[1][0])).toContain("interval '1 hour'");
+    sql.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("x"));
+    await expect(store.issue(input)).resolves.toMatchObject({ gateId: input.gateId });
+  });
+
   it("rejects missing and expired records without an update", async () => {
     const store = new PostgresEnrollmentStore("postgresql://test.invalid/db");
     txUnsafe.mockResolvedValueOnce([]).mockResolvedValueOnce([{
