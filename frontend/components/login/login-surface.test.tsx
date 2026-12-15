@@ -112,6 +112,45 @@ describe("hosted login recovery action", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Proof sent");
   });
 
+  it("offers renewal for an expired credential without asking the witness service", async () => {
+    Object.defineProperty(window, "opener", { configurable: true, value: { postMessage: vi.fn() } });
+    loadCredential.mockResolvedValue({ gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), expiresAt: "2020-01-01T00:00:00.000Z" });
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Renew this browser" }));
+    expect(screen.getByRole("status")).toHaveTextContent("This credential expired");
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("/dashboard/enroll?returnTo="));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("sends neither the secret, the salt nor the wallet tag to the witness service", async () => {
+    const opener = { postMessage: vi.fn() };
+    Object.defineProperty(window, "opener", { configurable: true, value: opener });
+    loadCredential.mockResolvedValue({
+      gateId: "premium-holder", epoch: 1, commitment: "1".repeat(64), credentialSalt: "2".repeat(64),
+      credentialRoot: "3".repeat(64), leafIndex: 0, leafNonce: "4".repeat(64), merklePath: Array(16).fill("5".repeat(64)),
+      pathIsRight: Array(16).fill(false), revocationHash: "6".repeat(64), expiresAt: "2030-01-01T00:00:00.000Z",
+      issuerPublicKey: "GISSUER", issuerSignature: "signature", subjectSecret: "private", storedAt: "2026-09-29T00:00:00.000Z", walletTag: "GAAAAA…AAAWHF",
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "SERVICE_UNAVAILABLE" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
+    await screen.findByText(/usually takes under a minute/);
+    window.dispatchEvent(new MessageEvent("message", {
+      origin: "https://app-a.veilpass.dev", source: opener as unknown as Window,
+      data: { type: "veilpass:challenge", state: "state-1", challenge: { gateId: "premium-holder", origin: "https://app-a.veilpass.dev" } },
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+    const body = String(fetchMock.mock.calls[0][1]?.body);
+    for (const key of ["walletTag", "subjectSecret", "credentialSalt"]) expect(JSON.parse(body).credential).not.toHaveProperty(key);
+    expect(body).not.toContain("GAAAAA…AAAWHF");
+    expect(body).not.toContain("private");
+  });
+
   it("does not start a proof twice when the continuation button is activated rapidly", async () => {
     const opener = { postMessage: vi.fn() };
     Object.defineProperty(window, "opener", { configurable: true, value: opener });
