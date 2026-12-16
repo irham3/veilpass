@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   // Barretenberg loads its threaded WASM artifact with fs at runtime. Next's
   // tracer sees the JavaScript import but not that dynamic file read, so make
   // it an explicit production-function dependency. Without this inclusion,
-  // enrollment can validate a Freighter signature and then fail while it
+  // enrollment can validate a Varial signature and then fail while it
   // builds the private Merkle witness on a serverless instance.
   serverExternalPackages: ["@aztec/bb.js"],
   outputFileTracingIncludes: {

@@ -86,7 +86,7 @@ export default async function DashboardPage() {
                 <Value label="Policy hash" value={gate?.policyHash} fallback="Not available" />
                 <Value label="Credential root" value={gate?.root} fallback="Not available" />
               </dl>
-              <p className="mt-4 text-sm leading-6 text-paper-200">Routine login stays off-chain. Freighter is used only for these administrative writes, and no secret key is requested or stored.</p>
+              <p className="mt-4 text-sm leading-6 text-paper-200">Routine login stays off-chain. Varial is used only for these administrative writes, and no secret key is requested or stored.</p>
             </section>
             <ContractActions contractId={contractId} rpcUrl={rpcUrl} configured={configured} gateId={defaultGateId} owner={gate?.owner} epoch={gate?.epoch} root={gate?.root} />
           </div>

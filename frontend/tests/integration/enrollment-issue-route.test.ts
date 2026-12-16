@@ -69,7 +69,7 @@ function payload(keypair: Keypair, signature: Buffer) {
   };
 }
 
-describe("POST /api/enrollment/issue Freighter boundary", () => {
+describe("POST /api/enrollment/issue Varial boundary", () => {
   beforeEach(() => {
     config.enrollment = true;
     config.tree = true;
@@ -89,7 +89,7 @@ describe("POST /api/enrollment/issue Freighter boundary", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("accepts a Freighter-compatible SEP-53 signature", async () => {
+  it("accepts a Varial-compatible SEP-53 signature", async () => {
     const wallet = Keypair.random();
     const response = await POST(request(payload(wallet, wallet.signMessage(message))));
 

@@ -2,6 +2,12 @@
 
 Notable changes to VeilPass are recorded here. Version entries describe source intended for the release tag; a package becomes publicly available only after the protected tag workflow publishes it.
 
+## [Unreleased]
+
+### Changed
+
+- Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
+
 ## [0.4.2] - 2026-12-15
 
 The npm packages carry no code change from 0.4.1. This release covers the hosted login, the enrollment service, the gate contract (redeployed on Testnet) and the runbook.

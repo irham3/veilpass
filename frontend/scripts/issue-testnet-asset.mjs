@@ -65,7 +65,7 @@ async function issuePayment({ config, destination, horizonUrl = "https://horizon
 
 export async function runIssueTestnetAsset(args = process.argv.slice(2), cwd = process.cwd()) {
   const destination = args.find((arg) => !arg.startsWith("--"));
-  if (!destination) throw new Error("Usage: npm run asset:issue -- <FREIGHTER_TESTNET_PUBLIC_KEY>");
+  if (!destination) throw new Error("Usage: npm run asset:issue -- <VARIAL_TESTNET_PUBLIC_KEY>");
   const envPath = path.resolve(cwd, ".env.local");
   const config = requireIssueConfig(parseEnvText(await readFile(envPath, "utf8")));
   const txHash = await issuePayment({ config, destination });

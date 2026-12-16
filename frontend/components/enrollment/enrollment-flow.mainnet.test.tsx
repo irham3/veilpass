@@ -7,7 +7,7 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_STELLAR_NETWORK = "PUBLIC";
   process.env.NEXT_PUBLIC_STELLAR_RPC_URL = "https://rpc.example";
 });
-vi.mock("@stellar/freighter-api", () => ({
+vi.mock("@stellar/varial-sdk", () => ({
   isConnected: vi.fn(async () => ({ isConnected: true })),
   requestAccess: vi.fn(async () => ({ address: "GWALLET" })),
   getNetworkDetails: vi.fn(async () => ({ networkPassphrase: "Public Global Stellar Network ; September 2015" })),
@@ -40,7 +40,7 @@ describe("enrollment on Mainnet", () => {
 
   it("does not point Mainnet users to Friendbot", async () => {
     render(<EnrollmentFlow assetRule={{ type: "native", code: "XLM", minimum: 1 }} />);
-    await enrollWithoutBalance("Connect Freighter and enroll");
+    await enrollWithoutBalance("Connect Varial and enroll");
     expect(screen.getByText(/Add XLM to it/)).toBeInTheDocument();
     expect(screen.queryByText(/friendbot/i)).not.toBeInTheDocument();
   });

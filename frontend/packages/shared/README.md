@@ -70,7 +70,7 @@ The successful result deliberately omits the proof and those public inputs. It d
 
 | Code | Meaning | Typical handling |
 | --- | --- | --- |
-| `WALLET_NOT_FOUND` | No supported wallet was detected | Explain the Freighter requirement |
+| `WALLET_NOT_FOUND` | No supported wallet was detected | Explain the Varial (formerly Freighter) requirement |
 | `WRONG_NETWORK` | Wallet is not on the configured Stellar network | Ask the user to switch to that network |
 | `USER_REJECTED` | User declined a wallet prompt | Let the user retry deliberately |
 | `NOT_ELIGIBLE` | Account failed the configured asset rule | Explain the active gate rule without exposing balance data to the host |

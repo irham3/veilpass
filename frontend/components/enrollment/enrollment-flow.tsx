@@ -3,7 +3,7 @@
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/varial-sdk";
 import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -20,7 +20,7 @@ import { assertCredentialStorageWritable, loadCredential, requestPersistentStora
 import { createCredentialSecrets } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
-export const FREIGHTER_INSTALL_URL = "https://freighter.app/";
+export const VARIAL_INSTALL_URL = "https://varialwallet.com/";
 
 type AssetRule = { type: "native" | "credit"; code: string; issuer?: string; minimum: number };
 type Eligibility = { eligible?: boolean; hasTrustline?: boolean };
@@ -31,7 +31,7 @@ type OverwriteAnswer = "keep-id" | "new-id" | "cancel";
 type OverwritePrompt = { choice: Extract<SecretChoice, { kind: "ask-different" | "ask-unknown" }>; currentTag: string; resolve: (answer: OverwriteAnswer) => void };
 
 const enrollmentSteps = [
-  { label: "Connect Freighter", detail: "First prompt: share your address with VeilPass" },
+  { label: "Connect Varial", detail: "First prompt: share your address with VeilPass" },
   { label: "Check the wallet", detail: `VeilPass confirms ${stellarNetwork.label} and the balance` },
   { label: "Sign a message", detail: "Second prompt: not a transaction, moves no funds" },
   { label: "Save the credential", detail: "It is stored only in this browser" },
@@ -47,9 +47,9 @@ function phaseStep(phase: EnrollmentPhase) {
 
 export function enrollmentButtonLabel(input: { complete: boolean; busy: boolean; phase: EnrollmentPhase; usesNativeXlm: boolean }) {
   if (input.complete) return "Credential enrolled";
-  if (!input.busy) return input.usesNativeXlm ? "Connect Freighter and enroll" : "Enroll this wallet";
-  if (input.phase === "connecting") return "Waiting for Freighter…";
-  if (input.phase === "signing") return "Approve the message in Freighter…";
+  if (!input.busy) return input.usesNativeXlm ? "Connect Varial and enroll" : "Enroll this wallet";
+  if (input.phase === "connecting") return "Waiting for Varial…";
+  if (input.phase === "signing") return "Approve the message in Varial…";
   if (input.phase === "issuing" || input.phase === "saving") return "Finishing enrollment…";
   return "Checking wallet…";
 }
@@ -66,17 +66,17 @@ async function withTimeout<T>(promise: Promise<T>, milliseconds: number, message
   }
 }
 
-export function isFreighterMissing(message: string): boolean {
-  return /freighter was not found/i.test(message);
+export function isVarialMissing(message: string): boolean {
+  return /varial was not found/i.test(message);
 }
 
 export function enrollmentIssueMessage(error?: string, requestId?: string): string {
-  if (error === "CHALLENGE_SPENT") return "This enrollment request has expired or was already used. Connect Freighter again to create a fresh request.";
+  if (error === "CHALLENGE_SPENT") return "This enrollment request has expired or was already used. Connect Varial again to create a fresh request.";
   if (error === "ORIGIN_MISMATCH") return "This enrollment page was opened from an untrusted origin. Return to VeilPass and try again.";
-  if (error === "PROOF_INVALID") return `The enrollment signature did not match the selected Freighter account. Keep the same ${stellarNetwork.label} account selected, then connect again.`;
+  if (error === "PROOF_INVALID") return `The enrollment signature did not match the selected Varial account. Keep the same ${stellarNetwork.label} account selected, then connect again.`;
   if (error === "RATE_LIMITED") return "The daily enrollment limit for this wallet or gate has been reached. Nothing was enrolled. Try again tomorrow.";
-  if (error === "SERVICE_UNAVAILABLE") return `VeilPass could not finish enrollment right now. Your wallet was not enrolled and no funds were moved. Wait a moment, then connect Freighter again.${requestId ? ` Support reference: ${requestId}.` : ""}`;
-  return "VeilPass could not finish enrollment. Connect Freighter again to create a fresh request.";
+  if (error === "SERVICE_UNAVAILABLE") return `VeilPass could not finish enrollment right now. Your wallet was not enrolled and no funds were moved. Wait a moment, then connect Varial again.${requestId ? ` Support reference: ${requestId}.` : ""}`;
+  return "VeilPass could not finish enrollment. Connect Varial again to create a fresh request.";
 }
 
 async function responseJson<T>(response: Response): Promise<T | null> {
@@ -89,7 +89,7 @@ function signedMessageText(signedMessage: string | Buffer) {
 
 function assertExpectedSigner(expectedAddress: string, signerAddress: string) {
   if (!signerAddress || signerAddress !== expectedAddress) {
-    throw new Error(`Freighter signed with a different account. Select the same ${stellarNetwork.label} account and connect again.`);
+    throw new Error(`Varial signed with a different account. Select the same ${stellarNetwork.label} account and connect again.`);
   }
 }
 
@@ -170,16 +170,16 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
 
   async function connectWallet() {
     setPhase("connecting");
-    setStatus("Waiting for Freighter. Approve the connection request, or open the extension from your browser toolbar if no window appears.");
-    const connection = await withTimeout(isConnected(), 10_000, "Freighter did not respond. Open or unlock the extension, then try again.");
-    if (!connection.isConnected || connection.error) throw new Error("Freighter was not found. Install or unlock Freighter, then try again.");
-    const access = await withTimeout(requestAccess(), 60_000, "Freighter did not return an account. Open the extension, finish or cancel the pending request, then try again.");
+    setStatus("Waiting for Varial. Approve the connection request, or open the extension from your browser toolbar if no window appears.");
+    const connection = await withTimeout(isConnected(), 10_000, "Varial did not respond. Open or unlock the extension, then try again.");
+    if (!connection.isConnected || connection.error) throw new Error("Varial was not found. Install or unlock Varial, then try again.");
+    const access = await withTimeout(requestAccess(), 60_000, "Varial did not return an account. Open the extension, finish or cancel the pending request, then try again.");
     if (access.error || !access.address) throw new Error("Wallet access was rejected.");
     setWalletLabel(walletTagFor(access.address));
     setPhase("checking");
     setStatus(`Wallet connected. Confirming Stellar ${stellarNetwork.label} and the required balance.`);
-    const network = await withTimeout(getNetworkDetails(), 10_000, `Freighter did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
-    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Freighter to Stellar ${stellarNetwork.label}, then try again.`);
+    const network = await withTimeout(getNetworkDetails(), 10_000, `Varial did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
+    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Varial to Stellar ${stellarNetwork.label}, then try again.`);
     return access.address;
   }
 
@@ -191,7 +191,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
   }
 
   async function createTrustline(address: string) {
-    setStatus(`Approve the ${assetRule.code} trustline in Freighter`);
+    setStatus(`Approve the ${assetRule.code} trustline in Varial`);
     const account = await horizon.loadAccount(address);
     const transaction = new TransactionBuilder(account, { fee: "100", networkPassphrase: stellarNetwork.passphrase })
       .addOperation(Operation.changeTrust({ asset: new Asset(assetRule.code, assetRule.issuer) }))
@@ -222,13 +222,13 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
     const challenge = await responseJson<{ challengeId: string; message: string; gateId: string } & ApiError>(challengeResponse);
     if (!challengeResponse.ok || !challenge) {
       if (challenge?.error === "NOT_ELIGIBLE") throw new Error(usesNativeXlm
-        ? `The active Freighter account needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}.`
-        : `The active Freighter account needs at least ${assetRule.minimum} ${assetRule.code}. Select “Prepare demo wallet” to set up the ${stellarNetwork.label} fixture.`);
+        ? `The active Varial account needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}.`
+        : `The active Varial account needs at least ${assetRule.minimum} ${assetRule.code}. Select “Prepare demo wallet” to set up the ${stellarNetwork.label} fixture.`);
       throw new Error("Enrollment issuer is not configured. Try again in a moment.");
     }
     setPhase("signing");
-    setStatus("Freighter needs one more approval. Review and sign the enrollment message; this is not a transaction and cannot move funds.");
-    const signed = await withTimeout(signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address }), 90_000, "The signature request timed out. Open Freighter, cancel any old request, then connect again for a fresh challenge.");
+    setStatus("Varial needs one more approval. Review and sign the enrollment message; this is not a transaction and cannot move funds.");
+    const signed = await withTimeout(signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address }), 90_000, "The signature request timed out. Open Varial, cancel any old request, then connect again for a fresh challenge.");
     if (signed.error || !signed.signedMessage) throw new Error("Enrollment message signing was rejected.");
     assertExpectedSigner(address, signed.signerAddress);
     setPhase("issuing");
@@ -310,11 +310,11 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
           }
           throw new Error(`This wallet has already used its one-time ${assetRule.code} ${stellarNetwork.label} setup. If you removed the asset, add the same custom asset again and contact the demo operator.`);
         }
-        if (challenge?.error === "ASSET_TRUSTLINE_REQUIRED") throw new Error(`Freighter did not publish the ${assetRule.code} trustline yet. Wait a moment, then try again.`);
+        if (challenge?.error === "ASSET_TRUSTLINE_REQUIRED") throw new Error(`Varial did not publish the ${assetRule.code} trustline yet. Wait a moment, then try again.`);
         throw new Error("The demo asset service is temporarily unavailable. Try again in a moment.");
       }
 
-      setStatus(`Approve the one-time ${stellarNetwork.label} claim in Freighter`);
+      setStatus(`Approve the one-time ${stellarNetwork.label} claim in Varial`);
       const signed = await signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address });
       if (signed.error || !signed.signedMessage) throw new Error("Demo asset claim signing was rejected.");
       assertExpectedSigner(address, signed.signerAddress);
@@ -367,7 +367,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       ) : null}
 
       <section aria-labelledby="enroll-action-title" className="rounded-2xl border border-paper-50/12 bg-ink-900 p-5 sm:p-6">
-        <h2 id="enroll-action-title" className="sr-only">Enroll with Freighter</h2>
+        <h2 id="enroll-action-title" className="sr-only">Enroll with Varial</h2>
         <dl className="text-sm leading-6">
           <dt className="text-paper-200">You need</dt>
           <dd className="mt-1 text-base text-paper-50">{ruleText}</dd>
@@ -398,7 +398,7 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
         <Alert variant="destructive" className="rounded-2xl border-alert-400/35 bg-alert-400/[0.08] p-5">
           <AlertTitle>Enrollment could not continue</AlertTitle>
           <AlertDescription className="mt-2 leading-6">{issue}</AlertDescription>
-          {isFreighterMissing(issue) ? <a href={FREIGHTER_INSTALL_URL} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-paper-50 underline underline-offset-4">Install or download Freighter</a> : null}
+          {isVarialMissing(issue) ? <a href={VARIAL_INSTALL_URL} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-paper-50 underline underline-offset-4">Install or download Varial</a> : null}
         </Alert>
       ) : null}
 

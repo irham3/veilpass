@@ -14,11 +14,11 @@ import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } fr
 type CredentialWitness = z.infer<typeof credentialWitnessSchema>;
 
 export function witnessFailureMessage(code: string): string {
-  if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Freighter to create a new one.";
-  if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Renew it with Freighter using the same wallet, and apps keep seeing the same private ID.";
+  if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Varial to create a new one.";
+  if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Renew it with Varial using the same wallet, and apps keep seeing the same private ID.";
   if (code === "GATE_MISMATCH") return "This login link names a gate that this deployment does not serve. Return to the app and try again.";
-  if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Freighter before logging in.";
-  if (code === "PROOF_INVALID") return "This browser credential failed issuer validation. Re-enroll with Freighter.";
+  if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Varial before logging in.";
+  if (code === "PROOF_INVALID") return "This browser credential failed issuer validation. Re-enroll with Varial.";
   return "The credential witness service is unavailable. Retry after the operator checks the live gate configuration.";
 }
 
@@ -209,7 +209,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       <p className="mt-4 text-sm leading-6 text-paper-200">
         {credential && !credentialExpired
           ? "This browser creates the proof, which usually takes under a minute. Your secret stays here."
-          : "Enroll with Freighter: connect, sign a message, then come back to this login. A credential lasts 30 days. Renewing it with the same wallet keeps your private IDs."}
+          : "Enroll with Varial: connect, sign a message, then come back to this login. A credential lasts 30 days. Renewing it with the same wallet keeps your private IDs."}
       </p>
     </main>
   );

@@ -14,7 +14,7 @@ describe("landing page", () => {
     const [organization, application] = JSON.parse(jsonLd!) as Array<Record<string, unknown>>;
     expect(organization["@type"]).toBe("Organization");
     expect(application.featureList).not.toContain("Stellar Testnet gate registry");
-    expect(html).toContain("Needs Freighter on Stellar Testnet");
+    expect(html).toContain("Needs Varial (formerly Freighter) on Stellar Testnet");
     expect(html).not.toContain("Soroban gate deployed on Stellar Testnet");
   });
 });

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { getNetwork, requestAccess, updateRoot, createGate, rotateEpoch, signAndSend } = vi.hoisted(() => ({
   getNetwork: vi.fn(), requestAccess: vi.fn(), updateRoot: vi.fn(), createGate: vi.fn(), rotateEpoch: vi.fn(), signAndSend: vi.fn(),
 }));
-vi.mock("@stellar/freighter-api", () => ({ getNetwork, requestAccess, signTransaction: vi.fn() }));
+vi.mock("@stellar/varial-sdk", () => ({ getNetwork, requestAccess, signTransaction: vi.fn() }));
 vi.mock("@/packages/contract-bindings/src", () => ({ Client: class {
   update_root = updateRoot;
   create_gate = createGate;
@@ -34,7 +34,7 @@ const HEX_ERROR = "Enter exactly 32 bytes as 64 hex characters";
 const open = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0, ctrlKey: false });
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-const publish = () => { type("New credential root", `0x${ZERO}`); press("Publish root with Freighter"); };
+const publish = () => { type("New credential root", `0x${ZERO}`); press("Publish root with Varial"); };
 
 describe("contract operation controls", () => {
   afterEach(cleanup);
@@ -43,7 +43,7 @@ describe("contract operation controls", () => {
     render(<ContractActions {...props} />);
     type("Gate ID", "   ");
     type("Current epoch", "1junk");
-    press("Publish root with Freighter");
+    press("Publish root with Varial");
     expect(screen.getByText("Enter a valid gate ID (1–128 characters)")).toBeInTheDocument();
     expect(screen.getByText(HEX_ERROR)).toBeInTheDocument();
     expect(screen.getByText("Enter the gate's current epoch as a positive integer")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("contract operation controls", () => {
 
   it("disables writes without configuration and leaves an unknown epoch empty", () => {
     render(<ContractActions {...props} configured={false} epoch={undefined} />);
-    expect(screen.getByRole("button", { name: "Publish root with Freighter" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Publish root with Varial" })).toBeDisabled();
     expect(screen.getByText("Add the public contract environment values to enable writes")).toBeInTheDocument();
     expect(screen.getByLabelText("Current epoch")).toHaveValue("");
   });
@@ -70,17 +70,17 @@ describe("contract operation controls", () => {
     render(<ContractActions {...props} />);
     open("Create gate");
     type("Credential root", ZERO);
-    press("Create gate with Freighter");
+    press("Create gate with Varial");
     expect(screen.getByText(HEX_ERROR)).toBeInTheDocument();
     type("Policy hash", "11".repeat(32));
-    press("Create gate with Freighter");
+    press("Create gate with Varial");
     await waitFor(() => expect(createGate).toHaveBeenCalledWith(expect.objectContaining({ owner: "GTESTPUBLICADDRESS", policy_hash: Buffer.alloc(32, 0x11), root: Buffer.alloc(32) })));
     await screen.findByText("Confirmed on Stellar Testnet");
 
     signAndSend.mockResolvedValueOnce({ result: { isErr: () => false }, sendTransactionResponse: {} });
     open("Rotate epoch");
     type("New credential root", ZERO);
-    press("Rotate epoch with Freighter");
+    press("Rotate epoch with Varial");
     expect(await screen.findByText("The transaction result had no hash; check its status before retrying")).toBeInTheDocument();
     expect(rotateEpoch).toHaveBeenCalledWith(expect.objectContaining({ expected_epoch: 1, new_root: Buffer.alloc(32) }));
   });
@@ -93,7 +93,7 @@ describe("contract operation controls", () => {
     expect(getNetwork).not.toHaveBeenCalled();
     open("Rotate epoch");
     type("New credential root", ZERO);
-    press("Rotate epoch with Freighter");
+    press("Rotate epoch with Varial");
     expect(screen.getByText("Enter the gate's current epoch as a positive integer")).toBeInTheDocument();
     expect(getNetwork).not.toHaveBeenCalled();
   });
@@ -108,7 +108,7 @@ describe("contract operation controls", () => {
   });
 
   it.each([
-    ["the wrong network", () => getNetwork.mockResolvedValue({ network: "PUBLIC", networkPassphrase: Networks.PUBLIC }), "Switch Freighter to Stellar Testnet before submitting"],
+    ["the wrong network", () => getNetwork.mockResolvedValue({ network: "PUBLIC", networkPassphrase: Networks.PUBLIC }), "Switch Varial to Stellar Testnet before submitting"],
     ["rejected access", () => requestAccess.mockResolvedValue({ address: "" }), "Wallet access rejected"],
     ["a non-Error failure", () => signAndSend.mockRejectedValue("offline"), "Transaction failed"],
   ])("reports %s", async (_name, arrange, message) => {
