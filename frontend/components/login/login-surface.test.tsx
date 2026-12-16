@@ -59,7 +59,7 @@ async function startProof(witnessAnswers: object[], proofs: object[]) {
 
 describe("hosted login witness recovery", () => {
   it("gives distinct recovery paths for stale or invalid local credentials and service outages", () => {
-    expect(witnessFailureMessage("CREDENTIAL_REVOKED")).toContain("Re-enroll with Freighter");
+    expect(witnessFailureMessage("CREDENTIAL_REVOKED")).toContain("Re-enroll with Varial");
     expect(witnessFailureMessage("CREDENTIAL_EXPIRED")).toContain("has expired");
     expect(witnessFailureMessage("GATE_MISMATCH")).toContain("does not serve");
     expect(witnessFailureMessage("STALE_EPOCH")).toContain("epoch changed");

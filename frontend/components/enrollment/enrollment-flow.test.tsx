@@ -37,7 +37,7 @@ const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransact
   };
 });
 
-vi.mock("@stellar/freighter-api", () => ({ isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction }));
+vi.mock("@stellar/varial-sdk", () => ({ isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction }));
 vi.mock("@stellar/stellar-sdk", () => ({
   Asset: class Asset { constructor(readonly code: string, readonly issuer: string) {} },
   Horizon: { Server: vi.fn(function Server() { return server; }) },
@@ -49,16 +49,16 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets }));
 
-import { enrollmentButtonLabel, enrollmentIssueMessage, FREIGHTER_INSTALL_URL, isFreighterMissing } from "./enrollment-flow";
+import { enrollmentButtonLabel, enrollmentIssueMessage, VARIAL_INSTALL_URL, isVarialMissing } from "./enrollment-flow";
 
-describe("Freighter enrollment recovery", () => {
+describe("Varial enrollment recovery", () => {
   it("detects the missing-extension error", () => {
-    expect(isFreighterMissing("Freighter was not found. Install or unlock Freighter, then try again.")).toBe(true);
-    expect(isFreighterMissing("Wallet access was rejected.")).toBe(false);
+    expect(isVarialMissing("Varial was not found. Install or unlock Varial, then try again.")).toBe(true);
+    expect(isVarialMissing("Wallet access was rejected.")).toBe(false);
   });
 
-  it("uses the official Freighter install URL", () => {
-    expect(FREIGHTER_INSTALL_URL).toBe("https://freighter.app/");
+  it("uses the official Varial install URL", () => {
+    expect(VARIAL_INSTALL_URL).toBe("https://varialwallet.com/");
   });
 
   it("turns enrollment API failures into actionable, non-alarming guidance", () => {
@@ -66,15 +66,15 @@ describe("Freighter enrollment recovery", () => {
     expect(enrollmentIssueMessage("SERVICE_UNAVAILABLE", "req-123")).toContain("req-123");
     expect(enrollmentIssueMessage("SERVICE_UNAVAILABLE")).not.toContain("Support reference:");
     expect(enrollmentIssueMessage("CHALLENGE_SPENT")).toContain("fresh request");
-    expect(enrollmentIssueMessage("PROOF_INVALID")).toContain("selected Freighter account");
+    expect(enrollmentIssueMessage("PROOF_INVALID")).toContain("selected Varial account");
     expect(enrollmentIssueMessage("ORIGIN_MISMATCH")).toContain("untrusted origin");
     expect(enrollmentIssueMessage("RATE_LIMITED")).toContain("Try again tomorrow");
     expect(enrollmentIssueMessage("UNKNOWN")).toContain("fresh request");
   });
 
   it("names the step the enrollment button is waiting on", () => {
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "connecting", usesNativeXlm: true })).toBe("Waiting for Freighter…");
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "signing", usesNativeXlm: true })).toBe("Approve the message in Freighter…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "connecting", usesNativeXlm: true })).toBe("Waiting for Varial…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "signing", usesNativeXlm: true })).toBe("Approve the message in Varial…");
     expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "issuing", usesNativeXlm: true })).toBe("Finishing enrollment…");
     expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "saving", usesNativeXlm: false })).toBe("Finishing enrollment…");
     expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "checking", usesNativeXlm: true })).toBe("Checking wallet…");
@@ -132,9 +132,9 @@ afterEach(() => cleanup());
 describe("enrollment interaction", () => {
   it("requires the privacy disclosure before enabling enrollment", () => {
     render(<EnrollmentFlow assetRule={nativeRule} />);
-    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Connect Varial and enroll" })).toBeDisabled();
     approveDisclosure();
-    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Connect Varial and enroll" })).toBeEnabled();
     expect(screen.getByText("A wallet with at least 1 XLM on Stellar Testnet. No swap, purchase or custom asset.")).toBeInTheDocument();
   });
 
@@ -149,7 +149,7 @@ describe("enrollment interaction", () => {
     loadCredential.mockRejectedValue(new Error("blocked"));
     render(<EnrollmentFlow assetRule={nativeRule} />);
     await act(async () => undefined);
-    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect Varial and enroll" })).toBeInTheDocument();
   });
 
   it("does not trust an expired credential", async () => {
@@ -164,53 +164,53 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByText("Enrollment could not continue")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Install or download Freighter/ })).toHaveAttribute("href", FREIGHTER_INSTALL_URL);
+    expect(screen.getByRole("link", { name: /Install or download Varial/ })).toHaveAttribute("href", VARIAL_INSTALL_URL);
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("times out when Freighter never completes account access", async () => {
+  it("times out when Varial never completes account access", async () => {
     vi.useFakeTimers();
     try {
       requestAccess.mockReturnValue(new Promise(() => {}));
       render(<EnrollmentFlow assetRule={nativeRule} />);
       approveDisclosure();
-      fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+      fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
       await act(async () => {
         await Promise.resolve();
         await Promise.resolve();
       });
       expect(requestAccess).toHaveBeenCalledOnce();
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-      expect(screen.getByText(/Freighter did not return an account/)).toBeInTheDocument();
+      expect(screen.getByText(/Varial did not return an account/)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("recovers from unavailable Freighter, rejected account access, and network lookup errors", async () => {
+  it("recovers from unavailable Varial, rejected account access, and network lookup errors", async () => {
     isConnected.mockResolvedValueOnce({ isConnected: false, error: "extension unavailable" });
     vi.stubGlobal("fetch", vi.fn());
     const first = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
-    expect(await screen.findByRole("link", { name: /Install or download Freighter/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+    expect(await screen.findByRole("link", { name: /Install or download Varial/ })).toBeInTheDocument();
     first.unmount();
 
     requestAccess.mockResolvedValueOnce({ error: "account rejected" });
     const second = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText("Wallet access was rejected.")).toBeInTheDocument();
     second.unmount();
 
     getNetworkDetails.mockResolvedValueOnce({ error: "network unavailable" });
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
-    expect(await screen.findByText(/Switch Freighter to Stellar Testnet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+    expect(await screen.findByText(/Switch Varial to Stellar Testnet/)).toBeInTheDocument();
   });
 
   it("rejects a wallet on the wrong network before eligibility or signing", async () => {
@@ -219,9 +219,9 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
-    expect(await screen.findByText(/Switch Freighter to Stellar Testnet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Switch Varial to Stellar Testnet/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(signMessage).not.toHaveBeenCalled();
   });
@@ -234,9 +234,9 @@ describe("enrollment interaction", () => {
     const fetchMock = vi.mocked(fetch);
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
-    expect(await screen.findByText(/Freighter signed with a different account/)).toBeInTheDocument();
+    expect(await screen.findByText(/Varial signed with a different account/)).toBeInTheDocument();
     expect(signMessage).toHaveBeenCalledWith("one-time message", expect.objectContaining({ address, networkPassphrase: "Test SDF Network ; September 2015" }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(saveCredential).not.toHaveBeenCalled();
@@ -249,10 +249,10 @@ describe("enrollment interaction", () => {
       .mockResolvedValueOnce({ ok: false, json: async () => ({ error: "SERVICE_UNAVAILABLE", requestId: "req-public-1" }) }));
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByText(/Support reference: req-public-1/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Connect Freighter and enroll" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Connect Varial and enroll" })).toBeEnabled();
     expect(saveCredential).not.toHaveBeenCalled();
   });
 
@@ -264,7 +264,7 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -293,7 +293,7 @@ describe("enrollment interaction", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential }));
     render(<EnrollmentFlow assetRule={nativeRule} returnTo="/login?state=state-1" />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText("Credential stored. Returning to private login…")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 550));
     expect(replace).toHaveBeenCalledWith("/login?state=state-1");
@@ -304,7 +304,7 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByText(/needs at least 1 XLM on Stellar Testnet/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -318,14 +318,14 @@ describe("enrollment interaction", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ unexpected: true }) }));
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText(/unexpected response shape/)).toBeInTheDocument();
     expect(saveCredential).not.toHaveBeenCalled();
 
     requestAccess.mockResolvedValue({ error: "user rejected" });
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getAllByRole("button", { name: "Connect Freighter and enroll" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Connect Varial and enroll" }).at(-1)!);
     expect(await screen.findByText("Wallet access was rejected.")).toBeInTheDocument();
     expect(saveCredential).not.toHaveBeenCalled();
   });
@@ -336,8 +336,8 @@ describe("enrollment interaction", () => {
       .mockResolvedValueOnce({ ok: false, json: async () => ({ error: "NOT_ELIGIBLE" }) }));
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
-    expect(await screen.findByText(/active Freighter account needs at least 1 XLM/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+    expect(await screen.findByText(/active Varial account needs at least 1 XLM/)).toBeInTheDocument();
     expect(signMessage).not.toHaveBeenCalled();
   });
 
@@ -347,7 +347,7 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", fetchMock);
     const first = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText(/could not check this Testnet wallet/)).toBeInTheDocument();
     first.unmount();
 
@@ -356,7 +356,7 @@ describe("enrollment interaction", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => { throw new Error("invalid json"); } });
     const second = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText(/issuer is not configured/)).toBeInTheDocument();
     expect(signMessage).not.toHaveBeenCalled();
     second.unmount();
@@ -367,14 +367,14 @@ describe("enrollment interaction", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { unmount } = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText(/This wallet needs at least 1 XLM on Stellar Testnet/)).toBeInTheDocument();
     unmount();
 
     requestAccess.mockRejectedValueOnce("wallet disconnected");
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText("Enrollment failed.")).toBeInTheDocument();
   });
 
@@ -395,7 +395,7 @@ describe("enrollment interaction", () => {
     render(<EnrollmentFlow assetRule={creditRule} />);
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Enroll this wallet" }));
-    expect(await screen.findByText(/active Freighter account needs at least 1 VPT/)).toBeInTheDocument();
+    expect(await screen.findByText(/active Varial account needs at least 1 VPT/)).toBeInTheDocument();
   });
 
   it("recovers from a rejected enrollment signature and a local credential-store failure", async () => {
@@ -406,7 +406,7 @@ describe("enrollment interaction", () => {
     signMessage.mockResolvedValueOnce({ error: "rejected" });
     const first = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText("Enrollment message signing was rejected.")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     first.unmount();
@@ -418,7 +418,7 @@ describe("enrollment interaction", () => {
     saveCredential.mockRejectedValueOnce(new Error("IndexedDB quota exceeded"));
     const second = render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
     expect(await screen.findByText("IndexedDB quota exceeded")).toBeInTheDocument();
     expect(screen.queryByText("Credential stored in this browser")).not.toBeInTheDocument();
     second.unmount();
@@ -676,7 +676,7 @@ describe("renewing a credential in the same browser", () => {
   function startEnrollment() {
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
   }
 
   it("keeps the secret for the same wallet without asking, and never sends it or the tag", async () => {
@@ -752,7 +752,7 @@ describe("renewing a credential in the same browser", () => {
 });
 describe("checking browser storage before the wallet", () => {
   it.each([
-    ["Connect Freighter and enroll", nativeRule],
+    ["Connect Varial and enroll", nativeRule],
     ["Prepare demo wallet", creditRule],
   ] as const)("stops before any wallet prompt when storage is unusable (%s)", async (buttonName, rule) => {
     assertCredentialStorageWritable.mockRejectedValue(new Error("blocked"));
@@ -776,7 +776,7 @@ describe("checking browser storage before the wallet", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential }));
     render(<EnrollmentFlow assetRule={nativeRule} />);
     approveDisclosure();
-    fireEvent.click(screen.getByRole("button", { name: "Connect Freighter and enroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByText(/may delete this credential if it runs low on space/)).toBeInTheDocument();
   });

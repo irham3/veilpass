@@ -1,6 +1,6 @@
 "use client";
 
-import { getNetwork, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { getNetwork, requestAccess, signTransaction } from "@stellar/varial-sdk";
 import { Buffer } from "buffer";
 import { type FormEvent, useState } from "react";
 
@@ -71,13 +71,13 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
     setErrors(found);
     if (Object.keys(found).length > 0) { setStatus({ tone: "error", text: "Fix the highlighted fields before signing" }); return; }
     try {
-      setTxHash(""); progress("Checking Freighter network");
+      setTxHash(""); progress("Checking Varial network");
       const network = await getNetwork();
-      if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Freighter to Stellar ${stellarNetwork.label} before submitting`);
-      progress(`Connecting Freighter on ${stellarNetwork.label}`);
+      if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Varial to Stellar ${stellarNetwork.label} before submitting`);
+      progress(`Connecting Varial on ${stellarNetwork.label}`);
       const access = await requestAccess(); if (access.error || !access.address) throw new Error("Wallet access rejected");
       const id = gateId.trim();
-      if (operation !== "create" && owner && id === liveGateId && access.address !== owner) throw new Error("The connected wallet is not this gate's owner. Switch accounts in Freighter.");
+      if (operation !== "create" && owner && id === liveGateId && access.address !== owner) throw new Error("The connected wallet is not this gate's owner. Switch accounts in Varial.");
       const client = new Client({ contractId, rpcUrl, networkPassphrase: stellarNetwork.passphrase, publicKey: access.address, signTransaction });
       progress("Simulating contract transaction");
       const bytes = Buffer.from(toHex(value), "hex");
@@ -85,7 +85,7 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
       const assembled = operation === "create" ? await client.create_gate({ ...base, policy_hash: Buffer.from(toHex(policyHash), "hex"), root: bytes })
         : operation === "update" ? await client.update_root({ ...base, expected_epoch: Number(epoch), expected_root: Buffer.from(toHex(expectedRoot), "hex"), new_root: bytes })
         : await client.rotate_epoch({ ...base, expected_epoch: Number(epoch), new_root: bytes });
-      progress("Awaiting Freighter approval");
+      progress("Awaiting Varial approval");
       const sent = await assembled.signAndSend();
       if (sent.result.isErr()) throw new Error(`The contract rejected this ${stellarNetwork.label} transaction. Check the gate ID, owner, epoch and current root.`);
       const submittedHash = sent.sendTransactionResponse?.hash ?? "";
@@ -97,7 +97,7 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
   return (
     <section aria-labelledby="operations-title" className="min-w-0 rounded-xl border border-line-dark bg-ink-900 p-5 sm:p-6">
       <h2 id="operations-title" className="text-xl font-semibold tracking-[-0.02em]">Contract operations</h2>
-      <p className="mt-1 text-sm leading-6 text-paper-200">Only the gate owner can change a gate. Freighter asks you to approve each {stellarNetwork.label} transaction.</p>
+      <p className="mt-1 text-sm leading-6 text-paper-200">Only the gate owner can change a gate. Varial asks you to approve each {stellarNetwork.label} transaction.</p>
       <Tabs value={operation} onValueChange={choose} className="mt-5 flex-col">
         <TabsList aria-label="Operation" className="grid !h-auto w-full grid-cols-2 gap-1 bg-ink-950 p-1 sm:grid-cols-3">
           {operations.map((item) => <TabsTrigger key={item.id} value={item.id} disabled={pending} className="h-9 data-[state=active]:bg-signal-400/15 data-[state=active]:text-paper-50">{item.tab}</TabsTrigger>)}
@@ -112,7 +112,7 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
               {item.id === "update" ? <Field id="expected-root" label="Current credential root" hint={liveRoot ? "Read live from the gate. Edit it only if you know the root has changed." : "The live root could not be read"} value={expectedRoot} onChange={setExpectedRoot} error={errors.expectedRoot} mono /> : null}
               {item.id === "update" || item.id === "rotate" ? <Field id="epoch" label="Current epoch" hint={liveEpoch ? `${liveGateId} is at epoch ${liveEpoch}` : "The live epoch could not be read"} value={epoch} onChange={setEpoch} error={errors.epoch} /> : null}
               <Button type="submit" size="lg" disabled={!configured || pending} className="w-full sm:w-auto sm:px-5">
-                {pending ? "Working…" : `${item.action} with Freighter`}
+                {pending ? "Working…" : `${item.action} with Varial`}
               </Button>
             </form>
           </TabsContent>

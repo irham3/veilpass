@@ -47,7 +47,7 @@ const homeJsonLd = [
     featureList: [
       "Origin-scoped private app IDs",
       "Soroban eligibility gate registry",
-      "Freighter enrollment flow",
+      "Varial enrollment flow",
       "One-time challenge verification",
       "Host responses without Stellar wallet addresses",
     ],
@@ -67,7 +67,7 @@ const homeJsonLd = [
 ] as const;
 
 const appChecks = [
-  ["Enroll this browser once.", "Freighter asks you to connect, then to sign a message."],
+  ["Enroll this browser once.", "Varial asks you to connect, then to sign a message."],
   ["Log in to App A.", "It receives a private ID and no wallet address."],
   ["Log in to App B.", "It receives a different ID for the same wallet."],
 ] as const;
@@ -126,7 +126,7 @@ export default function Home() {
                 </Button>
               </div>
               <p data-enter-item className="mt-5 max-w-md text-sm leading-[1.375rem] text-ink-400">
-                Needs Freighter on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
+                Needs Varial (formerly Freighter) on Stellar {stellarNetwork.label}. Two prompts and one off-chain signature, no transaction.
               </p>
             </HeroEntrance>
             <Reveal delay="medium" className="w-full min-w-0 lg:max-w-[33.75rem] lg:justify-self-end">
@@ -144,7 +144,7 @@ export default function Home() {
             <div className="grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
               <div>
                 <h2 id="apps-title" className={landingTitle}>One wallet, two apps, two IDs</h2>
-                <p className={`mt-5 ${landingLead}`}>Log in to both demo apps with the same Freighter account and compare the ID each one gets.</p>
+                <p className={`mt-5 ${landingLead}`}>Log in to both demo apps with the same Varial account and compare the ID each one gets.</p>
                 <ol className="mt-9">
                   {appChecks.map(([action, result], index) => (
                     <li key={action} className="grid grid-cols-[2.5rem_1fr] gap-2 border-t border-paper-50/8 py-4 text-paper-200">
@@ -167,9 +167,9 @@ export default function Home() {
         <section id="enroll" aria-labelledby="enroll-title" className={landingSection}>
           <div className="mx-auto grid max-w-[76rem] items-start gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-24">
             <div className="lg:sticky lg:top-28">
-              <h2 id="enroll-title" className={landingTitle}>Enrollment takes two Freighter prompts</h2>
+              <h2 id="enroll-title" className={landingTitle}>Enrollment takes two Varial prompts</h2>
               <p className={`mt-5 ${landingLead}`}>
-                The enrollment page shows the active step the whole time. No popup? Open Freighter from the browser toolbar, unlock it and come back to the tab. Do not refresh while a signature request is open.
+                The enrollment page shows the active step the whole time. No popup? Open Varial from the browser toolbar, unlock it and come back to the tab. Do not refresh while a signature request is open.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
                 <a href={enrollmentUrl} className={`${textLink} gap-2 text-paper-50`}>Start guided enrollment <Arrow /></a>

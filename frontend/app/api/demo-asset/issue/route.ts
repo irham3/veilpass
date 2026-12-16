@@ -17,7 +17,7 @@ function dailyLimit() {
   return Number.isSafeInteger(configured) && configured >= 1 && configured <= 1_000 ? configured : 100;
 }
 
-/** Verifies a Freighter-signed claim and sends one fixed Testnet asset balance. */
+/** Verifies a Varial-signed claim and sends one fixed Testnet asset balance. */
 export async function POST(request: NextRequest) {
   const id = requestId();
   if (process.env.NODE_ENV === "production" && !durableDemoAssetClaimStoreConfigured) return publicError("SERVICE_UNAVAILABLE", id, 503);

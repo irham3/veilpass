@@ -182,7 +182,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
               {view === "signing-in" ? "Waiting for VeilPass" : "Login with VeilPass"}
               {busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
             </Button>
-            <p className={cn("mt-4 max-w-xl text-sm leading-6", theme.muted)}>A small window opens. If this browser has not enrolled yet, you can do it there with Freighter.</p>
+            <p className={cn("mt-4 max-w-xl text-sm leading-6", theme.muted)}>A small window opens. If this browser has not enrolled yet, you can do it there with Varial.</p>
           </>
         )}
       </main>

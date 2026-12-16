@@ -36,7 +36,7 @@ The generated local environment is a development scaffold. It does not provision
 
 ## Verify the complete flow
 
-1. Enroll a disposable wallet using the hosted enrollment UI; approve Freighter's address access and message signature yourself.
+1. Enroll a disposable wallet using the hosted enrollment UI; approve Varial's address access and message signature yourself.
 2. Open App A and start login from its button. A successful proof establishes an App A host cookie.
 3. Reload App A and confirm the server-backed session is restored from `/api/session`.
 4. Start a fresh App A login. Its `privateAppId` remains stable for the same credential and gate epoch.

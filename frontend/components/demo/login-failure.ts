@@ -4,7 +4,7 @@ const messages: Record<string, string> = {
   TIMEOUT: "The login window was open for 10 minutes without a result. Try again.",
   CHALLENGE_EXPIRED: "This login request expired before it was accepted. Try again. You do not need to enroll again.",
   CHALLENGE_SPENT: "This login request was already used. Try again to get a new one.",
-  CREDENTIAL_EXPIRED: "Your VeilPass credential has expired. Renew it with Freighter using the same wallet, and apps keep seeing the same private ID.",
+  CREDENTIAL_EXPIRED: "Your VeilPass credential has expired. Renew it with Varial using the same wallet, and apps keep seeing the same private ID.",
   CREDENTIAL_REVOKED: "Your VeilPass credential was revoked, so this app cannot let you in.",
   STALE_EPOCH: "The gate moved to a new period. Enroll again, then log in.",
   PROOF_INVALID: "The proof did not pass this app's check. Try again, or enroll again if it keeps failing.",

@@ -13,16 +13,16 @@ gsap.registerPlugin(ScrollTrigger);
 const steps = [
   {
     kicker: "Before you click",
-    title: `Connect Freighter on Stellar ${stellarNetwork.label}`,
+    title: `Connect Varial on Stellar ${stellarNetwork.label}`,
     text: "Keep one account selected, check the required XLM balance on the enrollment page, then tick the disclosure box. The button stays disabled until you do.",
   },
   {
-    kicker: "Freighter prompt 1",
+    kicker: "Varial prompt 1",
     title: "Allow the wallet connection",
-    text: "Freighter may ask VeilPass to read the active public address. Approve it. If you already allowed VeilPass, this prompt is skipped.",
+    text: "Varial may ask VeilPass to read the active public address. Approve it. If you already allowed VeilPass, this prompt is skipped.",
   },
   {
-    kicker: "Freighter prompt 2",
+    kicker: "Varial prompt 2",
     title: "Sign one readable message",
     text: "Approve the enrollment message without switching accounts. It is an off-chain signature, not a transaction, and it cannot move your funds.",
   },

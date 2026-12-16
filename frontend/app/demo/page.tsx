@@ -6,7 +6,7 @@ import { absoluteUrl, siteConfig } from "@/lib/seo";
 import { stellarNetwork } from "@/lib/stellar/network";
 
 const description =
-  "Enroll once with Freighter, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
+  "Enroll once with Varial, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
 const socialTitle = "VeilPass demo: one wallet, two apps, two private IDs";
 
 export const metadata: Metadata = {
@@ -33,8 +33,8 @@ export const metadata: Metadata = {
 const steps = [
   {
     title: "Enroll this browser",
-    text: "Connect Freighter and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
-    action: { label: "Enroll with Freighter", href: enrollmentUrl },
+    text: "Connect Varial and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
+    action: { label: "Enroll with Varial", href: enrollmentUrl },
   },
   {
     title: "Log in to App A",
@@ -57,7 +57,7 @@ export default function DemoPage() {
         </h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-paper-200">
           Three steps on live sites, about five minutes. Bring a desktop browser with the{" "}
-          <a href="https://freighter.app/" target="_blank" rel="noopener noreferrer" className="text-paper-50 underline underline-offset-4">Freighter wallet<span className="sr-only"> (opens in a new tab)</span></a>{" "}
+          <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer" className="text-paper-50 underline underline-offset-4">Varial wallet (formerly Freighter)<span className="sr-only"> (opens in a new tab)</span></a>{" "}
           set to Stellar {stellarNetwork.label}.
         </p>
 
