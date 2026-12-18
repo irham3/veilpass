@@ -49,8 +49,8 @@ On 18 December 2026 the project owner ran the login on the Mainnet demo hosts wi
 - Enrollment at `https://login-mainnet.veilpass.dev` succeeded. The login service published the new credential root in [`77ffcff7…`](https://stellar.expert/explorer/public/tx/77ffcff747b734e3e6207ced1fdba46c4debfa0ee5735e273cd8c4443456c706) (ledger 66056766, fee 0.0005 XLM). The gate now reads root `24b8455663341927a0faa3adb1a737df300c6efcd4445a06dee9947649787167` at epoch 1.
 - Two logins to App A returned the same private app ID.
 - A login to App B returned a different private app ID.
+- Sending the same captured proof to `POST /api/verify` a second time returned `CHALLENGE_SPENT`.
 
 ## Still to record
 
 - The recording of this run, with the wallet address cut.
-- A replayed proof rejected with `CHALLENGE_SPENT` (runbook step 6, item 4).
