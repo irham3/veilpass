@@ -299,7 +299,7 @@ Soroban workspace:
 contracts/veilpass-gate
 ```
 
-VeilPass has no public Mainnet gate yet. The Mainnet release is a beta. It has not had a formal security audit. [Testnet and Mainnet](https://veilpass.dev/docs/networks) compares the settings and shows an XLM rule and an issued-asset rule.
+The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login-mainnet.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. The Mainnet release is a beta. It has not had a formal security audit. [Testnet and Mainnet](https://veilpass.dev/docs/networks) compares the settings and shows an XLM rule and an issued-asset rule.
 
 Current Testnet deployment:
 

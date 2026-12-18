@@ -4,6 +4,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Added
+
+- A public Mainnet beta gate: contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`, gate `premium-holder` (at least 1 XLM), login origin `https://login-mainnet.veilpass.dev`, with App A and App B at `app-a-mainnet` and `app-b-mainnet`. The networks page, quickstart, README and host starter list these values. It has not had a formal security audit.
+
+### Fixed
+
+- `npm run production:acceptance` checks the host header's link to the demo guide. It still looked for the enrollment and landing-page links that the header dropped when the demo became one guided path.
+
 ### Changed
 
 - Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
