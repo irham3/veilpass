@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 import { stellarNetwork } from "@/lib/stellar/network";
 
-const peerLabel = stellarNetwork.isMainnet ? "Testnet" : "Mainnet";
+/** The network a "Switch to" link leads to. */
+export const peerNetworkLabel = stellarNetwork.isMainnet ? "Testnet" : "Mainnet";
 
 /**
  * Names the Stellar network this origin serves. Testnet carries the caution dot because its
@@ -18,7 +19,7 @@ export function NetworkBadge({ tone = "dark", switchHref, className }: { tone?: 
       </span>
       {switchHref ? (
         <a href={switchHref} className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4 transition-colors duration-150 ease-veil hover:text-current">
-          Switch to {peerLabel}
+          Switch to {peerNetworkLabel}
         </a>
       ) : null}
     </p>

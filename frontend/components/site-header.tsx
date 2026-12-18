@@ -5,9 +5,8 @@ import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { NetworkBadge } from "@/components/network-badge";
+import { NetworkBadge, peerNetworkLabel } from "@/components/network-badge";
 import { demoGuideUrl, githubRepoUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
-import { stellarNetwork } from "@/lib/stellar/network";
 
 const links = [
   { href: `${publicAppLinks.home}/docs`, label: "Docs" },
@@ -36,7 +35,7 @@ export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
 
   const peerLogin = serviceHost ? peerNetworkLinks.login : null;
   const navLinks = peerLogin
-    ? [...links, { href: `${peerLogin}${pathname}`, label: `Switch to ${stellarNetwork.isMainnet ? "Testnet" : "Mainnet"}` }]
+    ? [...links, { href: `${peerLogin}${pathname}`, label: `Switch to ${peerNetworkLabel}` }]
     : links;
 
   return (

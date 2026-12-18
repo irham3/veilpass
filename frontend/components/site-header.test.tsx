@@ -7,6 +7,10 @@ import { demoGuideUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-li
 
 const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
 vi.mock("next/navigation", () => ({ usePathname }));
+vi.mock("@/lib/public-app-links", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/public-app-links")>()),
+  peerNetworkLinks: { login: "https://login-mainnet.veilpass.dev", appA: null, appB: null },
+}));
 
 import { SiteHeader } from "./site-header";
 
@@ -36,6 +40,20 @@ describe("SiteHeader", () => {
     render(<SiteHeader />);
 
     expect(screen.getAllByRole("link", { name: "Try the demo" })[0]).toHaveAttribute("href", demoGuideUrl);
+  });
+
+  it("names the network and links to the same page on the other network only on service origins", () => {
+    usePathname.mockReturnValue("/dashboard/enroll");
+    const { unmount } = render(<SiteHeader serviceHost />);
+
+    expect(screen.getByText("Testnet")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Switch to Mainnet" })[0]).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");
+    unmount();
+
+    render(<SiteHeader />);
+    expect(screen.queryByText("Testnet")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Switch to Mainnet" })).not.toBeInTheDocument();
+    usePathname.mockReturnValue("/");
   });
 
   it("stays out of the login window", () => {

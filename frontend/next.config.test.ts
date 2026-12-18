@@ -29,6 +29,19 @@ describe("Next runtime configuration", () => {
     expect(await hasHsts()).toBe(true);
   });
 
+  it("sends a dedicated login origin's root to enrollment, but not a host it shares with home", async () => {
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN", "https://login-mainnet.veilpass.dev");
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_HOME_ORIGIN", "https://veilpass.dev");
+    vi.resetModules();
+    expect(await (await import("./next.config")).default.redirects?.()).toEqual([
+      { source: "/", has: [{ type: "host", value: "login-mainnet\\.veilpass\\.dev" }], destination: "/dashboard/enroll", permanent: false },
+    ]);
+
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_HOME_ORIGIN", "https://login-mainnet.veilpass.dev");
+    vi.resetModules();
+    expect(await (await import("./next.config")).default.redirects?.()).toEqual([]);
+  });
+
   it("serves the demo hosts on the origins this deployment declares", async () => {
     vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN", "https://app-a-mainnet.veilpass.dev");
     vi.stubEnv("NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN", "");

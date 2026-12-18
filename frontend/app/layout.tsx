@@ -115,7 +115,7 @@ const baseMetadata: Metadata = {
 /** Service origins carry the network in the tab title, so a Testnet tab and a Mainnet tab never look the same. */
 export async function generateMetadata(): Promise<Metadata> {
   if (!isServiceHost((await headers()).get("host"))) return baseMetadata;
-  const network = stellarNetwork.isMainnet ? "Mainnet" : "Testnet";
+  const network = stellarNetwork.label;
   return { ...baseMetadata, title: { default: `${siteConfig.title} (${network})`, template: `%s (${network}) | VeilPass` } };
 }
 
