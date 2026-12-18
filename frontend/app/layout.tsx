@@ -6,7 +6,8 @@ import { RouteTransition } from "@/components/motion/route-transition";
 import { SiteAnalytics } from "@/components/site-analytics";
 import { SiteHeader } from "@/components/site-header";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { isDemoHost } from "@/lib/public-app-links";
+import { isDemoHost, isServiceHost } from "@/lib/public-app-links";
+import { stellarNetwork } from "@/lib/stellar/network";
 import { absoluteUrl, seoKeywords, siteConfig } from "@/lib/seo";
 
 import "./globals.css";
@@ -41,7 +42,7 @@ const newsreader = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   applicationName: "VeilPass",
   title: {
@@ -111,6 +112,13 @@ export const metadata: Metadata = {
   },
 };
 
+/** Service origins carry the network in the tab title, so a Testnet tab and a Mainnet tab never look the same. */
+export async function generateMetadata(): Promise<Metadata> {
+  if (!isServiceHost((await headers()).get("host"))) return baseMetadata;
+  const network = stellarNetwork.isMainnet ? "Mainnet" : "Testnet";
+  return { ...baseMetadata, title: { default: `${siteConfig.title} (${network})`, template: `%s (${network}) | VeilPass` } };
+}
+
 export const viewport: Viewport = {
   colorScheme: "dark",
   themeColor: "#0B0F0E",
@@ -120,7 +128,8 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   // Reading the host also keeps every page dynamic, which the per-request CSP nonce needs.
-  const onDemoHost = isDemoHost((await headers()).get("host"));
+  const host = (await headers()).get("host");
+  const onDemoHost = isDemoHost(host);
 
   return (
     <html
@@ -129,7 +138,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <TooltipProvider>
-          {onDemoHost ? null : <SiteHeader />}
+          {onDemoHost ? null : <SiteHeader serviceHost={isServiceHost(host)} />}
           <RouteTransition>{children}</RouteTransition>
         </TooltipProvider>
         <SiteAnalytics />

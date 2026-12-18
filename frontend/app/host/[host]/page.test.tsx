@@ -10,8 +10,8 @@ import HostPage, { generateMetadata } from "./page";
 describe("private host routes", () => {
   it("renders the matching controlled app fixture", async () => {
     expect(renderToStaticMarkup(await HostPage({ params: Promise.resolve({ host: "app-b" }) }))).toContain("app-b");
-    expect(await generateMetadata({ params: Promise.resolve({ host: "app-b" }) })).toMatchObject({ title: { absolute: "App B, VeilPass demo site" }, robots: { index: false } });
-    expect(await generateMetadata({ params: Promise.resolve({ host: "app-a" }) })).toMatchObject({ title: { absolute: "App A, VeilPass demo site" } });
+    expect(await generateMetadata({ params: Promise.resolve({ host: "app-b" }) })).toMatchObject({ title: { absolute: "App B (Testnet), VeilPass demo site" }, robots: { index: false } });
+    expect(await generateMetadata({ params: Promise.resolve({ host: "app-a" }) })).toMatchObject({ title: { absolute: "App A (Testnet), VeilPass demo site" } });
   });
 
   it("does not accept an unrecognized host identifier", async () => {

@@ -9,11 +9,25 @@ function origin(value: string | undefined, fallback: string) {
   return (value || fallback).replace(/\/$/, "");
 }
 
+function optionalOrigin(value: string | undefined) {
+  return value ? origin(value, value) : null;
+}
+
 export const publicAppLinks = {
   home: origin(process.env.NEXT_PUBLIC_VEILPASS_HOME_ORIGIN, "https://veilpass.dev"),
   login: origin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN, "https://login.veilpass.dev"),
   appA: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN, "https://app-a.veilpass.dev"),
   appB: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN, "https://app-b.veilpass.dev"),
+} as const;
+
+/**
+ * The same three origins on the other Stellar network, when this deployment has a twin there.
+ * Unset means no switch link: a self-hosted gate usually runs on one network only.
+ */
+export const peerNetworkLinks = {
+  login: optionalOrigin(process.env.NEXT_PUBLIC_VEILPASS_PEER_LOGIN_ORIGIN),
+  appA: optionalOrigin(process.env.NEXT_PUBLIC_VEILPASS_PEER_APP_A_ORIGIN),
+  appB: optionalOrigin(process.env.NEXT_PUBLIC_VEILPASS_PEER_APP_B_ORIGIN),
 } as const;
 
 export const enrollmentUrl = `${publicAppLinks.login}/dashboard/enroll`;
@@ -29,6 +43,12 @@ export const demoHostnames = {
 export function isDemoHost(host: string | null): boolean {
   const hostname = host?.replace(/:\d+$/, "");
   return Object.values(demoHostnames).flat().some((name) => name === hostname);
+}
+
+/** True on a network-bound service origin (login, enrollment, dashboard), false on the shared marketing home. */
+export function isServiceHost(host: string | null): boolean {
+  const hostname = host?.replace(/:\d+$/, "");
+  return Boolean(hostname) && hostname !== new URL(publicAppLinks.home).hostname;
 }
 
 // Developer feedback form (Google Forms). Not a VeilPass origin, so it lives outside publicAppLinks.

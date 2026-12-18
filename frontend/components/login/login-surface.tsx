@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
+import { NetworkBadge } from "@/components/network-badge";
 import { Button } from "@/components/ui/button";
+import { stellarNetwork } from "@/lib/stellar/network";
 import { credentialWitnessSchema, type StoredCredential } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
 import { proveMembership } from "@/packages/proof/src/noir";
@@ -178,10 +180,13 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
 
   return (
     <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-6 py-10 text-paper-50">
-      <p className="font-semibold">VeilPass</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="font-semibold">VeilPass</p>
+        <NetworkBadge />
+      </div>
       <h1 className="mt-8 text-3xl font-medium tracking-[-0.02em] text-balance">Log in without sharing your wallet</h1>
       <p className="mt-4 leading-7 text-paper-200">
-        <span className="break-all font-medium text-paper-50">{new URL(hostOrigin).host}</span> will learn that you qualify and get an ID made only for that site.
+        <span className="break-all font-medium text-paper-50">{new URL(hostOrigin).host}</span> will learn that you qualify on Stellar {stellarNetwork.label} and get an ID made only for that site.
       </p>
 
       <div className="mt-8 rounded-xl border border-paper-50/12 bg-ink-900 p-4">

@@ -8,6 +8,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - A public Mainnet beta gate: contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`, gate `premium-holder` (at least 1 XLM), login origin `https://login-mainnet.veilpass.dev`, with App A and App B at `app-a-mainnet` and `app-b-mainnet`. The networks page, quickstart, README and host starter list these values. It has not had a formal security audit.
 - `llms.txt`, `pricing.md` and the configuration page describe the Mainnet beta next to Testnet. The deployment record adds the first Mainnet login run.
+- The login, enrollment, dashboard and demo app pages name their Stellar network. The header shows a Testnet or Mainnet beta badge, tab titles end with the network, and the login window says which network the proof is for. When `NEXT_PUBLIC_VEILPASS_PEER_*_ORIGIN` is set, the header links to the same page on the other network. The root of a login origin now opens enrollment instead of repeating the landing page.
 
 ### Fixed
 
