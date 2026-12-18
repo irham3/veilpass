@@ -42,7 +42,15 @@ These run as a separate Vercel project with their own Postgres database and keys
 - `GET https://login-mainnet.veilpass.dev/api/health` returned `ok: true` with every configuration check passing.
 - `npm run production:acceptance` against the three Mainnet origins passed: service health, both host routes, one challenge per app origin, rejection of an untrusted origin, and the native XLM rule.
 
+## Mainnet login run
+
+On 18 December 2026 the project owner ran the login on the Mainnet demo hosts with a Varial wallet holding Mainnet XLM:
+
+- Enrollment at `https://login-mainnet.veilpass.dev` succeeded. The login service published the new credential root in [`77ffcff7…`](https://stellar.expert/explorer/public/tx/77ffcff747b734e3e6207ced1fdba46c4debfa0ee5735e273cd8c4443456c706) (ledger 66056766, fee 0.0005 XLM). The gate now reads root `24b8455663341927a0faa3adb1a737df300c6efcd4445a06dee9947649787167` at epoch 1.
+- Two logins to App A returned the same private app ID.
+- A login to App B returned a different private app ID.
+
 ## Still to record
 
-- One Mainnet login run on the demo hosts (runbook step 6): enroll, App A twice with the same private ID, App B with a different one, a replayed proof rejected with `CHALLENGE_SPENT`. Add the recording link here with the wallet address cut.
-- After that run, update `llms.txt` and `pricing.md`, which still describe a Testnet-only release.
+- The recording of this run, with the wallet address cut.
+- A replayed proof rejected with `CHALLENGE_SPENT` (runbook step 6, item 4).
