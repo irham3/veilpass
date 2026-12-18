@@ -16,7 +16,7 @@ describe("production acceptance probe", () => {
       const url = input instanceof Request ? input.url : String(input);
       calls.push({ url, init });
       if (url.endsWith("/api/health")) return Response.json({ ok: true });
-      if (url === appA || url === appB) return new Response(`Holder dashboard Private feedback ${login}/dashboard/enroll https://veilpass.dev/#two-app-demo`);
+      if (url === appA || url === appB) return new Response(`Holder dashboard Private feedback ${login}/dashboard/enroll https://veilpass.dev/demo`);
       if (url.endsWith("/api/challenges")) {
         const requestOrigin = new Headers(init?.headers).get("Origin");
         if (requestOrigin === "https://untrusted.example") return new Response("{}", { status: 403 });
@@ -42,7 +42,7 @@ describe("production acceptance probe", () => {
   it.each([
     ["health", "Hosted login health check failed"],
     ["host", "App A public host route failed"],
-    ["navigation", "navigation is missing https://veilpass.dev/#two-app-demo"],
+    ["navigation", "navigation is missing https://veilpass.dev/demo"],
     ["challenge", "Challenge binding failed"],
     ["same-origin", "Domain separation failed"],
     ["hostile-origin", "Untrusted origin was not rejected"],
@@ -60,8 +60,8 @@ describe("production acceptance probe", () => {
       if (url.endsWith("/api/health")) return scenario === "health" ? Response.json({ ok: false }, { status: 503 }) : Response.json({ ok: true });
       if (url === appA || url === appB) {
         if (scenario === "host") return new Response("unavailable", { status: 503 });
-        if (scenario === "navigation") return new Response(`Holder dashboard Private feedback ${login}/dashboard/enroll`);
-        return new Response(`Holder dashboard Private feedback ${login}/dashboard/enroll https://veilpass.dev/#two-app-demo`);
+        if (scenario === "navigation") return new Response("Holder dashboard Private feedback");
+        return new Response(`Holder dashboard Private feedback ${login}/dashboard/enroll https://veilpass.dev/demo`);
       }
       if (url.endsWith("/api/challenges")) {
         const requestOrigin = new Headers(init?.headers).get("Origin");
@@ -99,7 +99,7 @@ describe("production acceptance probe", () => {
       const url = input instanceof Request ? input.url : String(input);
       if (url.endsWith("/api/health")) return Response.json({ ok: true });
       if (url === "https://app-a.veilpass.dev" || url === "https://app-b.veilpass.dev") {
-        return new Response("Holder dashboard Private feedback https://login.veilpass.dev/dashboard/enroll https://veilpass.dev/#two-app-demo");
+        return new Response("Holder dashboard Private feedback https://login.veilpass.dev/dashboard/enroll https://veilpass.dev/demo");
       }
       if (url.endsWith("/api/challenges")) {
         const origin = new Headers(init?.headers).get("Origin");
