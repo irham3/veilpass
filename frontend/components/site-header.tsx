@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { demoGuideUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
+import { NetworkBadge, peerNetworkLabel } from "@/components/network-badge";
+import { demoGuideUrl, githubRepoUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
 
 const links = [
   { href: `${publicAppLinks.home}/docs`, label: "Docs" },
@@ -26,9 +27,16 @@ function BrandMark() {
   );
 }
 
-export function SiteHeader() {
+/** `serviceHost` is true on a network-bound origin (login, enrollment, dashboard), where the header names the network. */
+export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
+  const pathname = usePathname();
   // The login page opens in a small window; a link out of it would abandon the login.
-  if (usePathname() === "/login") return null;
+  if (pathname === "/login") return null;
+
+  const peerLogin = serviceHost ? peerNetworkLinks.login : null;
+  const navLinks = peerLogin
+    ? [...links, { href: `${peerLogin}${pathname}`, label: `Switch to ${peerNetworkLabel}` }]
+    : links;
 
   return (
     <header className="sticky top-0 z-50 border-b border-paper-50/8 bg-ink-950">
@@ -41,8 +49,9 @@ export function SiteHeader() {
           <BrandMark />
           VeilPass
         </a>
+        {serviceHost ? <NetworkBadge className="min-w-0" /> : null}
         <nav aria-label="Primary navigation" className="ml-auto hidden items-center gap-1 lg:flex">
-          {links.map((link) => (
+          {navLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}
@@ -64,7 +73,7 @@ export function SiteHeader() {
           <SheetContent className="border-line-dark bg-ink-950 text-paper-50">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <nav aria-label="Mobile navigation" className="mt-14 flex flex-col gap-1 px-2">
-              {links.map((link) => (
+              {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}

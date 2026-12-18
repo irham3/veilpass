@@ -1,6 +1,17 @@
 import type { NextConfig } from "next";
-import { demoHostnames } from "./lib/public-app-links";
+import { demoHostnames, publicAppLinks } from "./lib/public-app-links";
 import { popupOpenerHeaders, securityHeaders, strictTransportSecurityHeaders } from "./lib/security/headers";
+
+const loginHostname = new URL(publicAppLinks.login).hostname;
+
+/**
+ * The login origin belongs to one network, so its root opens enrollment instead of repeating the
+ * shared landing page. Skipped where login and home share a hostname, as in local development.
+ */
+function loginRootRedirects() {
+  if (loginHostname === new URL(publicAppLinks.home).hostname) return [];
+  return [{ source: "/", has: [{ type: "host" as const, value: loginHostname.replaceAll(".", "\\.") }], destination: "/dashboard/enroll", permanent: false }];
+}
 
 /** Serves a demo host page at the root of its own hostname. */
 function demoHost(hostname: string, destination: string) {
@@ -18,6 +29,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@aztec/bb.js"],
   outputFileTracingIncludes: {
     "/*": ["./node_modules/@aztec/bb.js/dest/node/barretenberg_wasm/**"],
+  },
+  async redirects() {
+    return loginRootRedirects();
   },
   async rewrites() {
     return {

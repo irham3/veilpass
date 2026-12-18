@@ -53,6 +53,8 @@
   --color-signal-400: #b9f5d0;
   --color-signal-600: #75c99a;
   --color-signal-700: #397d55;
+  /* Marks a test network. Semantic only, never decoration. */
+  --color-caution-400: #e2b65a;
   --color-alert-400: #ff8f78;
   --color-line-dark: #2a312f;
   --color-line-light: #ccc8bc;

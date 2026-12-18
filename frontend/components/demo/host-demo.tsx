@@ -7,7 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { loginFailureMessage } from "@/components/demo/login-failure";
 import { Button } from "@/components/ui/button";
 import { defaultGateId } from "@/lib/gate";
-import { demoGuideUrl, publicAppLinks } from "@/lib/public-app-links";
+import { NetworkBadge } from "@/components/network-badge";
+import { demoGuideUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
 import { cn } from "@/lib/utils";
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
@@ -22,7 +23,9 @@ const apps = {
     title: "Holder dashboard",
     intro: "You need an eligible wallet to open this page. App A checks that without learning which wallet it is.",
     other: { label: "App B", url: publicAppLinks.appB },
+    peer: peerNetworkLinks.appA,
     theme: {
+      tone: "dark",
       page: "bg-ink-950 text-paper-50",
       panel: "border-paper-50/12 bg-ink-900",
       line: "border-paper-50/12 divide-paper-50/12",
@@ -37,7 +40,9 @@ const apps = {
     title: "Private feedback",
     intro: "You need an eligible wallet to leave feedback. App B checks that without learning which wallet it is.",
     other: { label: "App A", url: publicAppLinks.appA },
+    peer: peerNetworkLinks.appB,
     theme: {
+      tone: "light",
       page: "bg-paper-50 text-ink-950",
       panel: "border-ink-950/14 bg-white",
       line: "border-ink-950/14 divide-ink-950/14",
@@ -61,7 +66,7 @@ function readOtherId(): string | null {
 const subscribeToNothing = () => () => {};
 
 export function HostDemo({ app }: { app: DemoAppId }) {
-  const { label, title, intro, other, theme } = apps[app];
+  const { label, title, intro, other, peer, theme } = apps[app];
   const [view, setView] = useState<View>("checking");
   const [privateId, setPrivateId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -121,7 +126,10 @@ export function HostDemo({ app }: { app: DemoAppId }) {
     <div className={cn("flex min-h-[100dvh] flex-col", theme.page)}>
       <header className={cn("border-b", theme.line)}>
         <div className="mx-auto flex min-h-16 max-w-3xl flex-wrap items-center justify-between gap-x-6 px-5 py-2 sm:px-8">
-          <p className="font-semibold">{label} <span className={cn("ml-2 font-normal", theme.muted)}>demo site</span></p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+            <p className="font-semibold">{label} <span className={cn("ml-2 font-normal", theme.muted)}>demo site</span></p>
+            <NetworkBadge tone={theme.tone} switchHref={peer} />
+          </div>
           <a href={demoGuideUrl} className={cn("inline-flex min-h-11 items-center text-sm underline underline-offset-4", theme.muted)}>Back to the demo guide</a>
         </div>
       </header>

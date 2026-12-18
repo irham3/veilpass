@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { HostDemo, type DemoAppId } from "@/components/demo/host-demo";
+import { stellarNetwork } from "@/lib/stellar/network";
 
 function isDemoApp(host: string): host is DemoAppId {
   return host === "app-a" || host === "app-b";
@@ -13,7 +14,7 @@ function isDemoApp(host: string): host is DemoAppId {
 export async function generateMetadata({ params }: { params: Promise<{ host: string }> }): Promise<Metadata> {
   const { host } = await params;
   return {
-    title: { absolute: host === "app-a" ? "App A, VeilPass demo site" : "App B, VeilPass demo site" },
+    title: { absolute: `${host === "app-a" ? "App A" : "App B"} (${stellarNetwork.label}), VeilPass demo site` },
     robots: { index: false, follow: false },
   };
 }

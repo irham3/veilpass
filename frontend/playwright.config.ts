@@ -20,6 +20,8 @@ export default defineConfig({
       VEILPASS_HOST_ORIGIN: "http://localhost:3000,http://app-a.localhost:3000,http://app-b.localhost:3000",
       VEILPASS_LOGIN_ORIGIN: "http://localhost:3000",
       NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN: "http://localhost:3000",
+      // One host serves home and login here, so the login root keeps the landing page.
+      NEXT_PUBLIC_VEILPASS_HOME_ORIGIN: "http://localhost:3000",
     },
     // Local contributors can opt in when their development server is already
     // running; CI builds and starts the production server under test.
