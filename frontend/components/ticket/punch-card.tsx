@@ -12,7 +12,7 @@ export const ENROLLMENT_STEPS = [
   { label: "Save the credential", detail: "It is stored only in this browser" },
 ] as const;
 
-/** The enrollment card. Each finished step gets punched, and the little disc falls out. `active` is -1 before the start. */
+/** The enrollment card. Each finished step gets punched: the card jolts and the cut-out disc falls to the floor. `active` is -1 before the start. */
 export function PunchCard({ done, active = done }: { done: number; active?: number }) {
   const root = useRef<HTMLDivElement>(null);
   const before = useRef(done);
@@ -21,14 +21,25 @@ export function PunchCard({ done, active = done }: { done: number; active?: numb
     before.current = done;
     // No matchMedia (jsdom) counts as reduced motion.
     if (done <= from || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== false) return;
-    const discs = [...root.current!.querySelectorAll(".disc")].slice(from, done);
-    const timeline = gsap.timeline();
-    discs.forEach((disc, i) => timeline.fromTo(disc, { autoAlpha: 1, y: 0, x: 0, rotation: 0 }, { y: 190, x: i % 2 ? 40 : -30, rotation: 160, autoAlpha: 0, duration: 0.75, ease: "power2.in" }, i * 0.28));
-    return () => {
-      timeline.kill();
-      gsap.set(discs, { autoAlpha: 0 });
-    };
+    const card = root.current!;
+    const floor = (card.closest("section") ?? card).getBoundingClientRect().bottom;
+    const spots = [...card.querySelectorAll(".spot")].slice(from, done);
+    spots.forEach((spot, i) => {
+      const box = spot.getBoundingClientRect();
+      const side = (from + i) % 2 ? 1 : -1;
+      gsap.timeline({ delay: i * 0.28 })
+        .fromTo(card, { y: 9, rotation: side * 0.5 }, { y: 0, rotation: 0, duration: 0.5, ease: "elastic.out(1.2, 0.45)" }, 0)
+        .from(spot.querySelector(".mark"), { scale: 1.7, duration: 0.3, ease: "power3.out" }, 0)
+        // The cut-out disc drops past the card and stays on the floor of the section.
+        .set(spot.querySelector(".disc"), { autoAlpha: 1 }, 0)
+        .to(spot.querySelector(".disc"), { y: floor - box.bottom + box.height * 0.16, duration: 0.95, ease: "bounce.out" }, 0)
+        .to(spot.querySelector(".disc"), { x: side * 34, rotation: side * 200, scale: 0.52, duration: 0.95, ease: "power1.out" }, 0);
+    });
   }, [done]);
+  useEffect(() => {
+    const card = root.current!;
+    return () => gsap.killTweensOf([card, ...card.querySelectorAll(".disc, .mark")]);
+  }, []);
   return (
     <div className="punch" ref={root}>
       <Paper look="coral" className="card" bite={0.24}>

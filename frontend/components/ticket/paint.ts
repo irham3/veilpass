@@ -7,6 +7,7 @@ export const LOOKS: Record<Look, { ground: string; tint: string; rose: string; i
   paper: { ground: PAPER, tint: "#eeebe2", rose: MINT7, ink: INK, n: 14 },
   green: { ground: MINT5, tint: "#70c494", rose: INK, ink: INK, n: 11 },
   ink: { ground: INK9, tint: "#18201d", rose: MINT5, ink: MINT, n: 7, dark: true },
+  deep: { ground: "#1f4a33", tint: "#244f38", rose: MINT5, ink: MINT, n: 12, dark: true },
 };
 
 const U = 100;

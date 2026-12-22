@@ -6,7 +6,7 @@ import Home from "./page";
 describe("landing page", () => {
   it("renders the developer entry point, privacy framing, docs links, and valid structured data", () => {
     const html = renderToStaticMarkup(<Home />);
-    expect(html).toContain("Prove access <span>Keep the wallet private</span>");
+    expect(html).toContain("<span>Prove access</span> <span>Keep the wallet private</span>");
     expect(html).toContain('data-testid="success-response"');
     expect(html).toContain('href="/docs/privacy"');
     const jsonLd = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];

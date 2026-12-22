@@ -18,7 +18,7 @@ describe("metadata and app-shell routes", () => {
   });
 
   it("renders an accessible loading shell and returns both image payloads", () => {
-    expect(renderToStaticMarkup(<Loading />)).toContain("bg-ink-950");
+    expect(renderToStaticMarkup(<Loading />)).toContain('role="status"');
     const apple = AppleIcon() as unknown as { options: { width: number; height: number } };
     const og = TwitterImage() as unknown as { options: { width: number; height: number } };
     expect(appleContentType).toBe("image/png");

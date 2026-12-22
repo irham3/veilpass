@@ -154,7 +154,9 @@ test("landing content stays readable with reduced motion", async ({ browser }) =
   const page = await context.newPage();
   await page.goto("/");
   await expect(page.getByTestId("success-response")).toBeVisible();
-  await expect(page.locator(".punch .out")).toHaveCount(0);
+  // The card shows its finished state at once, and no cut-out disc falls.
+  await expect(page.locator(".punch .out")).toHaveCount(4);
+  await expect(page.locator(".punch .disc:visible")).toHaveCount(0);
   await context.close();
 });
 

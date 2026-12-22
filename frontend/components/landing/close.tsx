@@ -13,18 +13,35 @@ import { landingFaqItems } from "@/lib/seo";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+// The perforated sides of the four coupons, two by two on wide screens and stacked on phones.
+const GRID = ["right bottom", "left bottom", "right top", "left top"];
+const STACK = ["bottom", "top bottom", "top bottom", "top"];
+
 export function Close() {
   const root = useRef<HTMLElement>(null);
   const small = useSmall();
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(".end-stub", { rotation: 0, x: 0 }, { rotation: 2.6, x: 10, transformOrigin: "0% 100%", ease: "power1.in", scrollTrigger: { trigger: ".end", start: "top 60%", end: "bottom bottom", scrub: 0.4 } });
-  }, { scope: root });
+    // Four loose coupons slide together into one sheet, the reverse of a tear.
+    gsap.utils.toArray<HTMLElement>(".coupon").forEach((coupon, i) => {
+      const right = !small && i % 2 === 1;
+      gsap.from(coupon, { x: right ? 46 : small ? 0 : -46, y: 36 + 34 * Math.floor(i / 2), rotation: right ? 2.4 : small ? 1.2 : -2.4, ease: "none", scrollTrigger: { trigger: small ? coupon : ".sheet", start: "top 96%", end: small ? "top 66%" : "top 42%", scrub: 0.6 } });
+    });
+    gsap.from(".end", { y: 110, rotation: -2, transformOrigin: "0% 100%", ease: "none", scrollTrigger: { trigger: ".end", start: "top 100%", end: "top 62%", scrub: 0.6 } });
+    gsap.fromTo(".end-stub", { rotation: 0, x: 0 }, { rotation: small ? 1.6 : 4.2, x: small ? 0 : 16, y: small ? 10 : 0, transformOrigin: "0% 100%", ease: "power1.in", scrollTrigger: { trigger: ".end", start: "center 72%", end: "bottom bottom", scrub: 0.5 } });
+  }, { scope: root, dependencies: [small], revertOnUpdate: true });
   return (
     <section className="close on-dark" aria-labelledby="faq-title" ref={root}>
       <div className="faq" id="faq">
-        <h2 id="faq-title">Questions reviewers ask first</h2>
-        <dl>{landingFaqItems.map((item) => <div key={item.question}><dt>{item.question}</dt><dd>{item.answer}</dd></div>)}</dl>
+        <h2 id="faq-title" data-reveal="title">Questions reviewers ask first</h2>
+        <ul className="sheet">
+          {landingFaqItems.map((item, i) => (
+            <Paper as="li" key={item.question} look="deep" className="coupon" perf={small ? STACK[i] : GRID[i]} bite={0.18}>
+              <h3>{item.question}</h3>
+              <p>{item.answer}</p>
+            </Paper>
+          ))}
+        </ul>
       </div>
       <div className="end">
         <Paper look="coral" perf={small ? "bottom" : "right"} className="end-own" bite={0.26}>

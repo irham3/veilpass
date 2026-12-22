@@ -4,7 +4,7 @@ import { useEffect, useRef, type ElementType, type HTMLAttributes } from "react"
 
 import { paint } from "./paint";
 
-export type Look = "mint" | "coral" | "paper" | "green" | "ink";
+export type Look = "mint" | "coral" | "paper" | "green" | "ink" | "deep";
 
 type PaperProps = HTMLAttributes<HTMLElement> & { look?: Look; perf?: string; bite?: number; as?: ElementType };
 

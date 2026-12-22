@@ -28,29 +28,43 @@ const reading = [
   ["threat-model", "Threat model", "Replay, wrong origin, revoked policy"],
 ] as const;
 
+const call = [
+  <><span className="k">const</span> veilpass = <span className="k">new</span> VeilPass({"{"}</>,
+  <>{"  "}loginOrigin: <span className="s">&quot;{publicAppLinks.login}&quot;</span>,</>,
+  <>{"}"});</>,
+  null,
+  <><span className="k">const</span> result = <span className="k">await</span> veilpass.login({"{"}</>,
+  <>{"  "}gateId: <span className="s">&quot;{defaultGateId}&quot;</span>,</>,
+  <>{"}"});</>,
+];
+
 export function Build() {
   const root = useRef<HTMLElement>(null);
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.from(".receipt", { yPercent: -28, clipPath: "inset(28% 0 0 0)", ease: "none", scrollTrigger: { trigger: ".code", start: "top 85%", end: "top 48%", scrub: 0.4 } });
+const lines = response.length + 2;
+    gsap.timeline({ scrollTrigger: { trigger: ".code", start: "top 68%", once: true } })
+      .from(".code-line", { clipPath: "inset(0% 100% 0% 0%)", duration: 0.32, stagger: 0.09, ease: "steps(14)" })
+      // The answer feeds out one printed row at a time.
+      .fromTo(".receipt", { yPercent: -100, clipPath: "inset(100% 0% 0% 0%)" }, { yPercent: 0, clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: `steps(${lines})` }, ">-0.1")
+      .from(".receipt .not", { x: 14, duration: 0.5, ease: "elastic.out(1.1, 0.4)" });
   }, { scope: root });
   return (
     <section className="build on-green" id="build" aria-labelledby="build-title" ref={root}>
       <div className="build-say">
-        <h2 id="build-title">Add the login with one call</h2>
-        <p>Open the login from your button. Your server checks the proof and starts its own session.</p>
+        <h2 id="build-title" data-reveal="title">Add the login with one call</h2>
+        <p data-reveal="feed">Open the login from your button. Your server checks the proof and starts its own session.</p>
         <ul>
           {reading.map(([slug, title, text]) => (
-            <li key={slug}><Link href={`/docs/${slug}`}><b>{title}</b><span>{text}</span><ArrowRightIcon weight="bold" aria-hidden="true" /></Link></li>
+            <li key={slug} data-reveal="feed"><Link href={`/docs/${slug}`}><b>{title}</b><span>{text}</span><ArrowRightIcon weight="bold" aria-hidden="true" /></Link></li>
           ))}
         </ul>
-        <p className="fine">Your verify route receives the proof and public inputs in transit: never log them. The Mainnet release is a beta and has not had a formal security audit.</p>
+        <p className="fine" data-reveal="feed">Your verify route receives the proof and public inputs in transit: never log them. The Mainnet release is a beta and has not had a formal security audit.</p>
       </div>
       <div className="code">
         <pre tabIndex={0} aria-label="Login call">
           <code>
-            <span className="k">const</span> veilpass = <span className="k">new</span>{` VeilPass({\n  loginOrigin: `}<span className="s">&quot;{publicAppLinks.login}&quot;</span>{`,\n});\n\n`}
-            <span className="k">const</span> result = <span className="k">await</span>{` veilpass.login({\n  gateId: `}<span className="s">&quot;{defaultGateId}&quot;</span>{`,\n});`}
+            {call.map((line, i) => <span key={i} className="code-line">{line}{"\n"}</span>)}
           </code>
         </pre>
         <div className="receipt" data-testid="success-response">

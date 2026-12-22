@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { DemoBench } from "@/components/demo/demo-bench";
+import { Reveals } from "@/components/motion/reveals";
+import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Coupons } from "@/components/demo/coupons";
 import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
@@ -63,6 +65,8 @@ export default function DemoPage() {
         <Coupons steps={steps} />
       </section>
       <DemoBench />
+      <Reveals />
+      <SmoothScroll />
     </main>
   );
 }

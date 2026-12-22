@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import * as THREE from "three";
 
 import { L, R, tear, ticketModel, type TicketModel } from "./model";
@@ -6,13 +7,18 @@ import type { AppKey } from "./sample";
 
 const KEYS: AppKey[] = ["a", "b", "c"];
 const HINT = 0.3;
+// How far each ticket drifts from the pile while the hero scrolls away, in scene units.
+const DRIFT: Record<AppKey, [number, number]> = { a: [0.35, -0.5], b: [1.5, 0.35], c: [0.9, -1.3] };
 const MID = (L - R) / 2;
 
 export type PileState = { active: AppKey; torn: boolean };
-type Card = TicketModel & { p: number };
+type Card = TicketModel & { p: number; layer: THREE.Group };
 type Spot = { x: number; y: number; z: number; rot: number };
 type Mount = { hero: HTMLElement; slot: HTMLElement; tell: (state: PileState) => void };
 export type Pile = { rip: () => void; choose: (app: AppKey) => void; dispose: () => void };
+
+/** Lets the browser paint and answer input between two heavy steps. */
+const breathe = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve)); });
 
 /** A desk seen from above, with one sun. */
 function desk(canvas: HTMLCanvasElement) {
@@ -63,9 +69,10 @@ function desk(canvas: HTMLCanvasElement) {
 /**
  * The pile of tickets in the hero. The canvas goes behind `hero`, the pile settles over `slot`,
  * and `tell` reports the ticket on top and whether its wallet stub is off.
- * Throws where WebGL is unavailable; the caller keeps the flat ticket then.
+ * Rejects where WebGL is unavailable; the caller keeps the flat ticket then. Printing the three tickets is slow,
+ * so each gets its own task, and nothing moves until the first frame is on the screen.
  */
-export function createPile({ hero, slot, tell }: Mount): Pile {
+export async function createPile({ hero, slot, tell }: Mount): Promise<Pile> {
   const canvas = document.createElement("canvas");
   canvas.className = "desk";
   canvas.ariaHidden = "true";
@@ -74,8 +81,10 @@ export function createPile({ hero, slot, tell }: Mount): Pile {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cards = {} as Record<AppKey, Card>;
   for (const key of KEYS) {
-    cards[key] = { ...ticketModel(key), p: 0 };
-    stage.scene.add(cards[key].group);
+    await breathe();
+    cards[key] = { ...ticketModel(key), p: 0, layer: new THREE.Group() };
+    cards[key].layer.add(cards[key].group);
+    stage.scene.add(cards[key].layer);
   }
   let active: AppKey = "a";
   let torn = false;
@@ -117,6 +126,32 @@ export function createPile({ hero, slot, tell }: Mount): Pile {
       group.scale.setScalar(scale);
     }
     draw();
+  }
+
+  // The desk answers the pointer and the scroll: tickets slide by height and the sun, with every shadow, follows.
+  const lean = { x: 0, y: 0, scroll: 0 };
+  function tilt() {
+    for (const key of KEYS) {
+      const { layer } = cards[key];
+      const height = key === active ? 1 : 0.4;
+      const [dx, dy] = DRIFT[key];
+      layer.position.x = scale * (lean.x * 0.2 * height + dx * lean.scroll);
+      layer.position.y = scale * (lean.y * 0.12 * height + dy * lean.scroll);
+    }
+    stage.sun.position.set(-7 + lean.x * 5, 8 + lean.y * 3, 13);
+    draw();
+  }
+
+  /** The tickets land on the desk one after another, the top one last. */
+  function deal(flatShown: boolean) {
+    const away = 5.6 * (hero.clientWidth / hero.clientHeight) + 6;
+    (["c", "b", "a"] as const).forEach((key, i) => {
+      if (key === "a" && flatShown) return;
+      const { group } = cards[key];
+      const at = { delay: i * 0.16, duration: 1.05, ease: "power3.out", overwrite: "auto" } as const;
+      gsap.from(group.position, { ...at, x: away, y: group.position.y - 2.4 * scale, z: 2.6, onUpdate: draw });
+      gsap.from(group.rotation, { ...at, z: group.rotation.z + 1.1 - i * 0.3 });
+    });
   }
 
   function peel(key: AppKey, p: number, duration = 0.9, ease = "power3.out") {
@@ -207,19 +242,42 @@ export function createPile({ hero, slot, tell }: Mount): Pile {
   canvas.addEventListener("pointerup", drop);
   canvas.addEventListener("pointercancel", drop);
 
+  await breathe();
+  canvas.style.visibility = "hidden";
   hero.prepend(canvas);
-  hero.dataset.scene = "";
-  const observer = new ResizeObserver(settle);
+  // The observer also reports once at the start; only a real resize may interrupt the deal.
+  let size = `${hero.clientWidth} ${hero.clientHeight}`;
+  const observer = new ResizeObserver(() => {
+    const next = `${hero.clientWidth} ${hero.clientHeight}`;
+    if (next === size) return;
+    size = next;
+    settle();
+  });
   observer.observe(hero);
   settle();
+  // The hidden first frame compiled the shaders and uploaded the prints; the deal starts from a quiet thread.
+  await breathe();
+  await breathe();
+  canvas.style.visibility = "";
+  const flat = slot.querySelector(".ticket")?.getBoundingClientRect();
+  hero.dataset.scene = "";
   say();
   let hint: gsap.core.Tween | undefined;
+  let leaving: ScrollTrigger | undefined;
+  const follow = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse" || grab) return;
+    const box = hero.getBoundingClientRect();
+    gsap.to(lean, { x: ((event.clientX - box.left) / box.width) * 2 - 1, y: 1 - ((event.clientY - box.top) / box.height) * 2, duration: 1.1, ease: "power2.out", overwrite: "auto", onUpdate: tilt });
+  };
   if (still) {
     cards.a.p = HINT;
     tear(cards.a, HINT);
     draw();
   } else {
-    hint = peel("a", HINT, 1.1, "power2.inOut").delay(0.7);
+    deal(Boolean(flat && flat.left < window.innerWidth));
+    hint = peel("a", HINT, 1.1, "power2.inOut").delay(1.45);
+    hero.addEventListener("pointermove", follow);
+    leaving = ScrollTrigger.create({ trigger: hero, start: 0, end: "bottom top", onUpdate: ({ progress }) => { lean.scroll = progress; tilt(); } });
   }
 
   return {
@@ -227,6 +285,9 @@ export function createPile({ hero, slot, tell }: Mount): Pile {
     choose,
     dispose: () => {
       hint?.kill();
+      leaving?.kill();
+      gsap.killTweensOf(lean);
+      hero.removeEventListener("pointermove", follow);
       observer.disconnect();
       for (const key of KEYS) gsap.killTweensOf([cards[key], cards[key].group.position, cards[key].group.rotation]);
       stage.dispose();

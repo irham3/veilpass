@@ -47,8 +47,8 @@ export function DemoBench() {
   return (
     <section className="bench on-dark" aria-labelledby="bench-title">
       <div className="bench-head">
-        <h2 id="bench-title">No wallet? Try it here</h2>
-        <p>A simulation with made-up IDs. No wallet, proof or network is involved.</p>
+        <h2 id="bench-title" data-reveal="title">No wallet? Try it here</h2>
+        <p data-reveal="feed">A simulation with made-up IDs. No wallet, proof or network is involved.</p>
       </div>
       <div>
         <Tabs.Root value={app} onValueChange={selectApp}>

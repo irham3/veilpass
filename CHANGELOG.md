@@ -16,6 +16,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ### Changed
 
+- The landing page and the other pages have entrance and scroll animation built on the ticket: tickets are dealt onto the hero, app tickets tear away from the wallet stub, enrollment steps are punched one by one, and the response prints out as a receipt. The FAQ is a sheet of four coupons, sections meet at a perforated edge, the header takes the color of the section under it, and the old grey loading skeleton is gone. All of it stays still for visitors who ask for reduced motion.
 - The landing page, demo, App A and App B, login, enrollment, gate registry and docs share one ticket design: the app's half of a ticket says Eligible and carries its private ID, and the wallet stub stays with the user. Pages fade in place when you move between them, and long docs paragraphs break between sentences. Login, enrollment, contract and server behavior are unchanged.
 - Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
 
