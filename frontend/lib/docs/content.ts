@@ -86,7 +86,7 @@ export const docs: Record<string, DocPage> = {
     { heading: "Only if you run your own login service", body: "These steps are for operators. A host that uses the shared premium-holder gate skips them. From frontend/ in the VeilPass repository, run npm run env:validate before deploying the login service; it prints issue codes only. Serve the login pages from their own HTTPS origin and give that origin to hosts as LOGIN_ORIGIN.", code: "npm run env:validate", language: "bash" },
   ]},
   "host-starter": { title: "Host starter", intro: "A small standalone host with the challenge route, verify route and session already wired, using Express and Postgres.", sections: [
-    { heading: "Run it", body: "You need Node 22 or newer and Docker, or any Postgres. Set SESSION_SECRET in .env before starting; openssl rand -hex 32 produces one.", code: `cd frontend/examples/host-starter
+    { heading: "Run it", body: "You need Node 22.12 or newer and Docker, or any Postgres. Set SESSION_SECRET in .env before starting; openssl rand -hex 32 produces one.", code: `cd frontend/examples/host-starter
 cp .env.example .env
 docker compose up -d --wait
 npm install

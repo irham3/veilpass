@@ -6,7 +6,7 @@ Your app learns that the user passed the gate and gets an ID scoped to your orig
 
 ## Run it
 
-You need Node 22 or newer and Docker (or any Postgres).
+You need Node 22.12 or newer and Docker (or any Postgres).
 
 ```bash
 cd frontend/examples/host-starter
@@ -71,4 +71,4 @@ This is a starting point, not a hardened service.
 
 ## What was tested
 
-Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. On 13 December 2026 the starter, installed with the published 0.4.x packages and a local Postgres, completed a browser login against the live Testnet login service; a throwaway test key signed in place of Varial. A login with the Varial extension and a login against a deployed Mainnet gate were not part of either check.
+Login, replay rejection, malformed input and the session cookie were run with a locally generated real proof, a local Postgres, and a local stand-in for the RPC that answered as Testnet and then as Mainnet. The policy reader was also run against the live Testnet gate. On 13 December 2026 the starter, installed with the published 0.4.x packages and a local Postgres, completed a browser login against the live Testnet login service; a throwaway test key signed in place of Varial. A login with the Varial extension and a login against a deployed Mainnet gate were not part of either check. On 22 December 2026, after the move to `@stellar/stellar-sdk` 17, the startup check and the policy reader were run again against the live Testnet and Mainnet gates.

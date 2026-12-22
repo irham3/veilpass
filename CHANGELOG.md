@@ -12,6 +12,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ### Fixed
 
+- The host starter no longer logs a `Buffer()` deprecation warning at startup. It moves to `@stellar/stellar-sdk` 17, which dropped the decoder that caused it and needs Node 22.12 or newer ([#100](https://github.com/irham3/veilpass/issues/100)).
 - `npm run production:acceptance` checks the host header's link to the demo guide. It still looked for the enrollment and landing-page links that the header dropped when the demo became one guided path.
 - The login window no longer fails hydration, and a login that can't continue shows one button that says what to do. A credential that stopped working now names the likely cause, an enrollment in another browser ([#99](https://github.com/irham3/veilpass/issues/99)).
 - Enrollment and login explain a lost connection instead of showing "Failed to fetch".
