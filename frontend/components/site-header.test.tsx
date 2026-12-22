@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { demoGuideUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
 
@@ -14,7 +14,33 @@ vi.mock("@/lib/public-app-links", async (importActual) => ({
 
 import { SiteHeader } from "./site-header";
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("SiteHeader", () => {
+  it.each([
+    ["/docs/identity", "on-light"],
+    ["/dashboard", "on-light"],
+    ["/dashboard/enroll", "on-dark"],
+    ["/demo", "on-green"],
+  ])("marks %s as the current page and picks the %s tone", (path, tone) => {
+    usePathname.mockReturnValue(path);
+    const { container } = render(<SiteHeader serviceHost />);
+    expect(container.firstElementChild).toHaveClass(tone);
+    expect(screen.queryAllByRole("link", { current: "page" }).length > 0).toBe(path === "/docs/identity" || path === "/demo");
+    usePathname.mockReturnValue("/");
+  });
+
+  it("keeps the phone menu open for clicks beside its links and closes it after a link", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<SiteHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const menu = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(menu);
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("link", { name: "Docs" })[0]);
+    expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+  });
+
   it("keeps the product navigation concise and sends visitors to the dedicated origins", () => {
     render(<SiteHeader />);
 

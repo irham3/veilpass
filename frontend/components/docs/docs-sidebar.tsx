@@ -43,16 +43,14 @@ export function DocsSidebar() {
           <nav aria-label="Documentation pages"><Pages pathname={pathname} onPick={closeMenu} /></nav>
         </div>
       </details>
-      {sections.length > 1 ? (
-        <nav className="toc" aria-label="On this page" data-lenis-prevent>
-          <p>On this page</p>
-          <ul>
-            {sections.map((section) => (
-              <li key={section.id}><a href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}>{section.heading}</a></li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
+      <nav className="toc" aria-label="On this page" data-lenis-prevent>
+        <p>On this page</p>
+        <ul>
+          {sections.map((section) => (
+            <li key={section.id}><a href={`#${section.id}`} aria-current={activeSection === section.id ? "location" : undefined}>{section.heading}</a></li>
+          ))}
+        </ul>
+      </nav>
     </>
   );
 }

@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect, useRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const motion = vi.hoisted(() => {
+  const chain: { from: ReturnType<typeof vi.fn>; fromTo: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } = { from: vi.fn(), fromTo: vi.fn(), kill: vi.fn() };
+  chain.from.mockReturnValue(chain);
+  chain.fromTo.mockReturnValue(chain);
+  return { chain, timeline: vi.fn(() => chain), from: vi.fn(), fromTo: vi.fn() };
+});
+vi.mock("gsap", () => ({ default: { registerPlugin: vi.fn(), timeline: motion.timeline, from: motion.from, fromTo: motion.fromTo, to: () => ({ kill: vi.fn() }), set: vi.fn() } }));
+vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: (options: { onEnter: () => void }) => options.onEnter() } }));
+vi.mock("@gsap/react", () => ({ useGSAP: (run: () => void) => { const once = useRef(run); useEffect(() => { once.current(); }, []); } }));
+vi.mock("next/link", () => ({ default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...props}>{children}</a> }));
+
+const pile = vi.hoisted(() => ({ create: vi.fn(), ready: vi.fn() }));
+vi.mock("@/components/ticket/pile", () => ({ createPile: pile.create }));
+vi.mock("@/components/ticket/print", async (original) => ({ ...(await original<typeof import("@/components/ticket/print")>()), printFontsReady: pile.ready }));
+
+import { Apps } from "./apps";
+import { Build } from "./build";
+import { Close } from "./close";
+import { Enroll } from "./enroll";
+import { Hero } from "./hero";
+import { Sight } from "./sight";
+
+function stubMedia({ small = false, reduced = false }) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduced-motion") ? reduced : small,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
+beforeEach(() => {
+  pile.ready.mockResolvedValue(undefined);
+  stubMedia({});
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("Hero", () => {
+  it("keeps the flat ticket working when WebGL is missing", async () => {
+    pile.create.mockImplementation(() => { throw new Error("no WebGL"); });
+    render(<Hero />);
+    await waitFor(() => expect(pile.create).toHaveBeenCalled());
+    expect(screen.getByTestId("hero-gets")).toHaveTextContent("would see GBRP");
+    fireEvent.click(screen.getByRole("button", { name: "App B" }));
+    expect(screen.getByRole("button", { name: "App B" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Your app" }));
+    expect(screen.getByTestId("hero-gets")).toHaveTextContent("your app would see");
+    fireEvent.click(screen.getByRole("button", { name: "Tear off the wallet" }));
+    expect(screen.getByTestId("hero-gets")).toHaveTextContent("and no address");
+    fireEvent.click(screen.getByRole("button", { name: "Put it back" }));
+    expect(screen.getByTestId("hero-gets")).toHaveTextContent("would see");
+  });
+
+  it("hands the buttons to the 3D pile and releases it on unmount", async () => {
+    const live = { rip: vi.fn(), choose: vi.fn(), dispose: vi.fn() };
+    pile.create.mockReturnValue(live);
+    const { unmount } = render(<Hero />);
+    await waitFor(() => expect(pile.create).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "App B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tear off the wallet" }));
+    expect(live.choose).toHaveBeenCalledWith("b");
+    expect(live.rip).toHaveBeenCalled();
+    unmount();
+    expect(live.dispose).toHaveBeenCalled();
+  });
+
+  it("does not start the pile after it was removed", async () => {
+    pile.create.mockReturnValue({ rip: vi.fn(), choose: vi.fn(), dispose: vi.fn() });
+    render(<Hero />).unmount();
+    await act(async () => { await Promise.resolve(); });
+    expect(pile.create).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  { small: false, reduced: false },
+  { small: true, reduced: true },
+  { small: true, reduced: false },
+])("scroll sections (%o)", (media) => {
+  beforeEach(() => stubMedia(media));
+
+  it("show the apps, the enrollment card, who sees what, the build and the close", () => {
+    render(<><Apps /><Enroll /><Sight /><Build /><Close /></>);
+    expect(screen.getByRole("heading", { name: "A different ticket for every app" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Two prompts, once per browser" })).toBeInTheDocument();
+    expect(screen.getAllByText("Sees it").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Does not see it").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("success-response")).toHaveTextContent("not in the response");
+    expect(screen.getByRole("heading", { name: "Questions reviewers ask first" })).toBeInTheDocument();
+    expect(screen.getAllByText("done")).toHaveLength(4);
+  });
+
+  it(media.reduced ? "starts no scroll animation" : "starts the scroll animations", () => {
+    render(<><Apps /><Sight /><Build /><Close /></>);
+    const started = motion.timeline.mock.calls.length + motion.from.mock.calls.length + motion.fromTo.mock.calls.length;
+    expect(started > 0).toBe(!media.reduced);
+  });
+});

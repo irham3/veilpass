@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { Tabs } from "radix-ui";
 import { useState } from "react";
 
@@ -11,11 +11,6 @@ import type { VerifyResult } from "@/packages/shared/src/contracts";
 
 const apps: ReadonlyArray<{ id: DemoApp; key: AppKey }> = [{ id: "app-a", key: "a" }, { id: "app-b", key: "b" }];
 
-const refusals: Record<string, string> = {
-  CREDENTIAL_REVOKED: "Refused. The credential was revoked.",
-  CHALLENGE_SPENT: "Refused. That challenge was already used.",
-};
-
 type Event = { id: number; label: string; result: VerifyResult };
 type View = "none" | "wallet" | "login";
 
@@ -25,7 +20,6 @@ export function DemoBench() {
   const [events, setEvents] = useState<Event[]>([]);
   const [view, setView] = useState<View>("none");
   const [count, setCount] = useState(0);
-  const reducedMotion = useReducedMotion();
   const key = apps.find((entry) => entry.id === app)!.key;
   const name = APP_NAMES[key];
   const latest = view === "login" ? events[0]?.result : undefined;
@@ -67,7 +61,7 @@ export function DemoBench() {
               {view === "none" ? `${name} has received nothing yet.`
                 : view === "wallet" ? <>{name} received the wallet address <strong className="bad">{SAMPLE_WALLET}</strong></>
                 : latest?.ok ? <>{name} received <strong>{latest.privateAppId}</strong> and no address.</>
-                : <strong className="bad">{refusals[latest?.error ?? ""] ?? latest?.error}</strong>}
+                : <strong className="bad">{latest?.error === "CHALLENGE_SPENT" ? "Refused. That challenge was already used." : "Refused. The credential was revoked."}</strong>}
             </p>
           </Tabs.Content>
         </Tabs.Root>
@@ -85,7 +79,7 @@ export function DemoBench() {
         <p>Verification log</p>
         <ol aria-label="Verification log entries" aria-live="polite">
           {events.length ? events.map((event) => (
-            <motion.li key={event.id} layout={!reducedMotion} initial={reducedMotion ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+            <motion.li key={event.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
               <span>{event.label}</span>
               <b className={event.result.ok ? "" : "bad"}>{event.result.ok ? "Pass" : "Refused"}</b>
               <code>{event.result.ok ? event.result.privateAppId : event.result.error}</code>

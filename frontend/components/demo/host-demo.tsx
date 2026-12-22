@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { loginFailureMessage } from "@/components/demo/login-failure";
@@ -58,7 +58,6 @@ export function HostDemo({ app }: { app: DemoAppId }) {
   const [privateId, setPrivateId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busyRef = useRef(false);
-  const reducedMotion = useReducedMotion();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const otherId = useSyncExternalStore(subscribeToNothing, readOtherId, () => null);
 
@@ -157,7 +156,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
             <div><dt>Meets the rule</dt><dd>{signedIn ? "Yes" : "Not checked"}</dd></div>
             <div><dt>Wallet address</dt><dd>Not received</dd></div>
             {signedIn && otherId && otherId !== privateId ? (
-              <motion.div initial={reducedMotion ? false : { y: 12 }} animate={{ y: 0 }}><dt>{other.label} knows you as</dt><dd><code data-testid="other-id">{otherId}</code></dd></motion.div>
+              <motion.div initial={{ y: 12 }} animate={{ y: 0 }}><dt>{other.label} knows you as</dt><dd><code data-testid="other-id">{otherId}</code></dd></motion.div>
             ) : null}
           </dl>
         </div>

@@ -1,13 +1,24 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DemoBench } from "./demo-bench";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("DemoBench", () => {
+  it("names the refusal for a revoked credential", () => {
+    render(<DemoBench />);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke credential" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log in with VeilPass" }));
+    expect(screen.getByTestId("demo-payload")).toHaveTextContent("Refused. The credential was revoked.");
+    expect(within(screen.getByRole("list", { name: "Verification log entries" })).getByText("Refused")).toBeInTheDocument();
+  });
+
   it("compares the standard payload, successful scoped logins, replay, and revocation", async () => {
     render(<DemoBench />);
 
