@@ -4,20 +4,27 @@ import { headers } from "next/headers";
 
 import { RouteTransition } from "@/components/motion/route-transition";
 import { SiteAnalytics } from "@/components/site-analytics";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { isDemoHost, isServiceHost } from "@/lib/public-app-links";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { absoluteUrl, seoKeywords, siteConfig } from "@/lib/seo";
 
 import "./globals.css";
 
-// Self-hosted latin subsets (SIL OFL 1.1, see app/fonts). Plex is the interface
-// and data family; Newsreader is reserved for landing display headlines.
+// Self-hosted latin subsets (SIL OFL 1.1, see app/fonts). Archivo condensed is the printed face,
+// IBM Plex Sans the reading face, Plex Mono is for IDs and code.
+const archivo = localFont({
+  src: "./fonts/archivo-latin-standard-normal.woff2",
+  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
 const plexSans = localFont({
   src: [
     { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
     { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-plex-sans",
@@ -25,20 +32,9 @@ const plexSans = localFont({
 });
 
 const plexMono = localFont({
-  src: [
-    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
-  ],
+  src: "./fonts/ibm-plex-mono-latin-500-normal.woff2",
+  weight: "500",
   variable: "--font-plex-mono",
-  display: "swap",
-});
-
-const newsreader = localFont({
-  src: [
-    { path: "./fonts/newsreader-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/newsreader-latin-500-normal.woff2", weight: "500", style: "normal" },
-  ],
-  variable: "--font-newsreader",
   display: "swap",
 });
 
@@ -134,13 +130,12 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plexSans.variable} ${plexMono.variable} ${newsreader.variable} h-full antialiased`}
+      className={`${archivo.variable} ${plexSans.variable} ${plexMono.variable}`}
     >
-      <body className="flex min-h-full flex-col">
-        <TooltipProvider>
-          {onDemoHost ? null : <SiteHeader serviceHost={isServiceHost(host)} />}
-          <RouteTransition>{children}</RouteTransition>
-        </TooltipProvider>
+      <body>
+        {onDemoHost ? null : <SiteHeader serviceHost={isServiceHost(host)} />}
+        <RouteTransition>{children}</RouteTransition>
+        {onDemoHost ? null : <SiteFooter />}
         <SiteAnalytics />
       </body>
     </html>

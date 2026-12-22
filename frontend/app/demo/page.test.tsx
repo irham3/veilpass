@@ -8,7 +8,7 @@ import DemoPage, { metadata } from "./page";
 describe("demo route", () => {
   it("lists the live steps in order before the labelled simulation", () => {
     const html = renderToStaticMarkup(DemoPage());
-    const order = [enrollmentUrl, `"${publicAppLinks.appA}"`, `"${publicAppLinks.appB}"`, "No wallet? Try the simulation"].map((text) => html.indexOf(text));
+    const order = [enrollmentUrl, `"${publicAppLinks.appA}"`, `"${publicAppLinks.appB}"`, "No wallet? Try it here"].map((text) => html.indexOf(text));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(metadata.alternates?.canonical).toBe("/demo");

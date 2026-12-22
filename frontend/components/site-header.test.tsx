@@ -20,7 +20,7 @@ describe("SiteHeader", () => {
 
     expect(screen.getByRole("link", { name: "VeilPass home" })).toHaveAttribute("href", publicAppLinks.home);
     expect(screen.getAllByRole("link", { name: "Docs" })[0]).toHaveAttribute("href", `${publicAppLinks.home}/docs`);
-    expect(screen.getAllByRole("link", { name: "Gate dashboard" })[0]).toHaveAttribute("href", `${publicAppLinks.login}/dashboard`);
+    expect(screen.getByRole("link", { name: "How it works" })).toHaveAttribute("href", `${publicAppLinks.home}/#apps`);
   });
 
   it("links the open-source repository", () => {
@@ -45,6 +45,8 @@ describe("SiteHeader", () => {
   it("names the network and links to the same page on the other network only on service origins", () => {
     usePathname.mockReturnValue("/dashboard/enroll");
     const { unmount } = render(<SiteHeader serviceHost />);
+
+    expect(screen.getByRole("link", { name: "Gate dashboard" })).toHaveAttribute("href", `${publicAppLinks.login}/dashboard`);
 
     expect(screen.getByText("Testnet")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Switch to Mainnet" })[0]).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");

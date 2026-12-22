@@ -1,15 +1,14 @@
 "use client";
 
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { loginFailureMessage } from "@/components/demo/login-failure";
-import { Button } from "@/components/ui/button";
 import { defaultGateId } from "@/lib/gate";
 import { NetworkBadge } from "@/components/network-badge";
+import { Ticket } from "@/components/ticket/ticket";
 import { demoGuideUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
-import { cn } from "@/lib/utils";
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
 export type DemoAppId = "app-a" | "app-b";
@@ -19,38 +18,26 @@ type View = "checking" | "signed-out" | "signing-in" | "signed-in";
 /** The two apps look like two different sites, because that is what they stand in for. */
 const apps = {
   "app-a": {
+    key: "a",
     label: "App A",
     title: "Holder dashboard",
     intro: "You need an eligible wallet to open this page. App A checks that without learning which wallet it is.",
+    url: publicAppLinks.appA,
     other: { label: "App B", url: publicAppLinks.appB },
     peer: peerNetworkLinks.appA,
-    theme: {
-      tone: "dark",
-      page: "bg-ink-950 text-paper-50",
-      panel: "border-paper-50/12 bg-ink-900",
-      line: "border-paper-50/12 divide-paper-50/12",
-      muted: "text-paper-200",
-      id: "text-signal-400",
-      primary: "",
-      quiet: "border-paper-50/20 bg-transparent text-paper-50 hover:bg-paper-50/8 hover:text-paper-50",
-    },
+    tone: "dark",
+    button: "btn",
   },
   "app-b": {
+    key: "b",
     label: "App B",
     title: "Private feedback",
     intro: "You need an eligible wallet to leave feedback. App B checks that without learning which wallet it is.",
+    url: publicAppLinks.appB,
     other: { label: "App A", url: publicAppLinks.appA },
     peer: peerNetworkLinks.appB,
-    theme: {
-      tone: "light",
-      page: "bg-paper-50 text-ink-950",
-      panel: "border-ink-950/14 bg-white",
-      line: "border-ink-950/14 divide-ink-950/14",
-      muted: "text-ink-600",
-      id: "text-signal-700",
-      primary: "bg-ink-950 text-paper-50 hover:bg-ink-800",
-      quiet: "border-ink-950/24 bg-transparent text-ink-950 hover:bg-ink-950/6 hover:text-ink-950",
-    },
+    tone: "light",
+    button: "btn dark",
   },
 } as const;
 
@@ -66,11 +53,12 @@ function readOtherId(): string | null {
 const subscribeToNothing = () => () => {};
 
 export function HostDemo({ app }: { app: DemoAppId }) {
-  const { label, title, intro, other, peer, theme } = apps[app];
+  const { key, label, title, intro, url, other, peer, tone, button } = apps[app];
   const [view, setView] = useState<View>("checking");
   const [privateId, setPrivateId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const reducedMotion = useReducedMotion();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const otherId = useSyncExternalStore(subscribeToNothing, readOtherId, () => null);
 
@@ -123,76 +111,56 @@ export function HostDemo({ app }: { app: DemoAppId }) {
   const busy = view === "checking" || view === "signing-in";
 
   return (
-    <div className={cn("flex min-h-[100dvh] flex-col", theme.page)}>
-      <header className={cn("border-b", theme.line)}>
-        <div className="mx-auto flex min-h-16 max-w-3xl flex-wrap items-center justify-between gap-x-6 px-5 py-2 sm:px-8">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
-            <p className="font-semibold">{label} <span className={cn("ml-2 font-normal", theme.muted)}>demo site</span></p>
-            <NetworkBadge tone={theme.tone} switchHref={peer} />
-          </div>
-          <a href={demoGuideUrl} className={cn("inline-flex min-h-11 items-center text-sm underline underline-offset-4", theme.muted)}>Back to the demo guide</a>
+    <div className={`host-page on-${tone}`}>
+      <header className="host-bar">
+        <div>
+          <p>{label} <span>demo site</span></p>
+          <NetworkBadge tone={tone} switchHref={peer} />
         </div>
+        <a href={demoGuideUrl} className="link">Back to the demo guide</a>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-12 sm:px-8 sm:py-20">
-        <h1 ref={headingRef} tabIndex={-1} className="text-4xl outline-none font-medium tracking-[-0.02em] sm:text-5xl">{title}</h1>
-        <p role="status" aria-live="polite" className={cn("mt-4 max-w-xl text-lg leading-8", theme.muted)}>
-          {signedIn
-            ? `You are signed in. ${label} checked that you qualify, without seeing your wallet.`
-            : view === "signing-in"
-              ? "Finish in the VeilPass window. Creating the proof usually takes under a minute, so leave it open."
-              : view === "checking" ? "Checking whether you are signed in." : intro}
-        </p>
+      <main className="host">
+        <div className="host-say">
+          <p className="site">{new URL(url).host}</p>
+          <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+          <p role="status" aria-live="polite">
+            {signedIn
+              ? `You are signed in. ${label} checked that you qualify, without seeing your wallet.`
+              : view === "signing-in"
+                ? "Finish in the VeilPass window. Creating the proof usually takes under a minute, so leave it open."
+                : view === "checking" ? "Checking whether you are signed in." : intro}
+          </p>
 
-        {problem ? <p role="alert" className={cn("mt-6 rounded-xl border p-4 leading-6", theme.panel)}>{problem}</p> : null}
+          {problem ? <p role="alert" className="host-note">{problem}</p> : null}
 
-        {signedIn ? (
-          <>
-            <section aria-labelledby="known-title" className={cn("mt-10 rounded-2xl border p-5 sm:p-6", theme.panel)}>
-              <h2 id="known-title" className="text-lg font-medium">What {label} knows about you</h2>
-              <dl className={cn("mt-4 divide-y border-t", theme.line)}>
-                <div className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:gap-6">
-                  <dt className={theme.muted}>Your ID here</dt>
-                  <dd data-testid="private-id" className={cn("break-all font-mono text-sm leading-6", theme.id)}>{privateId}</dd>
-                </div>
-                <div className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:gap-6">
-                  <dt className={theme.muted}>Meets the rule</dt>
-                  <dd>Yes</dd>
-                </div>
-                <div className="grid gap-1 pt-4 sm:grid-cols-[10rem_1fr] sm:gap-6">
-                  <dt className={theme.muted}>Wallet address</dt>
-                  <dd>Not received</dd>
-                </div>
-              </dl>
-            </section>
-
-            {otherId && otherId !== privateId ? (
-              <section aria-labelledby="compare-title" className={cn("mt-4 rounded-2xl border p-5 sm:p-6", theme.panel)}>
-                <h2 id="compare-title" className="text-lg font-medium">{other.label} knows you as someone else</h2>
-                <p data-testid="other-id" className="mt-3 break-all font-mono text-sm leading-6">{otherId}</p>
-                <p className={cn("mt-3 max-w-xl leading-7", theme.muted)}>
-                  Same browser, same wallet, different ID. Neither site can work out the other ID from its own. This page only knows the other ID because your link carried it here.
-                </p>
-              </section>
-            ) : null}
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" className={cn("h-12 rounded-[0.625rem] px-5 text-base", theme.primary)}>
-                <a href={`${other.url}/#${otherIdKey}=${encodeURIComponent(privateId)}`}>{otherId ? `Go back to ${other.label}` : `Next: log in to ${other.label}`}<ArrowRightIcon aria-hidden="true" /></a>
-              </Button>
-              <Button type="button" size="lg" variant="outline" className={cn("h-12 rounded-[0.625rem] px-5 text-base", theme.quiet)} onClick={signOut}>Sign out</Button>
+          {signedIn ? (
+            <div className="row">
+              <a className={button} href={`${other.url}/#${otherIdKey}=${encodeURIComponent(privateId)}`}>{otherId ? `Back to ${other.label}` : `Next: log in to ${other.label}`}</a>
+              <button type="button" className="link" onClick={signOut}>Sign out</button>
             </div>
-            <p className={cn("mt-4 text-sm leading-6", theme.muted)}>Sign out and log in again to check that {label} gives you the same ID every time.</p>
-          </>
-        ) : (
-          <>
-            <Button size="lg" className={cn("mt-8 h-12 rounded-[0.625rem] px-5 text-base disabled:opacity-80", theme.primary)} disabled={busy} aria-busy={busy} onClick={signIn}>
-              {view === "signing-in" ? "Waiting for VeilPass" : "Login with VeilPass"}
-              {busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
-            </Button>
-            <p className={cn("mt-4 max-w-xl text-sm leading-6", theme.muted)}>A small window opens. If this browser has not enrolled yet, you can do it there with Varial.</p>
-          </>
-        )}
+          ) : (
+            <>
+              <button type="button" className={button} disabled={busy} aria-busy={busy} onClick={signIn}>
+                {view === "signing-in" ? "Waiting for VeilPass" : "Log in with VeilPass"}
+                {busy ? <CircleNotchIcon aria-hidden="true" className="spin" /> : null}
+              </button>
+              <p className="fine">A small window opens. If this browser has not enrolled yet, you can do it there.</p>
+            </>
+          )}
+        </div>
+
+        <div>
+          <Ticket app={key} id={privateId ?? undefined} host={new URL(url).host} blank={!signedIn} torn className="alone" />
+          <dl className="known">
+            <div><dt>Your ID here</dt><dd>{signedIn ? <code data-testid="private-id">{privateId}</code> : "None yet"}</dd></div>
+            <div><dt>Meets the rule</dt><dd>{signedIn ? "Yes" : "Not checked"}</dd></div>
+            <div><dt>Wallet address</dt><dd>Not received</dd></div>
+            {signedIn && otherId && otherId !== privateId ? (
+              <motion.div initial={reducedMotion ? false : { y: 12 }} animate={{ y: 0 }}><dt>{other.label} knows you as</dt><dd><code data-testid="other-id">{otherId}</code></dd></motion.div>
+            ) : null}
+          </dl>
+        </div>
       </main>
     </div>
   );

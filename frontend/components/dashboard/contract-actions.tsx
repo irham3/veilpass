@@ -2,11 +2,9 @@
 
 import { getNetwork, requestAccess, signTransaction } from "@stellar/varial-sdk";
 import { Buffer } from "buffer";
+import { Tabs } from "radix-ui";
 import { type FormEvent, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { Client } from "@/packages/contract-bindings/src";
 
@@ -22,7 +20,6 @@ const operations: ReadonlyArray<{ id: Operation; tab: string; effect: string; va
 
 const HEX_32 = /^[a-f0-9]{64}$/i;
 const toHex = (input: string) => input.trim().replace(/^0x/i, "");
-const dotTone = { idle: "bg-ink-400", pending: "bg-paper-100", success: "bg-signal-400", error: "bg-alert-400" } as const;
 
 function validate(operation: Operation, form: { gateId: string; policyHash: string; value: string; epoch: string; expectedRoot: string }) {
   const errors: Partial<Record<FieldName, string>> = {};
@@ -37,10 +34,10 @@ function validate(operation: Operation, form: { gateId: string; policyHash: stri
 function Field({ id, label, hint, error, value, onChange, mono = false }: { id: string; label: string; hint?: string; error?: string; value: string; onChange: (value: string) => void; mono?: boolean }) {
   const note = error ?? hint;
   return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="text-sm font-medium text-paper-50">{label}</label>
-      <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined} autoComplete="off" spellCheck={false} className={`mt-2 h-10 bg-ink-950 text-paper-50 ${mono ? "font-mono md:text-xs" : ""}`} />
-      {note ? <p id={`${id}-note`} className={`mt-1.5 text-xs leading-5 ${error ? "text-alert-400" : "text-paper-200"}`}>{note}</p> : null}
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <input id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined} autoComplete="off" spellCheck={false} className={mono ? "mono" : undefined} />
+      {note ? <p id={`${id}-note`} className={error ? "hint error" : "hint"}>{note}</p> : null}
     </div>
   );
 }
@@ -95,41 +92,36 @@ export function ContractActions({ contractId, rpcUrl, configured, gateId: liveGa
   }
 
   return (
-    <section aria-labelledby="operations-title" className="min-w-0 rounded-xl border border-line-dark bg-ink-900 p-5 sm:p-6">
-      <h2 id="operations-title" className="text-xl font-semibold tracking-[-0.02em]">Contract operations</h2>
-      <p className="mt-1 text-sm leading-6 text-paper-200">Only the gate owner can change a gate. Varial asks you to approve each {stellarNetwork.label} transaction.</p>
-      <Tabs value={operation} onValueChange={choose} className="mt-5 flex-col">
-        <TabsList aria-label="Operation" className="grid !h-auto w-full grid-cols-2 gap-1 bg-ink-950 p-1 sm:grid-cols-3">
-          {operations.map((item) => <TabsTrigger key={item.id} value={item.id} disabled={pending} className="h-9 data-[state=active]:bg-signal-400/15 data-[state=active]:text-paper-50">{item.tab}</TabsTrigger>)}
-        </TabsList>
+    <section aria-labelledby="operations-title" className="ops">
+      <h2 id="operations-title">Contract operations</h2>
+      <p>Only the gate owner can change a gate. Varial asks you to approve each {stellarNetwork.label} transaction.</p>
+      <Tabs.Root value={operation} onValueChange={choose}>
+        <Tabs.List aria-label="Operation">
+          {operations.map((item) => <Tabs.Trigger key={item.id} value={item.id} disabled={pending}>{item.tab}</Tabs.Trigger>)}
+        </Tabs.List>
         {operations.map((item) => (
-          <TabsContent key={item.id} value={item.id}>
-            <form onSubmit={submit} noValidate className="mt-3 space-y-4">
-              <p className="text-sm leading-6 text-paper-200">{item.effect}</p>
+          <Tabs.Content key={item.id} value={item.id}>
+            <form onSubmit={submit} noValidate>
+              <p>{item.effect}</p>
               <Field id="gate-id" label="Gate ID" value={gateId} onChange={setGateId} error={errors.gateId} />
               {item.id === "create" ? <Field id="policy-hash" label="Policy hash" hint="64 hex characters" value={policyHash} onChange={setPolicyHash} error={errors.policyHash} mono /> : null}
               <Field id="hex-value" label={item.valueLabel} hint="64 hex characters" value={value} onChange={setValue} error={errors.value} mono />
               {item.id === "update" ? <Field id="expected-root" label="Current credential root" hint={liveRoot ? "Read live from the gate. Edit it only if you know the root has changed." : "The live root could not be read"} value={expectedRoot} onChange={setExpectedRoot} error={errors.expectedRoot} mono /> : null}
               {item.id === "update" || item.id === "rotate" ? <Field id="epoch" label="Current epoch" hint={liveEpoch ? `${liveGateId} is at epoch ${liveEpoch}` : "The live epoch could not be read"} value={epoch} onChange={setEpoch} error={errors.epoch} /> : null}
-              <Button type="submit" size="lg" disabled={!configured || pending} className="w-full sm:w-auto sm:px-5">
+              <button type="submit" className="btn dark" disabled={!configured || pending}>
                 {pending ? "Working…" : `${item.action} with Varial`}
-              </Button>
+              </button>
             </form>
-          </TabsContent>
+          </Tabs.Content>
         ))}
-      </Tabs>
-      <div className="mt-5 border-t border-line-dark pt-4">
-        <p role="status" className="flex items-start gap-2.5 text-sm leading-6 text-paper-100">
-          <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${dotTone[status.tone]}`} />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{status.text}</span>
-        </p>
-        {txHash ? (
-          <>
-            <a className="mt-2 block font-mono text-xs text-signal-400 underline underline-offset-4 [overflow-wrap:anywhere]" href={`${stellarNetwork.explorerUrl}/tx/${txHash}`} target="_blank" rel="noopener noreferrer">{txHash}</a>
-            <form action="/dashboard" className="mt-3"><Button type="submit" variant="outline" size="sm">Reload gate state</Button></form>
-          </>
-        ) : null}
-      </div>
+      </Tabs.Root>
+      <p role="status" className="status">{status.text}</p>
+      {txHash ? (
+        <>
+          <a className="tx" href={`${stellarNetwork.explorerUrl}/tx/${txHash}`} target="_blank" rel="noopener noreferrer">{txHash}</a>
+          <form action="/dashboard"><button type="submit" className="link">Reload gate state</button></form>
+        </>
+      ) : null}
     </section>
   );
 }

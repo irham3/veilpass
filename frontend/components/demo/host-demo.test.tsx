@@ -16,7 +16,7 @@ vi.mock("@veilpass/sdk", () => ({
 
 const signedOut = () => new Response(JSON.stringify({ authenticated: false }), { status: 401 });
 const session = (privateAppId: string) => new Response(JSON.stringify({ authenticated: true, privateAppId }), { status: 200 });
-const loginButton = () => screen.findByRole("button", { name: "Login with VeilPass" });
+const loginButton = () => screen.findByRole("button", { name: "Log in with VeilPass" });
 
 beforeEach(() => {
   login.mockReset();
@@ -39,7 +39,7 @@ describe("demo host app", () => {
 
     expect(await screen.findByTestId("private-id")).toHaveTextContent("vp_app_a_1");
     expect(screen.getByText("Not received")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Login with VeilPass" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Log in with VeilPass" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Next: log in to App B" })).toHaveAttribute("href", `${publicAppLinks.appB}/#other-id=vp_app_a_1`);
   });
 
