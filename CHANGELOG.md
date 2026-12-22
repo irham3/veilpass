@@ -13,6 +13,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Fixed
 
 - `npm run production:acceptance` checks the host header's link to the demo guide. It still looked for the enrollment and landing-page links that the header dropped when the demo became one guided path.
+- The login window no longer fails hydration, and a login that can't continue shows one button that says what to do. A credential that stopped working now names the likely cause, an enrollment in another browser ([#99](https://github.com/irham3/veilpass/issues/99)).
+- Enrollment and login explain a lost connection instead of showing "Failed to fetch".
+- Dead links and crashes have their own page with a way back.
+- Docs tables keep error codes on one line and have their own accessible names. The error reference no longer assumes Testnet. On phones, the Copy buttons in the gate registry fit their label.
 
 ### Changed
 

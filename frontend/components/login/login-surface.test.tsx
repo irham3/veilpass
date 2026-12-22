@@ -59,7 +59,7 @@ async function startProof(witnessAnswers: object[], proofs: object[]) {
 
 describe("hosted login witness recovery", () => {
   it("gives distinct recovery paths for stale or invalid local credentials and service outages", () => {
-    expect(witnessFailureMessage("CREDENTIAL_REVOKED")).toContain("Re-enroll with Varial");
+    expect(witnessFailureMessage("CREDENTIAL_REVOKED")).toContain("another browser");
     expect(witnessFailureMessage("CREDENTIAL_EXPIRED")).toContain("has expired");
     expect(witnessFailureMessage("GATE_MISMATCH")).toContain("does not serve");
     expect(witnessFailureMessage("STALE_EPOCH")).toContain("epoch changed");
@@ -108,7 +108,8 @@ describe("hosted login recovery action", () => {
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     const retry = await screen.findByRole("button", { name: "Re-enroll this browser" });
-    expect(screen.getByRole("status")).toHaveTextContent("absent from the active gate tree");
+    expect(screen.getByRole("status")).toHaveTextContent("enrolled again in another browser");
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
     fireEvent.click(retry);
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringContaining("/dashboard/enroll?returnTo=")));
     vi.unstubAllGlobals();
@@ -278,7 +279,7 @@ describe("hosted login recovery action", () => {
     loadCredential.mockResolvedValue(null);
     const { unmount } = render(<LoginSurface gateId="premium-holder" state="state-1" hostOrigin="https://app-a.veilpass.dev" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("lost its connection to the host app");
-    expect(screen.getByRole("button", { name: "Enroll this browser" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close this window and try again" })).toBeDisabled();
     unmount();
 
     const opener = { postMessage: vi.fn() };

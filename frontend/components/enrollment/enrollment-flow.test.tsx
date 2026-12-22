@@ -560,7 +560,7 @@ describe("enrollment interaction", () => {
   });
 
   it("contains non-Error failures from demo wallet services", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue("transport failed"));
+    requestAccess.mockRejectedValueOnce("wallet disconnected");
     render(<EnrollmentFlow assetRule={creditRule} />);
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Prepare demo wallet" }));

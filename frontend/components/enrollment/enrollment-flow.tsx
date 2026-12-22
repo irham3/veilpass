@@ -10,6 +10,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 
 import { PunchCard } from "@/components/ticket/punch-card";
 import { publicAppLinks } from "@/lib/public-app-links";
+import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
@@ -175,7 +176,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
   }
 
   async function readEligibility(address: string) {
-    const response = await fetch("/api/enrollment/eligibility", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address }) });
+    const response = await fetchOrExplain("/api/enrollment/eligibility", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address }) });
     const eligibility = await responseJson<Eligibility>(response);
     if (!response.ok || !eligibility) throw new Error(`VeilPass could not check this ${stellarNetwork.label} wallet. Try again in a moment.`);
     return eligibility;
@@ -209,7 +210,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
     setStatus(reuse ? "Wallet is eligible. Renewing the credential in this browser and keeping your private IDs." : "Wallet is eligible. Creating a credential secret locally in this browser.");
     const { subjectSecret, credentialSalt, commitment } = await createCredentialSecrets(reuse);
     setStatus("Creating a fresh one-time enrollment request.");
-    const challengeResponse = await fetch("/api/enrollment/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, gateId: defaultGateId }) });
+    const challengeResponse = await fetchOrExplain("/api/enrollment/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, gateId: defaultGateId }) });
     const challenge = await responseJson<{ challengeId: string; message: string; gateId: string } & ApiError>(challengeResponse);
     if (!challengeResponse.ok || !challenge) {
       if (challenge?.error === "NOT_ELIGIBLE") throw new Error(usesNativeXlm
@@ -224,7 +225,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
     assertExpectedSigner(address, signed.signerAddress);
     setPhase("issuing");
     setStatus(`Signature approved. VeilPass is issuing the credential and updating the ${stellarNetwork.label} gate.`);
-    const issueResponse = await fetch("/api/enrollment/issue", {
+    const issueResponse = await fetchOrExplain("/api/enrollment/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, gateId: challenge.gateId, signature: signedMessageText(signed.signedMessage), commitment }),
@@ -261,7 +262,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
       await completeEnrollment(address);
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Enrollment failed.");
-      setStatus("Stopped. The message above says what to do.");
+      setStatus("Stopped. The message below says what to do.");
     } finally {
       setBusyAction(null);
     }
@@ -291,7 +292,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
       }
 
       setStatus("Creating a wallet-bound demo claim");
-      const challengeResponse = await fetch("/api/demo-asset/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address }) });
+      const challengeResponse = await fetchOrExplain("/api/demo-asset/challenge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address }) });
       const challenge = await responseJson<ClaimChallenge & ApiError>(challengeResponse);
       if (!challengeResponse.ok || !challenge) {
         if (challenge?.error === "ASSET_CLAIMED") {
@@ -310,7 +311,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
       if (signed.error || !signed.signedMessage) throw new Error("Demo asset claim signing was rejected.");
       assertExpectedSigner(address, signed.signerAddress);
       setStatus(`Issuing ${assetRule.minimum} ${assetRule.code} on ${stellarNetwork.label}`);
-      const issueResponse = await fetch("/api/demo-asset/issue", {
+      const issueResponse = await fetchOrExplain("/api/demo-asset/issue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, signature: signedMessageText(signed.signedMessage) }),
@@ -329,7 +330,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
       await completeEnrollment(address);
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Demo wallet setup failed.");
-      setStatus("Stopped. The message above says what to do.");
+      setStatus("Stopped. The message below says what to do.");
     } finally {
       setBusyAction(null);
     }

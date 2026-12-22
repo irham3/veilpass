@@ -33,7 +33,7 @@ export function Ticket({ app = "a", id, host, torn = false, blank = false, class
       <Paper look={OWN[app]} perf="right" className="t-own">
         <span className="t-brand"><Mark />VeilPass</span>
         <span className="t-word fresh" key={String(blank)}>{blank ? "Not yet" : "Eligible"}</span>
-        <span className="t-id">{blank ? "vp_…" : shownId}</span>
+        <span className="t-id">{blank ? "No ID yet" : shownId}</span>
         <span className="t-host">Only good at {host ?? APP_SAMPLES[app].host}</span>
         <i data-seal="" />
       </Paper>
