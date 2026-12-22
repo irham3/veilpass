@@ -19,7 +19,7 @@ export function Hero() {
 
   useEffect(() => {
     let gone = false;
-    // three.js is only fetched here. Without WebGL the flat ticket in the slot stays.
+    // three.js is only fetched here. Without hardware WebGL the flat ticket in the slot stays.
     void Promise.all([import("@/components/ticket/pile"), printFontsReady()])
       .then(async ([{ createPile }]) => {
         if (gone) return;

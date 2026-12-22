@@ -155,7 +155,7 @@ to{clip-path:inset(0)}
 .ticket{position:relative}
 .t-gap{position:absolute;left:73.5%;top:15cqw;width:24%;font:800 5cqw/1 var(--font-head);font-stretch:78%}
 .alone .t-gap{display:none}
-.t-stub b{display:block;font:800 11.4cqw/.88 var(--font-head);font-stretch:78%;margin:3.4cqw 0 4.4cqw}
+.t-stub b{display:block;font:800 9.8cqw/.88 var(--font-head);font-stretch:78%;margin:3.4cqw 0 4.4cqw}
 
 /* hero */
 .hero{position:relative;display:grid;grid-template-rows:1fr auto;min-height:min(calc(100svh - var(--head)),62vw);overflow:hidden;isolation:isolate;background:var(--deep)}

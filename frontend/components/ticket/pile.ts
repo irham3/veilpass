@@ -20,9 +20,19 @@ export type Pile = { rip: () => void; choose: (app: AppKey) => void; dispose: ()
 /** Lets the browser paint and answer input between two heavy steps. */
 const breathe = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve)); });
 
+/** Without a GPU the browser draws every frame on the CPU and the whole page stutters, so that counts as no WebGL. */
+function hardwareContext(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext("webgl2", { antialias: true, failIfMajorPerformanceCaveat: true });
+  // Chromium does not always report SwiftShader as a caveat, so the renderer is checked by name too.
+  const info = context?.getExtension("WEBGL_debug_renderer_info");
+  const name = context && info ? String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  if (!context || /swiftshader|llvmpipe|software|basic render/i.test(name)) throw new Error("No hardware WebGL");
+  return context;
+}
+
 /** A desk seen from above, with one sun. */
 function desk(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, context: hardwareContext(canvas) });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
@@ -39,7 +49,7 @@ function desk(canvas: HTMLCanvasElement) {
   Object.assign(sun.shadow, { radius: 4, blurSamples: 12, bias: -0.0004, normalBias: 0.012 });
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 9, bottom: -9, near: 2, far: 40 });
   scene.add(sun);
-  const draw = () => {
+  const paint = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
@@ -51,7 +61,13 @@ function desk(canvas: HTMLCanvasElement) {
     }
     renderer.render(scene, camera);
   };
+  // Several tweens ask for a drawing in the same frame; the scene is rendered once for all of them.
+  let frame = 0;
+  const draw = () => {
+    frame ||= requestAnimationFrame(() => { frame = 0; paint(); });
+  };
   const dispose = () => {
+    cancelAnimationFrame(frame);
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       object.geometry.dispose();
@@ -69,7 +85,7 @@ function desk(canvas: HTMLCanvasElement) {
 /**
  * The pile of tickets in the hero. The canvas goes behind `hero`, the pile settles over `slot`,
  * and `tell` reports the ticket on top and whether its wallet stub is off.
- * Rejects where WebGL is unavailable; the caller keeps the flat ticket then. Printing the three tickets is slow,
+ * Rejects where WebGL is unavailable or has no GPU behind it; the caller keeps the flat ticket then. Printing the three tickets is slow,
  * so each gets its own task, and nothing moves until the first frame is on the screen.
  */
 export async function createPile({ hero, slot, tell }: Mount): Promise<Pile> {
