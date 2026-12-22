@@ -36,6 +36,8 @@ export default defineConfig({
         "packages/**/dist/**",
         // Type-only protocol declarations are verified by tsc, not runtime coverage.
         "packages/server/src/types.ts",
+        // Canvas and WebGL drawing for the tickets runs only in a real browser; Playwright covers it.
+        "components/ticket/{paint,print,model,pile}.ts",
       ],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },

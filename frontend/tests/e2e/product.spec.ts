@@ -15,11 +15,10 @@ test("landing explains and demonstrates the narrow privacy boundary", async ({ p
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Prove access");
-  const payload = page.getByTestId("hero-payload");
-  await expect(payload).toContainText("walletAddress");
-  await page.getByRole("button", { name: "VeilPass login" }).click();
-  await expect(payload).not.toContainText("walletAddress");
-  await expect(payload).toContainText("privateAppId");
+  const gets = page.getByTestId("hero-gets");
+  await expect(gets).toContainText("GBRP");
+  await page.getByRole("button", { name: "Tear off the wallet" }).click();
+  await expect(gets).toContainText("vp_appA_72f1 and no address");
   await expect(page.getByText(/does not provide network anonymity/i)).toBeVisible();
   if (testInfo.project.name === "chromium") {
     await revealWholePage(page);
@@ -48,18 +47,16 @@ test("App B compares the ID a signed-in visitor carries over from App A, then si
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("button", { name: "Login with VeilPass" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Log in with VeilPass" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Private feedback" })).toBeFocused();
 });
 
-test("landing FAQ opens privacy and deployment answers", async ({ page }) => {
+test("landing FAQ answers are readable without opening anything", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Questions reviewers ask first" })).toBeVisible();
-  await page.getByRole("button", { name: "Does VeilPass make the user anonymous?" }).click();
   await expect(page.getByText(/No\. The issuer sees the wallet during enrollment\./)).toBeVisible();
-  await page.getByRole("button", { name: "Can I deploy this from the frontend folder?" }).click();
-  await expect(page.getByText(/Set Vercel's Root Directory to frontend/)).toBeVisible();
+  await expect(page.getByText(/keep that request out of logs/)).toBeVisible();
 });
 
 test("VeilPass owns every browser and install surface", async ({ page, request }) => {
@@ -89,20 +86,20 @@ test("five-step two-origin reviewer script", async ({ page }, testInfo) => {
   await page.goto("/demo");
   if (testInfo.project.name === "chromium") await page.screenshot({ path: "docs/evidence/demo-desktop.png", fullPage: true });
   const payload = page.getByTestId("demo-payload");
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
   await expect(payload).toContainText("vp_appA_72f1");
   const appA = await payload.textContent();
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
   expect(await payload.textContent()).toBe(appA);
   await page.getByRole("tab", { name: /App B/ }).click();
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
   await expect(payload).toContainText("vp_appB_19c8");
   expect(await payload.textContent()).not.toBe(appA);
-  await page.getByRole("button", { name: "Replay last challenge" }).click();
-  await expect(payload).toContainText("CHALLENGE_SPENT");
+  await page.getByRole("button", { name: "Replay last login" }).click();
+  await expect(payload).toContainText("already used");
   await page.getByRole("button", { name: "Revoke credential" }).click();
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
-  await expect(payload).toContainText("CREDENTIAL_REVOKED");
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
+  await expect(payload).toContainText("was revoked");
 });
 
 test("host surfaces exclude a known wallet from private login state", async ({ page, context }) => {
@@ -112,9 +109,9 @@ test("host surfaces exclude a known wallet from private login state", async ({ p
   page.on("console", (message) => consoleEntries.push(message.text()));
   page.on("response", async (response) => { if (response.url().includes("/api/")) responseBodies.push(await response.text().catch(() => "")); });
   await page.goto("/demo");
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
   await page.getByRole("tab", { name: /App B/ }).click();
-  await page.getByRole("button", { name: "Login with VeilPass" }).click();
+  await page.getByRole("button", { name: "Log in with VeilPass" }).click();
   const rendered = await page.locator("body").innerText();
   const local = await page.evaluate(() => JSON.stringify(localStorage));
   const session = await page.evaluate(() => JSON.stringify(sessionStorage));
@@ -134,8 +131,9 @@ test("App A and App B resolve as distinct local host origins", async ({ page }) 
 test("landing examples and footer links match the documented API", async ({ page }) => {
   await page.goto("/");
   const example = page.getByTestId("success-response");
-  await expect(example).toContainText('"eligible": true');
-  await expect(example).toContainText('"expiresAt": "');
+  await expect(example).toContainText("eligible");
+  await expect(example).toContainText("expiresAt");
+  await expect(example).toContainText("not in the response");
 
   const footer = page.locator("footer");
   for (const [label, path, heading] of [
@@ -151,16 +149,12 @@ test("landing examples and footer links match the documented API", async ({ page
   }
 });
 
-test("landing reveals remain readable after scrolling and with reduced motion", async ({ page, browser }) => {
-  await page.goto("/");
-  const payload = page.getByTestId("hero-payload");
-  await payload.scrollIntoViewIfNeeded();
-  await expect(payload.locator("xpath=ancestor::*[contains(@class,'reveal-motion')][1]")).toHaveCSS("opacity", "1");
-
+test("landing content stays readable with reduced motion", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" });
-  const reducedPage = await context.newPage();
-  await reducedPage.goto("/");
-  await expect(reducedPage.locator(".reveal-motion").first()).toHaveCSS("opacity", "1");
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByTestId("success-response")).toBeVisible();
+  await expect(page.locator(".punch .out")).toHaveCount(0);
   await context.close();
 });
 
@@ -169,7 +163,7 @@ test("hosted login retains its opener and enables a stored local credential", as
   const challengeResponse = page.waitForResponse((response) => response.url().endsWith("/api/challenges") && response.status() === 201);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
-    page.getByRole("button", { name: "Login with VeilPass" }).click(),
+    page.getByRole("button", { name: "Log in with VeilPass" }).click(),
   ]);
   await popup.waitForLoadState("domcontentloaded");
   await expect.poll(() => popup.evaluate(() => Boolean(window.opener))).toBe(true);
@@ -297,9 +291,8 @@ test("browser enrollment creates a real local commitment with a simulated wallet
 
 test("landing and enrollment explain every Varial step before the first click", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Enrollment takes two Varial prompts" })).toBeVisible();
-  await expect(page.getByText("Approve the enrollment message without switching accounts.")).toBeVisible();
-  await expect(page.getByText(/not a transaction, and it cannot move your funds/i)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Two prompts, once per browser" })).toBeVisible();
+  await expect(page.getByText(/not a transaction and it cannot move your funds/i)).toBeVisible();
 
   await page.goto("/dashboard/enroll");
   await expect(page.getByRole("button", { name: "Connect Varial and enroll" })).toBeDisabled();
@@ -320,8 +313,8 @@ test("docs navigation stays oriented without replaying route-entry animation", a
   await page.screenshot({ path: `docs/evidence/docs-${testInfo.project.name}.png`, fullPage: true });
   if (testInfo.project.name === "mobile") await page.locator("details summary").click();
   const docsNav = testInfo.project.name === "mobile"
-    ? page.locator("details[open]").getByRole("navigation", { name: "Documentation" })
-    : page.locator("aside").getByRole("navigation", { name: "Documentation" }).last();
+    ? page.getByRole("navigation", { name: "Documentation pages" })
+    : page.getByRole("navigation", { name: "Documentation", exact: true });
   await expect(docsNav).toBeVisible();
   await docsNav.getByRole("link", { name: "Enrollment" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Enrollment" })).toBeVisible();
@@ -367,7 +360,7 @@ test("@system landing content survives scrolling, keyboard focus, and viewport c
   await page.goto("/");
   await revealWholePage(page);
 
-  await expect(page.getByRole("heading", { name: "Read the response, then check the claims" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add the login with one call" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Questions reviewers ask first" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);

@@ -1,33 +1,43 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DemoBench } from "./demo-bench";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("DemoBench", () => {
+  it("names the refusal for a revoked credential", () => {
+    render(<DemoBench />);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke credential" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log in with VeilPass" }));
+    expect(screen.getByTestId("demo-payload")).toHaveTextContent("Refused. The credential was revoked.");
+    expect(within(screen.getByRole("list", { name: "Verification log entries" })).getByText("Refused")).toBeInTheDocument();
+  });
+
   it("compares the standard payload, successful scoped logins, replay, and revocation", async () => {
     render(<DemoBench />);
 
-    expect(screen.getByText("Nothing received yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Replay last challenge/ })).toBeDisabled();
+    expect(screen.getByTestId("demo-payload")).toHaveTextContent("has received nothing yet");
+    expect(screen.getByRole("button", { name: "Replay last login" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Standard wallet login/ }));
-    expect(screen.getByTestId("demo-payload")).toHaveTextContent("walletAddress");
+    expect(screen.getByTestId("demo-payload")).toHaveTextContent("received the wallet address GBRP");
 
-    fireEvent.click(screen.getByRole("button", { name: /Login with VeilPass/ }));
-    expect(screen.getByText("VeilPass login at App A")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("PASS")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /Replay last challenge/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Log in with VeilPass" }));
+    expect(screen.getByText("Login at App A")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Pass")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Replay last login" })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole("button", { name: /Replay last challenge/ }));
-    expect(screen.getByText("Replayed challenge")).toBeInTheDocument();
-    expect(screen.getByText("REJECT")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Replay last login" }));
+    expect(screen.getByText("Replayed login")).toBeInTheDocument();
+    expect(screen.getByText("Refused")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Revoke credential/ }));
-    expect(screen.getByText("Credential revoked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Revoke credential/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Revoke credential" }));
+    expect(screen.getByRole("button", { name: "Credential revoked" })).toBeDisabled();
   }, 15_000);
 
   it("isolates App B results and reset clears the event history and simulation state", async () => {
@@ -35,18 +45,16 @@ describe("DemoBench", () => {
     const appBTab = screen.getByRole("tab", { name: /App B/ });
     fireEvent.mouseDown(appBTab, { button: 0, ctrlKey: false });
     await waitFor(() => expect(appBTab).toHaveAttribute("aria-selected", "true"));
-    expect(screen.getAllByText("Private feedback")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: /Login with VeilPass/ }));
-    expect(screen.getByText("VeilPass login at App B")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Log in with VeilPass" }));
+    expect(screen.getByText("Login at App B")).toBeInTheDocument();
 
     const log = screen.getByRole("list", { name: "Verification log entries" });
-    expect(within(log).getByText("PASS")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Revoke credential/ }));
-    expect(screen.getByText("Credential revoked")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Reset bench/ }));
-    expect(screen.getByText("Credential active")).toBeInTheDocument();
-    expect(screen.getByText("Each VeilPass login, replay and rejection is listed here.")).toBeInTheDocument();
-    expect(screen.queryByText("VeilPass login at App B")).not.toBeInTheDocument();
+    expect(within(log).getByText("Pass")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Revoke credential" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.getByRole("button", { name: "Revoke credential" })).toBeEnabled();
+    expect(screen.getByText("Logins, replays and refusals are listed here.")).toBeInTheDocument();
+    expect(screen.queryByText("Login at App B")).not.toBeInTheDocument();
   });
 
 });

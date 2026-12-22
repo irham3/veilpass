@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { connection, readGateState } = vi.hoisted(() => ({ connection: vi.fn(async () => undefined), readGateState: vi.fn() }));
 vi.mock("next/server", () => ({ connection }));
 vi.mock("@/packages/shared/src/contract", () => ({ readGateState }));
-vi.mock("@/components/motion/reveal", () => ({ Reveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/motion/smooth-scroll", () => ({ SmoothScroll: () => null }));
 vi.mock("@/components/dashboard/contract-actions", () => ({ ContractActions: ({ configured }: { configured: boolean }) => <div>Admin actions: {String(configured)}</div> }));
 

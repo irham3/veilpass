@@ -6,11 +6,9 @@ import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/varial-sdk";
 import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { PunchCard } from "@/components/ticket/punch-card";
 import { publicAppLinks } from "@/lib/public-app-links";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
@@ -29,13 +27,6 @@ type ClaimChallenge = { challengeId: string; message: string };
 type EnrollmentPhase = "ready" | "connecting" | "checking" | "preparing" | "signing" | "issuing" | "saving" | "complete";
 type OverwriteAnswer = "keep-id" | "new-id" | "cancel";
 type OverwritePrompt = { choice: Extract<SecretChoice, { kind: "ask-different" | "ask-unknown" }>; currentTag: string; resolve: (answer: OverwriteAnswer) => void };
-
-const enrollmentSteps = [
-  { label: "Connect Varial", detail: "First prompt: share your address with VeilPass" },
-  { label: "Check the wallet", detail: `VeilPass confirms ${stellarNetwork.label} and the balance` },
-  { label: "Sign a message", detail: "Second prompt: not a transaction, moves no funds" },
-  { label: "Save the credential", detail: "It is stored only in this browser" },
-] as const;
 
 function phaseStep(phase: EnrollmentPhase) {
   if (phase === "connecting") return 0;
@@ -93,7 +84,7 @@ function assertExpectedSigner(expectedAddress: string, signerAddress: string) {
   }
 }
 
-export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; returnTo?: string }) {
+export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: AssetRule; returnTo?: string; children?: ReactNode }) {
   const router = useRouter();
   const [disclosed, setDisclosed] = useState(false);
   const [status, setStatus] = useState("Not started");
@@ -354,122 +345,99 @@ export function EnrollmentFlow({ assetRule, returnTo }: { assetRule: AssetRule; 
       ? `A wallet that already holds at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}. VeilPass does not issue or sell this asset.`
       : `At least ${assetRule.minimum} ${assetRule.code}, a free ${stellarNetwork.label} asset made for this demo. “Prepare demo wallet” sets it up for you.`;
   const started = phase !== "ready";
-  const actionButton = "h-12 rounded-[0.625rem] px-5 text-base";
+  const punched = phase === "complete" || (alreadyEnrolled && !started) ? 4 : Math.max(activeStep, 0);
+  const spinner = <CircleNotchIcon aria-hidden="true" className="spin" />;
 
   return (
-    <div className="grid gap-4">
-      {alreadyEnrolled && !started ? (
-        <section aria-labelledby="already-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
-          <h2 id="already-title" className="text-lg font-medium">This browser is already enrolled</h2>
-          <p className="mt-2 leading-7 text-paper-200">You can skip this page. Come back when the credential is about to expire. Enrolling again with the same wallet keeps your private IDs.</p>
-          <NextApps returnTo={returnTo} />
-        </section>
-      ) : null}
+    <>
+      <div className="enroll-say">
+        {children}
 
-      <section aria-labelledby="enroll-action-title" className="rounded-2xl border border-paper-50/12 bg-ink-900 p-5 sm:p-6">
-        <h2 id="enroll-action-title" className="sr-only">Enroll with Varial</h2>
-        <dl className="text-sm leading-6">
-          <dt className="text-paper-200">You need</dt>
-          <dd className="mt-1 text-base text-paper-50">{ruleText}</dd>
-        </dl>
+        {alreadyEnrolled && !started ? (
+          <section aria-labelledby="already-title" className="panel">
+            <h2 id="already-title">This browser is already enrolled</h2>
+            <p>You can skip this page. Come back when the credential is about to expire. Enrolling again with the same wallet keeps your private IDs.</p>
+            <NextApps returnTo={returnTo} />
+          </section>
+        ) : null}
+
+        <div><p><b>You need</b></p><p>{ruleText}</p></div>
         {!usesNativeXlm ? (
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="min-w-0 break-all font-mono text-xs leading-5 text-paper-200">{assetRule.code}:{assetRule.issuer}</p>
-            <Button type="button" variant="outline" onClick={copyAssetDetails} className="min-h-11 shrink-0 rounded-[0.625rem] border-paper-50/18 bg-transparent px-4 hover:bg-paper-50/8">{copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}{copied ? "Copied" : "Copy asset"}</Button>
+          <div className="row">
+            <p className="asset">{assetRule.code}:{assetRule.issuer}</p>
+            <button type="button" className="link" onClick={copyAssetDetails}>{copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />} {copied ? "Copied" : "Copy asset"}</button>
           </div>
         ) : null}
 
-        <hr className="my-6 border-paper-50/12" />
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg leading-7 text-paper-200 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ring">
-          <Checkbox checked={disclosed} onCheckedChange={(value) => setDisclosed(value === true)} className="mt-1.5" />
+        <label className="agree">
+          <input type="checkbox" checked={disclosed} onChange={(event) => setDisclosed(event.target.checked)} />
           <span>I understand that VeilPass sees my wallet address and balance during enrollment. The apps I log in to do not. This does not hide my IP address or other network activity.</span>
         </label>
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-          {offersDemoAsset ? <Button type="button" size="lg" className={`${actionButton} disabled:opacity-60`} disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}>{complete ? "Enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button> : null}
-          <Button type="button" size="lg" variant={offersDemoAsset ? "outline" : "default"} className={`${actionButton} disabled:opacity-60 ${offersDemoAsset ? "border-paper-50/18 bg-transparent hover:bg-paper-50/8" : ""}`} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}</Button>
-          {!disclosed ? <p id="enrollment-button-help" className="text-sm leading-6 text-paper-200">Tick the box first.</p> : null}
+        <div className="row">
+          {offersDemoAsset ? <button type="button" className="btn" disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}>{complete ? "Enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? spinner : null}</button> : null}
+          <button type="button" className={offersDemoAsset ? "btn ghost" : "btn"} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? spinner : null}</button>
+          {!disclosed ? <p id="enrollment-button-help" className="fine">Tick the box first.</p> : null}
         </div>
-      </section>
 
-      {overwritePrompt ? <OverwriteConfirmation prompt={overwritePrompt} cancelRef={overwriteCancelRef} onAnswer={answerOverwritePrompt} /> : null}
+        <p role="status" aria-live="polite" className={started ? "" : "sr-only"}>{status}</p>
+        {walletLabel ? <p className="asset">{walletLabel}</p> : null}
 
-      {issue ? (
-        <Alert variant="destructive" className="rounded-2xl border-alert-400/35 bg-alert-400/[0.08] p-5">
-          <AlertTitle>Enrollment could not continue</AlertTitle>
-          <AlertDescription className="mt-2 leading-6">{issue}</AlertDescription>
-          {isVarialMissing(issue) ? <a href={VARIAL_INSTALL_URL} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-paper-50 underline underline-offset-4">Install or download Varial</a> : null}
-        </Alert>
-      ) : null}
+        {overwritePrompt ? <OverwriteConfirmation prompt={overwritePrompt} cancelRef={overwriteCancelRef} onAnswer={answerOverwritePrompt} /> : null}
 
-      <section aria-labelledby="enrollment-progress-title" className="rounded-2xl border border-paper-50/12 bg-ink-900 p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h2 id="enrollment-progress-title" className="text-lg font-medium">What happens</h2>
-          {walletLabel ? <p className="font-mono text-xs text-paper-200">{walletLabel}</p> : null}
-        </div>
-        <ol className="mt-4 divide-y divide-paper-50/10 border-t border-paper-50/10">
-          {enrollmentSteps.map((step, index) => {
-            const done = phase === "complete" || index < activeStep;
-            const current = index === activeStep && phase !== "complete";
-            return (
-              <li key={step.label} aria-current={current ? "step" : undefined} className="grid grid-cols-[1.5rem_1fr] gap-x-3 py-3">
-                <span className={`grid h-6 place-items-center font-mono text-sm ${done || current ? "text-signal-400" : "text-paper-200"}`}>{done ? <CheckIcon aria-hidden="true" size={16} weight="bold" /> : index + 1}</span>
-                <span>
-                  <strong className={`font-medium ${current ? "text-signal-400" : "text-paper-50"}`}>{step.label}</strong>
-                  <span className="block text-sm leading-6 text-paper-200">{step.detail}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        <p role="status" aria-live="polite" className={started ? "mt-3 border-t border-paper-50/10 pt-4 leading-7 text-paper-50" : "sr-only"}>{status}</p>
-      </section>
+        {issue ? (
+          <div role="alert" className="panel warn">
+            <p><b>Enrollment could not continue</b></p>
+            <p>{issue}</p>
+            {isVarialMissing(issue) ? <a href={VARIAL_INSTALL_URL} target="_blank" rel="noreferrer" className="link">Install or download Varial</a> : null}
+          </div>
+        ) : null}
 
-      {complete && !returnTo ? (
-        <section aria-labelledby="complete-title" className="rounded-2xl border border-signal-400/35 bg-ink-900 p-5 sm:p-6">
-          <h2 id="complete-title" className="text-lg font-medium">You are enrolled</h2>
-          <p className="mt-2 leading-7 text-paper-200">Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential. You would then need to enroll again, and apps would see new IDs.</p>
-          {storagePersisted === false ? <p className="mt-2 leading-7 text-paper-200">Your browser may delete this credential if it runs low on space. If login asks you to enroll again, use the same wallet and your private IDs stay the same.</p> : null}
-          <NextApps />
-        </section>
-      ) : null}
-    </div>
+        {complete && !returnTo ? (
+          <section aria-labelledby="complete-title" className="panel">
+            <h2 id="complete-title">You are enrolled</h2>
+            <p>Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential. You would then need to enroll again, and apps would see new IDs.</p>
+            {storagePersisted === false ? <p>Your browser may delete this credential if it runs low on space. If login asks you to enroll again, use the same wallet and your private IDs stay the same.</p> : null}
+            <NextApps />
+          </section>
+        ) : null}
+      </div>
+      <PunchCard done={punched} active={activeStep} />
+    </>
   );
 }
 
 function OverwriteConfirmation({ prompt, cancelRef, onAnswer }: { prompt: OverwritePrompt; cancelRef: RefObject<HTMLButtonElement | null>; onAnswer: (answer: OverwriteAnswer) => void }) {
   const different = prompt.choice.kind === "ask-different";
-  const button = "min-h-11 rounded-[0.625rem] px-4";
-  const outline = `${button} border-paper-50/18 bg-transparent hover:bg-paper-50/8`;
   return (
-    <section role="alert" aria-labelledby="overwrite-title" className="rounded-2xl border border-alert-400/35 bg-ink-900 p-5 sm:p-6">
-      <h2 id="overwrite-title" className="text-lg font-medium">{different ? "Replace the credential in this browser?" : "Is this the same wallet as before?"}</h2>
-      <p className="mt-2 leading-7 text-paper-200">
+    <section role="alert" aria-labelledby="overwrite-title" className="panel warn">
+      <h2 id="overwrite-title">{different ? "Replace the credential in this browser?" : "Is this the same wallet as before?"}</h2>
+      <p>
         {prompt.choice.kind === "ask-different"
           ? `This browser holds a credential for wallet ${prompt.choice.existingTag}. Enrolling ${prompt.currentTag} replaces it, and every app will see a new private ID for you. The old ID stops working here.`
           : "This browser already holds a credential from an earlier enrollment. If it is the same wallet, you keep your private ID in every app. If it is a different wallet, you get a new ID and the old one stops working here."}
       </p>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="row">
         {different ? (
-          <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("new-id")}>Replace it</Button>
+          <button type="button" className="link" onClick={() => onAnswer("new-id")}>Replace it</button>
         ) : (
           <>
-            <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("keep-id")}>Same wallet, keep my ID</Button>
-            <Button type="button" variant="outline" className={outline} onClick={() => onAnswer("new-id")}>Different wallet, new ID</Button>
+            <button type="button" className="link" onClick={() => onAnswer("keep-id")}>Same wallet, keep my ID</button>
+            <button type="button" className="link" onClick={() => onAnswer("new-id")}>Different wallet, new ID</button>
           </>
         )}
-        <Button ref={cancelRef} type="button" className={button} onClick={() => onAnswer("cancel")}>Cancel</Button>
+        <button ref={cancelRef} type="button" className="btn dark" onClick={() => onAnswer("cancel")}>Cancel</button>
       </div>
     </section>
   );
 }
 
 function NextApps({ returnTo }: { returnTo?: string }) {
-  if (returnTo) return <Button asChild size="lg" className="mt-5 h-12 rounded-[0.625rem] px-5 text-base"><a href={returnTo}>Continue to login</a></Button>;
+  if (returnTo) return <a className="btn dark" href={returnTo}>Continue to login</a>;
   return (
-    <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-      <Button asChild size="lg" className="h-12 rounded-[0.625rem] px-5 text-base"><a href={publicAppLinks.appA}>Continue to App A</a></Button>
-      <Button asChild size="lg" variant="outline" className="h-12 rounded-[0.625rem] border-paper-50/18 bg-transparent px-5 text-base text-paper-50 hover:bg-paper-50/8"><a href={publicAppLinks.appB}>Continue to App B</a></Button>
+    <div className="row">
+      <a className="btn dark" href={publicAppLinks.appA}>Continue to App A</a>
+      <a className="btn ghost" href={publicAppLinks.appB}>Continue to App B</a>
     </div>
   );
 }

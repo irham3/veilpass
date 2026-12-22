@@ -26,22 +26,22 @@ export const landingFaqItems = [
   {
     question: "Does VeilPass make the user anonymous?",
     answer:
-      "No. The issuer sees the wallet during enrollment. The host verification API receives proof bytes and public inputs, which are sensitive and must not be logged, but the login result excludes the Stellar wallet address. VeilPass gives each allowed origin its own scoped private app ID and does not hide IP, timing, browser fingerprint, or later on-chain activity.",
+      "No. The issuer sees the wallet during enrollment. VeilPass does not hide the IP address, timing, browser fingerprint or later on-chain activity.",
   },
   {
-    question: "Can I deploy this from the frontend folder?",
+    question: "Is the proof zero knowledge?",
     answer:
-      "Set Vercel's Root Directory to frontend and keep the contract workspace in the repository. Run the Vercel CLI from the repository root because the linked project already applies the frontend root setting. Configure production environment values in Vercel; do not commit them.",
+      "Login builds a Noir/UltraHonk membership proof in the browser, and the server verifies it with a pinned verification key. The simulated proof route is a test fixture that the verifier never accepts.",
   },
   {
-    question: "Is the proof already zero knowledge?",
+    question: "What does my server have to do?",
     answer:
-      "Hosted login generates a local Noir/UltraHonk membership proof and the server verifies it with a pinned verification key. The separately labeled Simulated proof route is a non-production compatibility fixture and is never accepted by the verifier.",
+      "Add two routes on your own origin: POST /api/challenges and POST /api/verify. The host's POST /api/verify endpoint receives the proof and public inputs, so keep that request out of logs.",
   },
   {
-    question: "What does the host receive?",
+    question: "When does a private ID change?",
     answer:
-      "The successful result contains an eligibility verdict, gate ID, epoch, expiry, origin, and a private app ID scoped to that origin. The host's POST /api/verify endpoint also receives the raw proof and public inputs transiently; do not log or persist that request. Neither contains the Stellar wallet address.",
+      "It follows a secret kept in one browser. Renewing with the same wallet keeps it. Clearing the site’s data means enrolling again with a new ID.",
   },
 ] as const;
 

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
 import { NetworkBadge } from "@/components/network-badge";
-import { Button } from "@/components/ui/button";
+import { Mark, Paper } from "@/components/ticket/paper";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { credentialWitnessSchema, type StoredCredential } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
@@ -39,7 +39,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   useEffect(() => {
     const opener = window.opener;
     if (!opener) {
-      const message = "This login window lost its connection to the host app. Close it, then click Login with VeilPass again.";
+      const message = "This login window lost its connection to the host app. Close it, then click Log in with VeilPass again.";
       const disconnectedTimeout = window.setTimeout(() => {
         setChannelIssue(message);
         setStatus(message);
@@ -178,44 +178,42 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
         ? "Close this window and try again"
         : "Continue";
 
+  const spinner = <CircleNotchIcon aria-hidden="true" className="spin" />;
+  const host = new URL(hostOrigin).host;
+
   return (
-    <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-6 py-10 text-paper-50">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="font-semibold">VeilPass</p>
-        <NetworkBadge />
+    <main className="login-page">
+      <div className="window login">
+        <p className="login-top"><span className="t-brand"><Mark />VeilPass</span><NetworkBadge tone="light" /></p>
+        <h1 className="login-title">Log in without sharing your wallet</h1>
+        <p><b className="break-all">{host}</b> will learn that you qualify on Stellar {stellarNetwork.label} and get an ID made only for that site.</p>
+
+        <div className="split" aria-hidden="true">
+          <Paper look="mint" perf="right" bite={0.14}><span>The app gets</span><b>Eligible</b><code>vp_…</code></Paper>
+          <Paper look="ink" perf="left" bite={0.14}><span>Stays here</span><b>{credential?.walletTag ? <code>{credential.walletTag}</code> : "Your wallet"}</b></Paper>
+        </div>
+
+        <p className="fine" role={channelIssue ? "alert" : "status"} aria-live="polite"><b>{notEnrolled ? "This browser has not enrolled yet." : credentialExpired ? "This credential expired. Renew it with the same wallet and your private IDs stay the same." : status}</b></p>
+
+        {credentialLoading ? (
+          <button type="button" className="btn dark" disabled aria-busy="true">Checking this browser {spinner}</button>
+        ) : credential && !credentialExpired ? (
+          <button type="button" className="btn dark" disabled={!challenge || isProving || Boolean(channelIssue)} aria-busy={buttonLoading} onClick={prove}>
+            {credentialButtonLabel}
+            {buttonLoading ? spinner : null}
+          </button>
+        ) : (
+          <button type="button" className="btn dark" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>{credentialExpired ? "Renew this browser" : "Enroll this browser"}</button>
+        )}
+
+        {credentialNeedsEnrollment ? <button type="button" className="btn ghost" onClick={enrollThisBrowser}>Re-enroll this browser</button> : null}
+
+        <p className="fine">
+          {credential && !credentialExpired
+            ? "This browser creates the proof, which usually takes under a minute. Your secret stays here."
+            : "Enroll with Varial: connect, sign a message, then come back to this login. A credential lasts 30 days. Renewing it with the same wallet keeps your private IDs."}
+        </p>
       </div>
-      <h1 className="mt-8 text-3xl font-medium tracking-[-0.02em] text-balance">Log in without sharing your wallet</h1>
-      <p className="mt-4 leading-7 text-paper-200">
-        <span className="break-all font-medium text-paper-50">{new URL(hostOrigin).host}</span> will learn that you qualify on Stellar {stellarNetwork.label} and get an ID made only for that site.
-      </p>
-
-      <div className="mt-8 rounded-xl border border-paper-50/12 bg-ink-900 p-4">
-        <p className="text-sm leading-6" role={channelIssue ? "alert" : "status"} aria-live="polite">{notEnrolled ? "This browser has not enrolled yet." : credentialExpired ? "This credential expired. Renew it with the same wallet and your private IDs stay the same." : status}</p>
-      </div>
-
-      {credentialLoading ? (
-        <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base disabled:opacity-80" size="lg" disabled aria-busy="true">
-          Checking this browser
-          <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-        </Button>
-      ) : credential && !credentialExpired ? (
-        <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base disabled:opacity-80" size="lg" disabled={!challenge || isProving || Boolean(channelIssue)} aria-busy={buttonLoading} onClick={prove}>
-          {credentialButtonLabel}
-          {buttonLoading ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : null}
-        </Button>
-      ) : (
-        <Button className="mt-4 h-12 w-full rounded-[0.625rem] text-base" size="lg" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>{credentialExpired ? "Renew this browser" : "Enroll this browser"}</Button>
-      )}
-
-      {credentialNeedsEnrollment ? (
-        <Button className="mt-3 h-12 w-full rounded-[0.625rem] text-base" variant="outline" onClick={enrollThisBrowser}>Re-enroll this browser</Button>
-      ) : null}
-
-      <p className="mt-4 text-sm leading-6 text-paper-200">
-        {credential && !credentialExpired
-          ? "This browser creates the proof, which usually takes under a minute. Your secret stays here."
-          : "Enroll with Varial: connect, sign a message, then come back to this login. A credential lasts 30 days. Renewing it with the same wallet keeps your private IDs."}
-      </p>
     </main>
   );
 }

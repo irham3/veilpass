@@ -2,8 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { usePathname, useReducedMotion, animate } = vi.hoisted(() => ({ usePathname: vi.fn(), useReducedMotion: vi.fn(), animate: vi.fn() }));
-vi.mock("motion/react", () => ({ useReducedMotion, useAnimate: () => [{ current: null }, animate] }));
+const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname }));
 vi.mock("next/link", () => ({ default: ({ href, children, onClick, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...props} onClick={(event) => { event.preventDefault(); onClick?.(event); }}>{children}</a> }));
 
@@ -25,16 +24,13 @@ describe("documentation sidebar", () => {
   it("shows the overview label for an unmatched path", () => {
     usePathname.mockReturnValue("/docs/unknown");
     render(<DocsSidebar />);
-    expect(screen.getByText(/Browse documentation/).textContent).toContain("Overview");
+    expect(screen.getByText(/browse documentation/).closest("summary")!.textContent).toContain("Overview");
   });
 
-  it("lists the open page's sections, marks the one being read, and skips motion on request", async () => {
-    useReducedMotion.mockReturnValue(true);
-    animate.mockClear();
+  it("lists the open page's sections and marks the one being read", async () => {
     render(<DocsSidebar />);
     const first = screen.getAllByRole("link", { name: "What is hidden" })[0]!;
     expect(first.getAttribute("href")).toBe("#what-is-hidden");
     await waitFor(() => expect(first.getAttribute("aria-current")).toBe("location"));
-    expect(animate).not.toHaveBeenCalled();
   });
 });

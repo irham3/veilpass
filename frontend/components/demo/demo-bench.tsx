@@ -1,160 +1,92 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
-import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
-import { ProhibitIcon } from "@phosphor-icons/react/Prohibit";
-import { WalletIcon } from "@phosphor-icons/react/Wallet";
+import { motion } from "motion/react";
+import { Tabs } from "radix-ui";
 import { useState } from "react";
 
-import { PixelTransition } from "@/components/effects/pixel-transition";
-import { SpotlightCard } from "@/components/effects/spotlight-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { APP_NAMES, SAMPLE_WALLET, type AppKey } from "@/components/ticket/sample";
+import { Ticket } from "@/components/ticket/ticket";
 import { createDemoState, runDemoLogin, type DemoApp, type DemoState } from "@/lib/demo/machine";
-import { publicAppLinks } from "@/lib/public-app-links";
 import type { VerifyResult } from "@/packages/shared/src/contracts";
 
-const appDetails = {
-  "app-a": {
-    label: "App A",
-    origin: publicAppLinks.appA,
-    purpose: "Holder dashboard",
-    description: "A private member area that accepts the gate verdict without receiving a wallet address.",
-  },
-  "app-b": {
-    label: "App B",
-    origin: publicAppLinks.appB,
-    purpose: "Private feedback",
-    description: "A second host that receives a different private ID from the same local credential.",
-  },
-} as const;
+const apps: ReadonlyArray<{ id: DemoApp; key: AppKey }> = [{ id: "app-a", key: "a" }, { id: "app-b", key: "b" }];
 
-type Event = { label: string; result: VerifyResult };
+type Event = { id: number; label: string; result: VerifyResult };
+type View = "none" | "wallet" | "login";
 
 export function DemoBench() {
   const [app, setApp] = useState<DemoApp>("app-a");
   const [state, setState] = useState<DemoState>(createDemoState);
   const [events, setEvents] = useState<Event[]>([]);
-  const [standard, setStandard] = useState(false);
-  const latest = events[0]?.result;
+  const [view, setView] = useState<View>("none");
+  const [count, setCount] = useState(0);
+  const key = apps.find((entry) => entry.id === app)!.key;
+  const name = APP_NAMES[key];
+  const latest = view === "login" ? events[0]?.result : undefined;
 
   function selectApp(value: string) {
-    // Radix only reports values declared by this component's two TabsTrigger children.
+    // Radix only reports values declared by this component's two triggers.
     setApp(value as DemoApp);
-    setStandard(false);
+    setView("none");
   }
 
-  function login(activeApp: DemoApp, replay = false) {
-    const next = runDemoLogin(state, activeApp, { replay });
+  function login(replay = false) {
+    const next = runDemoLogin(state, app, { replay });
     setState(next.state);
-    setEvents((current) => [
-      {
-        label: replay ? "Replayed challenge" : `VeilPass login at ${appDetails[activeApp].label}`,
-        result: next.result,
-      },
-      ...current,
-    ].slice(0, 6));
-    setStandard(false);
+    setCount(count + 1);
+    setEvents((current) => [{ id: count, label: replay ? "Replayed login" : `Login at ${name}`, result: next.result }, ...current].slice(0, 6));
+    setView("login");
   }
 
   function reset() {
     setState(createDemoState());
     setEvents([]);
-    setStandard(false);
+    setView("none");
   }
 
   return (
-    <Tabs value={app} onValueChange={selectApp} className="flex-col gap-4">
-      <div className="flex flex-col gap-5 rounded-[1.6rem] border border-paper-50/10 bg-ink-900/92 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-xl">
-          <h3 className="text-xl font-semibold tracking-[-0.035em] sm:text-2xl">Pick the app you are logging in to</h3>
-          <p className="mt-2 text-sm leading-6 text-paper-200">Log in to one, then switch to the other and compare the private ID each one receives.</p>
-        </div>
-        <TabsList aria-label="Demo host application" className="grid h-auto w-full grid-cols-2 rounded-[1.2rem] border border-paper-50/10 bg-ink-950/80 p-1.5 lg:w-[30rem]">
-          {(Object.keys(appDetails) as DemoApp[]).map((key) => (
-            <TabsTrigger
-              key={key}
-              value={key}
-              className="h-auto min-h-16 flex-col items-start rounded-[0.9rem] px-4 py-3 text-left text-paper-200 data-[state=active]:bg-signal-400 data-[state=active]:text-ink-950 data-[state=active]:shadow-none"
-            >
-              <span className="text-sm font-semibold">{appDetails[key].label}</span>
-              <span className="text-xs font-normal opacity-75">{appDetails[key].purpose}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+    <section className="bench on-dark" aria-labelledby="bench-title">
+      <div className="bench-head">
+        <h2 id="bench-title">No wallet? Try it here</h2>
+        <p>A simulation with made-up IDs. No wallet, proof or network is involved.</p>
       </div>
-
-      {(Object.keys(appDetails) as DemoApp[]).map((key) => {
-        const details = appDetails[key];
-        return (
-          <TabsContent key={key} value={key} className="mt-0">
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-              <SpotlightCard className="rounded-[1.85rem] border border-paper-50/10 bg-ink-900/92 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.28)] sm:p-7">
-                <div className="relative flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <Badge variant="outline" className="border-signal-400/40 text-signal-400">Simulation</Badge>
-                    <h4 className="mt-4 text-2xl font-semibold">{details.purpose}</h4>
-                    <p className="mt-2 max-w-xl text-sm leading-6 text-paper-200">{details.description}</p>
-                    <p className="mt-2 break-all font-mono text-xs text-paper-300">{details.origin}</p>
-                  </div>
-                  <Badge variant={state.revoked ? "destructive" : "secondary"}>{state.revoked ? "Credential revoked" : "Credential active"}</Badge>
-                </div>
-
-                <PixelTransition
-                  active={Boolean(latest || standard)}
-                  first={(
-                    <div className="grid min-h-72 place-items-center rounded-[1.35rem] border border-dashed border-paper-50/12 bg-ink-950/70 p-8 text-center">
-                      <div>
-                        <EyeSlashIcon className="mx-auto text-signal-400" size={34} weight="duotone" />
-                        <p className="mt-4 font-medium">Nothing received yet</p>
-                        <p className="mt-2 max-w-sm text-sm leading-6 text-paper-200">Choose a login below to see exactly what this app gets.</p>
-                      </div>
-                    </div>
-                  )}
-                  second={(
-                    <div className="mt-7 min-h-72 rounded-[1.35rem] border border-paper-50/10 bg-ink-950 p-5">
-                      <p className="text-sm text-paper-200">{details.label} received</p>
-                      <pre data-testid="demo-payload" aria-live="polite" className="mt-4 overflow-x-auto font-mono text-xs leading-6 text-paper-200"><code>{JSON.stringify(standard ? { walletAddress: "GBRPUBLIC7B5E6K2P", network: "TESTNET", balance: "public via Horizon" } : latest ?? {}, null, 2)}</code></pre>
-                    </div>
-                  )}
-                  className="mt-7"
-                />
-
-                <div className="relative mt-6 grid gap-3 sm:grid-cols-2">
-                  <Button type="button" size="lg" variant="outline" className="rounded-full" onClick={() => setStandard(true)}><WalletIcon />Standard wallet login</Button>
-                  <Button type="button" size="lg" className="rounded-full" onClick={() => login(key)}><EyeSlashIcon />Login with VeilPass</Button>
-                </div>
-                <div className="relative mt-3 flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="ghost" disabled={!state.lastChallengeSpent} onClick={() => login(key, true)}><ArrowCounterClockwiseIcon />Replay last challenge</Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={state.revoked} onClick={() => setState((current) => ({ ...current, revoked: true }))}><ProhibitIcon />Revoke credential</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={reset}>Reset bench</Button>
-                </div>
-              </SpotlightCard>
-
-              <aside className="rounded-[1.85rem] border border-paper-50/10 bg-ink-900/92 p-5">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-medium">Verification log</h4>
-                  <span className="font-mono text-[0.6875rem] text-paper-200">Last 6</span>
-                </div>
-                <ol className="mt-5 space-y-3" aria-label="Verification log entries" aria-live="polite">
-                  {events.length ? events.map((event, index) => (
-                    <li key={`${event.label}-${index}`} className="rounded-2xl border border-paper-50/10 bg-ink-950 p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-xs leading-5">{event.label}</p>
-                        <span className={event.result.ok ? "text-signal-400" : "text-alert-400"}>{event.result.ok ? "PASS" : "REJECT"}</span>
-                      </div>
-                      <p className="mt-2 break-all font-mono text-[0.625rem] text-paper-200">{event.result.ok ? event.result.privateAppId : event.result.error}</p>
-                    </li>
-                  )) : (
-                    <li className="text-sm leading-6 text-paper-200">Each VeilPass login, replay and rejection is listed here.</li>
-                  )}
-                </ol>
-              </aside>
-            </div>
-          </TabsContent>
-        );
-      })}
-    </Tabs>
+      <div>
+        <Tabs.Root value={app} onValueChange={selectApp}>
+          <Tabs.List className="pick" aria-label="Demo host application">
+            {apps.map((entry) => <Tabs.Trigger key={entry.id} value={entry.id} className={`p-${entry.key}`}>{APP_NAMES[entry.key]}</Tabs.Trigger>)}
+          </Tabs.List>
+          <Tabs.Content value={app} className="bench-ticket">
+            <Ticket key={app} app={key} blank={view === "none" || latest?.ok === false} torn={view !== "wallet"} />
+            <p className="gets" aria-live="polite" data-testid="demo-payload">
+              {view === "none" ? `${name} has received nothing yet.`
+                : view === "wallet" ? <>{name} received the wallet address <strong className="bad">{SAMPLE_WALLET}</strong></>
+                : latest?.ok ? <>{name} received <strong>{latest.privateAppId}</strong> and no address.</>
+                : <strong className="bad">{latest?.error === "CHALLENGE_SPENT" ? "Refused. That challenge was already used." : "Refused. The credential was revoked."}</strong>}
+            </p>
+          </Tabs.Content>
+        </Tabs.Root>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => login()}>Log in with VeilPass</button>
+          <button type="button" className="btn ghost" onClick={() => setView("wallet")}>Standard wallet login</button>
+        </div>
+        <div className="row small">
+          <button type="button" className="link" disabled={!state.lastChallengeSpent} onClick={() => login(true)}>Replay last login</button>
+          <button type="button" className="link" disabled={state.revoked} onClick={() => setState((current) => ({ ...current, revoked: true }))}>{state.revoked ? "Credential revoked" : "Revoke credential"}</button>
+          <button type="button" className="link" onClick={reset}>Start over</button>
+        </div>
+      </div>
+      <div className="receipt log">
+        <p>Verification log</p>
+        <ol aria-label="Verification log entries" aria-live="polite">
+          {events.length ? events.map((event) => (
+            <motion.li key={event.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+              <span>{event.label}</span>
+              <b className={event.result.ok ? "" : "bad"}>{event.result.ok ? "Pass" : "Refused"}</b>
+              <code>{event.result.ok ? event.result.privateAppId : event.result.error}</code>
+            </motion.li>
+          )) : <li className="empty">Logins, replays and refusals are listed here.</li>}
+        </ol>
+      </div>
+    </section>
   );
 }

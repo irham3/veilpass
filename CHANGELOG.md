@@ -16,6 +16,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ### Changed
 
+- The landing page, demo, App A and App B, login, enrollment, gate registry and docs share one ticket design: the app's half of a ticket says Eligible and carries its private ID, and the wallet stub stays with the user. Pages fade in place when you move between them, and long docs paragraphs break between sentences. Login, enrollment, contract and server behavior are unchanged.
 - Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
 
 ## [0.4.2] - 2026-12-15

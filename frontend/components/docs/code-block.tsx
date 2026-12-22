@@ -1,10 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { useEffect, useRef, useState } from "react";
-
-import { Button } from "@/components/ui/button";
 
 export function CodeBlock({ code, language = "ts" }: { code: string; language?: string }) {
   const [copied, setCopied] = useState(false);
@@ -24,9 +20,9 @@ export function CodeBlock({ code, language = "ts" }: { code: string; language?: 
     }
   }
   return (
-    <div className="my-6 overflow-hidden rounded-xl border border-line-dark bg-ink-950 text-paper-50">
-      <div className="flex items-center justify-between border-b border-line-dark px-4 py-2"><span className="font-mono text-[0.6875rem] uppercase text-paper-200">{language}</span><Button type="button" variant="ghost" size="sm" onClick={copy} className="h-8 text-xs">{copied ? <CheckIcon /> : <CopyIcon />}{copied ? "Copied" : copyError ? "Copy failed" : "Copy"}</Button></div>
-      <pre className="overflow-x-auto p-5 font-mono text-[0.8125rem] leading-6 text-paper-200"><code>{code}</code></pre>
+    <div className="codeblock">
+      <p><span>{language}</span><button type="button" className="mini" onClick={copy}>{copied ? "Copied" : copyError ? "Copy failed" : "Copy"}</button></p>
+      <pre tabIndex={0}><code>{code}</code></pre>
     </div>
   );
 }
