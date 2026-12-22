@@ -7,6 +7,7 @@ import type { z } from "zod";
 
 import { NetworkBadge } from "@/components/network-badge";
 import { Mark, Paper } from "@/components/ticket/paper";
+import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { credentialWitnessSchema, type StoredCredential } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
@@ -16,7 +17,7 @@ import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } fr
 type CredentialWitness = z.infer<typeof credentialWitnessSchema>;
 
 export function witnessFailureMessage(code: string): string {
-  if (code === "CREDENTIAL_REVOKED") return "This browser credential is absent from the active gate tree or has been revoked. Re-enroll with Varial to create a new one.";
+  if (code === "CREDENTIAL_REVOKED") return "This credential no longer works. The same wallet may have enrolled again in another browser, or the gate owner revoked it. Enroll here again with Varial to log in.";
   if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Renew it with Varial using the same wallet, and apps keep seeing the same private ID.";
   if (code === "GATE_MISMATCH") return "This login link names a gate that this deployment does not serve. Return to the app and try again.";
   if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Varial before logging in.";
@@ -99,7 +100,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
 
   /** Asks the server for the credential's Merkle path against the gate root as it is now. */
   async function fetchWitness(source: StoredCredential): Promise<CredentialWitness> {
-    const response = await fetch("/api/credentials/witness", {
+    const response = await fetchOrExplain("/api/credentials/witness", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -184,12 +185,12 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   return (
     <main className="login-page">
       <div className="window login">
-        <p className="login-top"><span className="t-brand"><Mark />VeilPass</span><NetworkBadge tone="light" /></p>
+        <div className="login-top"><span className="t-brand"><Mark />VeilPass</span><NetworkBadge tone="light" /></div>
         <h1 className="login-title">Log in without sharing your wallet</h1>
         <p><b className="break-all">{host}</b> will learn that you qualify on Stellar {stellarNetwork.label} and get an ID made only for that site.</p>
 
         <div className="split" aria-hidden="true">
-          <Paper look="mint" perf="right" bite={0.14}><span>The app gets</span><b>Eligible</b><code>vp_…</code></Paper>
+          <Paper look="mint" perf="right" bite={0.14}><span>The app gets</span><b>Eligible</b><span>With an ID for this site only</span></Paper>
           <Paper look="ink" perf="left" bite={0.14}><span>Stays here</span><b>{credential?.walletTag ? <code>{credential.walletTag}</code> : "Your wallet"}</b></Paper>
         </div>
 
@@ -197,16 +198,16 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
 
         {credentialLoading ? (
           <button type="button" className="btn dark" disabled aria-busy="true">Checking this browser {spinner}</button>
+        ) : credentialNeedsEnrollment ? (
+          <button type="button" className="btn dark" onClick={enrollThisBrowser}>Re-enroll this browser</button>
         ) : credential && !credentialExpired ? (
           <button type="button" className="btn dark" disabled={!challenge || isProving || Boolean(channelIssue)} aria-busy={buttonLoading} onClick={prove}>
             {credentialButtonLabel}
             {buttonLoading ? spinner : null}
           </button>
         ) : (
-          <button type="button" className="btn dark" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>{credentialExpired ? "Renew this browser" : "Enroll this browser"}</button>
+          <button type="button" className="btn dark" disabled={Boolean(channelIssue)} onClick={enrollThisBrowser}>{channelIssue ? "Close this window and try again" : credentialExpired ? "Renew this browser" : "Enroll this browser"}</button>
         )}
-
-        {credentialNeedsEnrollment ? <button type="button" className="btn ghost" onClick={enrollThisBrowser}>Re-enroll this browser</button> : null}
 
         <p className="fine">
           {credential && !credentialExpired

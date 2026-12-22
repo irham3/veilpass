@@ -11,7 +11,7 @@ function Table({ label, table }: { label: string; table: DocTable }) {
         <tbody>
           {table.rows.map((row) => (
             <tr key={row[0]}>
-              {row.map((cell, index) => index === 0 ? <th key={index} scope="row">{cell}</th> : <td key={index}>{cell}</td>)}
+              {row.map((cell, index) => index === 0 ? <th key={index} scope="row">{/^[A-Z]+(_[A-Z]+)+$/.test(cell) ? <code>{cell}</code> : cell}</th> : <td key={index}>{cell}</td>)}
             </tr>
           ))}
         </tbody>
@@ -39,7 +39,7 @@ export function DocSection({ section }: { section: Section }) {
       <h2 id={`${id}-heading`}><a href={`#${id}`}>{section.heading}</a></h2>
       {paragraphs(section.body).map((text) => <p key={text}>{text}</p>)}
       {section.points ? <ul className="points">{section.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
-      {section.table ? <Table label={section.heading} table={section.table} /> : null}
+      {section.table ? <Table label={`${section.heading} table`} table={section.table} /> : null}
       {section.code ? <CodeBlock code={section.code} language={section.language} /> : null}
       {section.links ? (
         <ul className="links">

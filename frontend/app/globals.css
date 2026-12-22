@@ -22,6 +22,9 @@
   --color-alert-700: #a23420;
 }
 
+/* Registered so the punched notches of a button can grow smoothly on hover. */
+@property --bite { syntax: "<length>"; inherits: false; initial-value: 6px; }
+
 :root {
   --ink: #0b0f0e;
   --ink9: #121615;
@@ -71,7 +74,8 @@ h1 { font-size: clamp(2.6rem, 6.2vw, 6rem); line-height: .95; }
 
 code,.mono{font-family:var(--font-mono);font-weight:500}
 
-.btn{--notch:radial-gradient(circle 6px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.1rem;padding:.3rem 1.6rem;background:var(--mint);color:var(--ink);font-weight:600;font-size:1.06rem;white-space:nowrap;text-decoration:none;-webkit-mask:var(--notch);mask:var(--notch);transition:background .18s,color .18s,transform .18s var(--ease)}
+.btn{--notch:radial-gradient(circle var(--bite) at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--bite) at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:3.1rem;padding:.3rem 1.6rem;background:var(--mint);color:var(--ink);font-weight:600;font-size:1.06rem;white-space:nowrap;text-decoration:none;-webkit-mask:var(--notch);mask:var(--notch);transition:background .18s,color .18s,transform .18s var(--ease),--bite .3s var(--ease)}
+.btn:not(:disabled):is(:hover,:focus-visible){--bite:10px}
 .btn:not(:disabled):active{transform:scale(.97)}
 
 .btn:hover{background:var(--paper)}
@@ -265,9 +269,9 @@ to{clip-path:inset(0)}
 /* faq + close */
 .close{padding:var(--gap) var(--pad) clamp(2rem,4vw,4rem);display:grid;gap:var(--gap)}
 .faq h2{font-size:clamp(2.2rem,5.4vw,5.4rem);margin-bottom:clamp(1.4rem,2.6vw,2.4rem)}
-.faq dl{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1.5rem,2.6vw,2.6rem) clamp(1.6rem,4.4vw,4.6rem)}
-.faq dt{font:800 clamp(1.4rem,1.9vw,2rem)/1.1 var(--font-head);font-stretch:78%;margin-bottom:.45rem}
-.faq dd{color:#dcdfd8}
+.sheet{display:grid;grid-template-columns:1fr 1fr}
+.coupon{padding:clamp(1.5rem,2.8vw,2.8rem)}
+.sheet h3{font:800 clamp(1.5rem,2.2vw,2.4rem)/1.05 var(--font-head);font-stretch:78%;letter-spacing:-.01em;color:var(--mint);margin-bottom:.6rem;text-wrap:balance}
 
 .end{display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,27%)}
 .end-own{padding:clamp(1.6rem,3.6vw,3.6rem);display:flex;flex-direction:column;justify-content:center;gap:2rem}
@@ -476,7 +480,7 @@ body{font-size:1.03rem}
 .gets strong{font-size:1.3rem}
 .counter .btn{width:100%}
 
-.apps,.pair,.faq dl{grid-template-columns:minmax(0,1fr)}
+.apps,.pair,.sheet{grid-template-columns:minmax(0,1fr)}
 .apps{gap:1rem}
 .pair{margin-top:.6rem;gap:.35rem}
 .pair .paper{min-height:9.6rem;padding:1.1rem 1.4rem;gap:.5rem;font-size:1rem}
@@ -579,12 +583,64 @@ span.fresh{display:inline-block}
 .paper.on-paper { background-color: var(--paper); }
 .paper.on-green { background-color: var(--mint5); }
 .paper.on-ink { background-color: var(--ink9); }
+.paper.on-deep { background-color: #1f4a33; color: var(--paper); }
 .paper[data-painted] { background-clip: content-box; }
-.route-transition { animation: arrive .28s ease-out both; }
+
+/* The seam between two sections is a perforation punched in the colour of the one coming up. */
+main > section:is(.apps, .enroll, .sight, .build, .close) { position: relative; }
+main > section:is(.apps, .enroll, .sight, .build, .close)::before { content: ""; position: absolute; z-index: 1; inset: -7px 0 auto; height: 14px; background: radial-gradient(circle 6.5px, var(--seam) 94%, #0000) 50% / 24px 14px repeat-x; pointer-events: none; }
+.on-light { --seam: var(--paper2); }
+.on-dark { --seam: var(--ink); }
+.on-green { --seam: var(--deep); }
+.pair .seal { position: absolute; right: 1.2rem; top: .9rem; width: clamp(3.8rem, 5.6vw, 6.6rem); }
+@media (max-width: 760px) { .pair .seal { top: auto; bottom: .7rem; right: 1.1rem; width: 2.9rem; } }
+.line-mask { padding-bottom: .16em; margin-bottom: -.16em; }
+.code-line { display: block; }
+.receipt { transform-origin: 50% 0; }
+.chart tbody tr { transition: background-color .18s; }
+.chart tbody tr:hover { background: #0b0f0e12; }
+.chart table:has(tr > :nth-child(2):hover) tr > :nth-child(2),
+.chart table:has(tr > :nth-child(3):hover) tr > :nth-child(3),
+.chart table:has(tr > :nth-child(4):hover) tr > :nth-child(4) { background: #0b0f0e08; }
+/* Between pages: the mark on an empty ticket, and only when the wait is long enough to notice. */
+.waiting { display: grid; place-items: center; min-height: calc(100svh - var(--head)); background: var(--deep); }
+.waiting .mark { width: 3.4rem; fill: var(--mint); animation: wait 1.1s ease-in-out .25s infinite alternate both; }
+@keyframes wait { from { transform: translateY(14px); clip-path: inset(0 0 100% 0); } 60%, to { transform: none; clip-path: inset(0); } }
+
+/* First paint, before any script: the headline comes out of its slot and the rest follows. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1 span, :is(.top-say, .enroll-say, .host-say, .reg-head) h1 { animation: feed .95s var(--ease) both; }
+  .hero h1 span + span { animation-delay: .1s; }
+  .hero .say > * { animation: feed .8s var(--ease) both; animation-delay: calc(.28s + .07s * var(--i, 0)); }
+  .hero .say > :nth-child(2) { --i: 1; }
+  .hero .say > :nth-child(3) { --i: 2; }
+  .hero .say > :nth-child(4) { --i: 3; }
+  .hero .counter { animation: rise .8s var(--ease) .35s both; }
+  .top-say > p { animation: feed .8s var(--ease) .15s both; }
+  .strip li { animation: deal 1s var(--ease) both; }
+  .strip li:nth-child(2) { animation-delay: .1s; }
+  .strip li:nth-child(3) { animation-delay: .2s; }
+  .enrollment .punch, .host .alone, .gate { animation: deal 1s var(--ease) .1s both; }
+  /* The flat ticket waits for the 3D pile and only slides in when that is slow or missing. */
+  .hero .slot > .ticket { animation: slip 1s var(--ease) 2s both; }
+}
+@keyframes feed { from { transform: translateY(105%); clip-path: inset(-15% 0 105% 0); } to { transform: none; clip-path: inset(-15% -5% -25% -5%); } }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes deal { from { transform: translate(3.5rem, 6rem) rotate(4deg); } }
+@keyframes slip { from { transform: translateX(110vw) rotate(14deg); } }
+/* Tickets sliding in from the side must not widen the page. */
+.route-transition { animation: arrive .28s ease-out both; overflow: clip visible; }
 @keyframes arrive { from { opacity: .88; } }
 .site-header { background: var(--ink); gap: 1rem; }
 .site-header.on-green { background: var(--deep); }
 .site-header.on-light { background: var(--paper2); }
+.site-header[data-over] { transition: background-color .3s, color .3s; }
+.site-header[data-over=green] { background: var(--deep); color: var(--paper); }
+.site-header[data-over=dark] { background: var(--ink); color: var(--paper); }
+.site-header[data-over=light] { background: var(--paper2); color: var(--ink); }
+.site-header .mark { transition: fill .3s; }
+.site-header[data-over=light] .brand .mark { fill: var(--deep); }
+.site-header[data-over=dark] > nav .go a { background: var(--mint); color: var(--ink); }
 .site-header .brand { margin-right: auto; }
 .site-header .net { margin-right: 1rem; }
 .hero .slot > .ticket { margin-top: 1rem; }
@@ -643,7 +699,7 @@ button.link:disabled { background: transparent; }
 .docs article section > p + p { margin-top: .9rem; }
 .notes a { text-decoration: underline; text-underline-offset: 4px; }
 /* The turning stub and the sliding tickets must never widen the page. */
-.close, .apps { overflow-x: clip; }
+.close, .apps, .enroll, .sight { overflow: clip visible; }
 .docs > main { min-width: 0; }
 .docs article h2 a { text-decoration: none; }
 .docs article h2 a:hover { text-decoration: underline; }
@@ -657,3 +713,12 @@ button.link:disabled { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Not found and error pages */
+.void { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2rem clamp(1.6rem, 4.4vw, 4.6rem); align-items: center; padding: clamp(2rem, 3vw, 3rem) var(--pad) var(--gap); min-height: calc(100svh - var(--head)); }
+.void h1 { font-size: clamp(2.6rem, 5.4vw, 5.2rem); }
+@media (max-width: 760px) { .void { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; } }
+
+.scroll th code { white-space: nowrap; }
+.reg-body dd .mini { flex: none; }
+.ops [role=tablist] { margin-top: .9rem; }

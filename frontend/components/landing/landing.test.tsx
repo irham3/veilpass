@@ -4,13 +4,20 @@ import { useEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const motion = vi.hoisted(() => {
-  const chain: { from: ReturnType<typeof vi.fn>; fromTo: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } = { from: vi.fn(), fromTo: vi.fn(), kill: vi.fn() };
-  chain.from.mockReturnValue(chain);
-  chain.fromTo.mockReturnValue(chain);
+  const chain = { from: vi.fn(), fromTo: vi.fn(), to: vi.fn(), set: vi.fn(), call: vi.fn(), kill: vi.fn() };
+  for (const step of Object.values(chain)) step.mockReturnValue(chain);
+  // The punching timeline runs at once, so the finished card can be read.
+  chain.call.mockImplementation((run: (value: number) => void, [value]: [number]) => { run(value); return chain; });
   return { chain, timeline: vi.fn(() => chain), from: vi.fn(), fromTo: vi.fn() };
 });
-vi.mock("gsap", () => ({ default: { registerPlugin: vi.fn(), timeline: motion.timeline, from: motion.from, fromTo: motion.fromTo, to: () => ({ kill: vi.fn() }), set: vi.fn() } }));
-vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: (options: { onEnter: () => void }) => options.onEnter() } }));
+vi.mock("gsap", () => ({
+  default: {
+    registerPlugin: vi.fn(), timeline: motion.timeline, from: motion.from, fromTo: motion.fromTo, killTweensOf: vi.fn(),
+    to: () => ({ kill: vi.fn() }), set: vi.fn(),
+    utils: { toArray: (selector: string) => [...document.querySelectorAll(selector)] },
+  },
+}));
+vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: {} }));
 vi.mock("@gsap/react", () => ({ useGSAP: (run: () => void) => { const once = useRef(run); useEffect(() => { once.current(); }, []); } }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...props}>{children}</a> }));
 
@@ -65,12 +72,24 @@ describe("Hero", () => {
     pile.create.mockReturnValue(live);
     const { unmount } = render(<Hero />);
     await waitFor(() => expect(pile.create).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
     fireEvent.click(screen.getByRole("button", { name: "App B" }));
     fireEvent.click(screen.getByRole("button", { name: "Tear off the wallet" }));
     expect(live.choose).toHaveBeenCalledWith("b");
     expect(live.rip).toHaveBeenCalled();
     unmount();
     expect(live.dispose).toHaveBeenCalled();
+  });
+
+  it("throws the pile away when it is ready only after the page is gone", async () => {
+    const live = { rip: vi.fn(), choose: vi.fn(), dispose: vi.fn() };
+    let finish: (value: typeof live) => void = () => undefined;
+    pile.create.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const { unmount } = render(<Hero />);
+    await waitFor(() => expect(pile.create).toHaveBeenCalled());
+    unmount();
+    finish(live);
+    await waitFor(() => expect(live.dispose).toHaveBeenCalled());
   });
 
   it("does not start the pile after it was removed", async () => {

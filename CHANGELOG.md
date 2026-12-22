@@ -13,9 +13,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Fixed
 
 - `npm run production:acceptance` checks the host header's link to the demo guide. It still looked for the enrollment and landing-page links that the header dropped when the demo became one guided path.
+- The login window no longer fails hydration, and a login that can't continue shows one button that says what to do. A credential that stopped working now names the likely cause, an enrollment in another browser ([#99](https://github.com/irham3/veilpass/issues/99)).
+- Enrollment and login explain a lost connection instead of showing "Failed to fetch".
+- Dead links and crashes have their own page with a way back.
+- Docs tables keep error codes on one line and have their own accessible names. The error reference no longer assumes Testnet. On phones, the Copy buttons in the gate registry fit their label.
 
 ### Changed
 
+- The landing page and the other pages have entrance and scroll animation built on the ticket: tickets are dealt onto the hero, app tickets tear away from the wallet stub, enrollment steps are punched one by one, and the response prints out as a receipt. The FAQ is a sheet of four coupons, sections meet at a perforated edge, the header takes the color of the section under it, and the old grey loading skeleton is gone. All of it stays still for visitors who ask for reduced motion.
 - The landing page, demo, App A and App B, login, enrollment, gate registry and docs share one ticket design: the app's half of a ticket says Eligible and carries its private ID, and the wallet stub stays with the user. Pages fade in place when you move between them, and long docs paragraphs break between sentences. Login, enrollment, contract and server behavior are unchanged.
 - Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
 

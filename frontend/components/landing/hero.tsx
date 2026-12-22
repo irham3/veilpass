@@ -21,8 +21,11 @@ export function Hero() {
     let gone = false;
     // three.js is only fetched here. Without WebGL the flat ticket in the slot stays.
     void Promise.all([import("@/components/ticket/pile"), printFontsReady()])
-      .then(([{ createPile }]) => {
-        if (!gone && hero.current && slot.current) pile.current = createPile({ hero: hero.current, slot: slot.current, tell: setState });
+      .then(async ([{ createPile }]) => {
+        if (gone) return;
+        const made = await createPile({ hero: hero.current!, slot: slot.current!, tell: setState });
+        if (gone) made.dispose();
+        else pile.current = made;
       })
       .catch(() => undefined);
     return () => {
@@ -36,9 +39,9 @@ export function Hero() {
   const rip = () => pile.current ? pile.current.rip() : setState({ active, torn: !torn });
 
   return (
-    <section className="hero" ref={hero} aria-labelledby="hero-title">
+    <section className="hero on-green" ref={hero} aria-labelledby="hero-title">
       <div className="hero-main">
-        <h1 id="hero-title">Prove access <span>Keep the wallet private</span></h1>
+        <h1 id="hero-title"><span>Prove access</span> <span>Keep the wallet private</span></h1>
         <div className="say">
           <p className="pitch">Your Stellar app learns that a wallet qualifies. It never gets the address.</p>
           <CopyCommand text="npm install @veilpass/sdk" />

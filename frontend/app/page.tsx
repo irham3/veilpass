@@ -4,6 +4,8 @@ import { Close } from "@/components/landing/close";
 import { Enroll } from "@/components/landing/enroll";
 import { Hero } from "@/components/landing/hero";
 import { Sight } from "@/components/landing/sight";
+import { HeaderTone } from "@/components/motion/header-tone";
+import { Reveals } from "@/components/motion/reveals";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { absoluteUrl, landingFaqItems, siteConfig } from "@/lib/seo";
 
@@ -71,6 +73,8 @@ export default function Home() {
         <Build />
         <Close />
       </main>
+      <Reveals />
+      <HeaderTone />
     </>
   );
 }
