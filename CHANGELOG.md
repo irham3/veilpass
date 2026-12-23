@@ -4,6 +4,14 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Fixed
+
+- `@stellar/stellar-sdk` moves to 16.4.1. Version 16.3.0 can't read some of the data that Stellar protocol 30 introduced, on Mainnet and Testnet. No VeilPass flow is known to have failed because of it.
+
+### Security
+
+- `axios` moves to 1.23.0 ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)).
+
 ## [0.4.3] - 2026-12-23
 
 The npm packages carry one code change from 0.4.2: `@veilpass/shared` checks field elements against the BN254 scalar modulus. `@veilpass/sdk` and `@veilpass/server` now require that version. The rest of this release covers the hosted app.
