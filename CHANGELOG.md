@@ -17,6 +17,8 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - `npm run production:acceptance` checks the host header's link to the demo guide. It still looked for the enrollment and landing-page links that the header dropped when the demo became one guided path.
 - The login window no longer fails hydration, and a login that can't continue shows one button that says what to do. A credential that stopped working now names the likely cause, an enrollment in another browser ([#99](https://github.com/irham3/veilpass/issues/99)).
 - Enrollment and login explain a lost connection instead of showing "Failed to fetch".
+- Enrollment no longer hangs in Firefox when the visitor ignores its storage permission prompt.
+- The 3D tickets on the landing page keep their condensed lettering in Safari. The text ran past the edge of the stub and over the stamp.
 - Dead links and crashes have their own page with a way back.
 - Docs tables keep error codes on one line and have their own accessible names. The error reference no longer assumes Testnet. On phones, the Copy buttons in the gate registry fit their label.
 
@@ -25,6 +27,19 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - The landing page and the other pages have entrance and scroll animation built on the ticket: tickets are dealt onto the hero, app tickets tear away from the wallet stub, enrollment steps are punched one by one, and the response prints out as a receipt. The FAQ is a sheet of four coupons, sections meet at a perforated edge, the header takes the color of the section under it, and the old grey loading skeleton is gone. All of it stays still for visitors who ask for reduced motion.
 - The landing page, demo, App A and App B, login, enrollment, gate registry and docs share one ticket design: the app's half of a ticket says Eligible and carries its private ID, and the wallet stub stays with the user. Pages fade in place when you move between them, and long docs paragraphs break between sentences. Login, enrollment, contract and server behavior are unchanged.
 - Freighter is now called Varial. The app, docs and examples name Varial, with "formerly Freighter" where a user first meets it. The wallet dependency moves from `@stellar/freighter-api` 6.0.1 to `@stellar/varial-sdk` 7.0.0, its renamed successor with the same methods and extension protocol. The install link points to varialwallet.com.
+
+### Security
+
+- A wallet whose own key was retired on Stellar (weight 0) can no longer enroll. Before, a leaked key still worked after its owner had replaced it.
+- Session checks share one small database pool and refuse malformed cookies first. Before, a burst of junk cookies could use up the database's connections and stop logins.
+- Enrollment takes its gate lock on `DATABASE_URL_UNPOOLED` when that is set. The lock does not work through a transaction pooler and could stay held, which blocks enrollment. Enrollments and logins also no longer compete for the same connections.
+- Revoking a credential first settles an interrupted enrollment, so the two can't leave the tree out of step with the contract.
+- `@veilpass/shared` checks field elements against the BN254 scalar modulus. The constant held the base field modulus, which let a few values through in a second encoding. No exploit is known.
+- Request bodies are counted while they are read, and old login challenges, nullifiers and sessions are deleted.
+- A Horizon outage or rate limit answers `SERVICE_UNAVAILABLE` instead of saying the wallet is not eligible.
+- The host starter refuses to be framed, and a session stops working when `GATE_ID` changes.
+- CI checks that the published circuit and verification key were built from `main.nr`. Release tags must be on `master`, and the publish job runs no dependency install scripts.
+- `axios` moves to 1.21.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)).
 
 ## [0.4.2] - 2026-12-15
 
