@@ -23,12 +23,22 @@ export async function assertCredentialStorageWritable(): Promise<void> {
   }
 }
 
-/** Best effort. Returns whether the browser promises not to evict this origin's storage under pressure. */
+const PERSIST_WAIT_MS = 5_000;
+
+/**
+ * Best effort. Returns whether the browser promises not to evict this origin's storage under pressure.
+ * Firefox asks the visitor and never settles while that prompt is ignored, so the wait is bounded. A later yes still counts.
+ */
 export async function requestPersistentStorage(): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (!navigator.storage?.persist) return false;
-    return (await navigator.storage.persisted?.()) || (await navigator.storage.persist());
+    if (await navigator.storage.persisted?.()) return true;
+    const unanswered = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), PERSIST_WAIT_MS); });
+    return await Promise.race([navigator.storage.persist(), unanswered]);
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

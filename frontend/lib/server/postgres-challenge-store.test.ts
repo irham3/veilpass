@@ -53,6 +53,12 @@ describe("PostgreSQL login challenge lifecycle", () => {
     expect(txUnsafe.mock.calls.filter(([query]) => String(query).startsWith("update"))).toHaveLength(1);
   });
 
+  it("deletes stale rows, and still issues a challenge when that fails", async () => {
+    sql.mockResolvedValueOnce([]).mockRejectedValue(new Error("sweep failed"));
+    await expect(new PostgresChallengeStore("postgresql://test.invalid/db").issue({ gateId, origin })).resolves.toMatchObject({ gateId, origin });
+    expect(sql.mock.calls.slice(1).map(([query]) => String(query))).toEqual([expect.stringContaining("login_challenges where expires_at <"), expect.stringContaining("login_nullifiers where consumed_at <")]);
+  });
+
   it("fails closed for unknown, expired, wrong-origin, wrong-gate, and mismatched challenges", async () => {
     const store = new PostgresChallengeStore("postgresql://test.invalid/db");
     const base = { challengeId: "id", challengeHash: "hash", gateId, origin, loginNullifier: "n", proofExpiresAt: new Date(Date.now() + 60_000).toISOString() };

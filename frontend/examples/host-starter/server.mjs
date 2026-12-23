@@ -16,6 +16,10 @@ await assertRpcNetwork();
 
 const app = express();
 app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set({ "Content-Security-Policy": "frame-ancestors 'none'", "X-Content-Type-Options": "nosniff" });
+  next();
+});
 app.use(express.json({ limit: "256kb" }));
 const page = (await readFile(new URL("./public/index.html", import.meta.url), "utf8"))
   .replaceAll("__LOGIN_ORIGIN__", loginOrigin).replaceAll("__NETWORK__", network.label).replaceAll("__GATE_ID__", gateId);
@@ -73,7 +77,8 @@ app.post("/api/verify", async (req, res) => {
 app.get("/api/session", (req, res) => {
   const cookie = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`).exec(req.get("cookie") ?? "")?.[1];
   const session = readSession(cookie);
-  if (!session) return noStore(res).status(401).json({ authenticated: false });
+  // A session made for another gate stops working when GATE_ID changes.
+  if (session?.gateId !== gateId) return noStore(res).status(401).json({ authenticated: false });
   noStore(res).json({ authenticated: true, privateAppId: session.privateAppId, gateId: session.gateId });
 });
 

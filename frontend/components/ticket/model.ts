@@ -64,6 +64,9 @@ function appShape() {
 
 const stubShape = () => outline([...arc(0, -h, BITE, 90, 0), ...arc(R, -h, CORNER, 180, 90), ...arc(R, h, CORNER, -90, -180), ...arc(0, h, BITE, 0, -90), ...perforation(1).reverse()]);
 
+/** Safari can't pick a variable font's condensed width on a canvas, so its headings are squeezed to the same measure. */
+const CONDENSED_RATIO = 0.79;
+
 /** Both halves printed on one sheet, so the tear runs through a single texture. */
 function print(app: AppKey) {
   const look = STOCK[app];
@@ -74,13 +77,15 @@ function print(app: AppKey) {
   canvas.height = H * PX;
   const x = canvas.getContext("2d")!;
   x.scale(PX, PX);
+  const canCondense = "fontStretch" in CanvasRenderingContext2D.prototype;
   const type = (text: string, px: number, py: number, size: number, color: string, family = fonts.head, weight = 800) => {
     x.font = `${weight} ${size * 100}px ${family}`;
-    if (family === fonts.head) x.fontStretch = "condensed";
+    const heading = family === fonts.head;
+    if (heading && canCondense) x.fontStretch = "condensed";
     x.fillStyle = color;
     x.save();
     x.translate(px, py);
-    x.scale(0.01, 0.01);
+    x.scale(heading && !canCondense ? 0.01 * CONDENSED_RATIO : 0.01, 0.01);
     x.fillText(text, 0, 0);
     x.restore();
   };

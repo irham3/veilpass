@@ -13,25 +13,33 @@ jobs:
   release:
     name: Pack and publish release artifacts
     runs-on: ubuntu-latest
+    # The release gate. It only holds once this environment requires a reviewer on GitHub and npm's trusted publisher
+    # names it, because a tagged commit can change anything in this file.
+    environment: npm-release
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Check out the tagged source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Catches a tag placed on the wrong commit. It does not stop someone who edits this file and tags that commit.
+      - name: Refuse a tag that is not on master
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
 
       - name: Install the pinned npm version
         run: npm install --global npm@11.6.2
 
+      # This job can publish to npm, so dependencies must not run install scripts and no cache is restored.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Verify package contents
         run: npm run pack:check

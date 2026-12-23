@@ -80,6 +80,7 @@ describe("checkWalletEligibility", () => {
         asset_issuer: "GISSUER",
         balance: "12.5",
       }],
+      signers: [{ key: "G/unsafe path", weight: 1 }],
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -94,7 +95,23 @@ describe("checkWalletEligibility", () => {
     );
   });
 
-  it("treats a Horizon failure as configured but ineligible", async () => {
+  it("refuses a wallet whose own key was retired or is no longer a signer", async () => {
+    process.env.VEILPASS_ASSET_TYPE = "native";
+    process.env.VEILPASS_MIN_BALANCE = "1";
+    for (const signers of [[{ key: "GADDRESS", weight: 0 }, { key: "GNEWKEY", weight: 1 }], [{ key: "GADDRESS" }], undefined]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ balances: [{ asset_type: "native", balance: "50" }], signers })));
+      await expect(checkWalletEligibility("GADDRESS")).resolves.toMatchObject({ eligible: false, configured: true });
+    }
+  });
+
+  it("reports a throttled or failing Horizon as an error, not as an ineligible wallet", async () => {
+    process.env.VEILPASS_ASSET_TYPE = "native";
+    process.env.VEILPASS_MIN_BALANCE = "1";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 429 })));
+    await expect(checkWalletEligibility("GADDRESS")).rejects.toThrow("Horizon answered 429");
+  });
+
+  it("treats a missing account as configured but ineligible", async () => {
     process.env.VEILPASS_ASSET_CODE = "PASS";
     process.env.VEILPASS_ASSET_ISSUER = "GISSUER";
     process.env.VEILPASS_ASSET_TYPE = "credit";
@@ -113,7 +130,7 @@ describe("checkWalletEligibility", () => {
     process.env.VEILPASS_ASSET_ISSUER = "GISSUER";
     process.env.VEILPASS_ASSET_TYPE = "credit";
     delete process.env.VEILPASS_MIN_BALANCE;
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "credit_alphanum4", asset_code: "PASS", asset_issuer: "GISSUER", balance: "1" }] }), { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "credit_alphanum4", asset_code: "PASS", asset_issuer: "GISSUER", balance: "1" }], signers: [{ key: "GADDRESS", weight: 1 }] }), { status: 200 })));
     await expect(checkWalletEligibility("GADDRESS")).resolves.toMatchObject({ eligible: true, configured: true });
   });
 
@@ -122,7 +139,7 @@ describe("checkWalletEligibility", () => {
     delete process.env.VEILPASS_ASSET_CODE;
     delete process.env.VEILPASS_ASSET_ISSUER;
     process.env.VEILPASS_MIN_BALANCE = "1";
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "native", balance: "1.5" }] }), { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [{ asset_type: "native", balance: "1.5" }], signers: [{ key: "GADDRESS", weight: 1 }] }), { status: 200 })));
 
     await expect(checkWalletEligibility("GADDRESS")).resolves.toEqual({ eligible: true, configured: true, hasTrustline: true });
     expect(configuredAssetRule()).toEqual({ type: "native", code: "XLM", minimum: 1 });

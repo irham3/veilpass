@@ -14,13 +14,16 @@ function liveGate(gateId: string) {
   return { contractId, gateId, sourceAccount, rpcUrl, networkPassphrase };
 }
 
-/** Blocks one credential by removing it from the gate's tree and publishing the new root. Cannot be undone. */
+/** Blocks one credential by removing it from the gate's tree and publishing the new root. The credential
+ * cannot be restored, but a wallet that is still eligible can enroll again and get a new one. */
 export async function revokeCredential(gateId: string, revocationHash: string): Promise<CredentialRevokeResult> {
-  const state = await readGateState(liveGate(gateId));
+  const gate = liveGate(gateId);
+  const state = await readGateState(gate);
   return credentialTreeStore.revoke({
     gateId,
     revocationHash,
     contractRoot: Buffer.from(state.credential_root).toString("hex"),
+    readGateRoot: async () => Buffer.from((await readGateState(gate)).credential_root).toString("hex"),
     publishRoot: (newRoot, currentRoot) => publishCredentialRoot({ gateId, expectedEpoch: state.epoch, currentRoot, newRoot }),
   });
 }
