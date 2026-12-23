@@ -2,6 +2,7 @@
 
 import { Noir } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec/bb.js";
+import { del, get, set } from "idb-keyval";
 
 import type { StoredCredential } from "../../credential/src/schema";
 import {
@@ -13,6 +14,7 @@ import {
   hashTextToFieldHex,
   u64ToFieldHex,
 } from "../../shared/src/field";
+import { SRS_POINTS } from "./srs";
 import { proofResultSchema, type ChallengeResponse, type ProofResult, type PublicInputs } from "../../shared/src/contracts";
 
 type CompiledCircuit = { bytecode: string };
@@ -36,6 +38,43 @@ async function loadCircuit(): Promise<CompiledCircuit> {
       return response.json() as Promise<CompiledCircuit>;
     });
   return circuitPromise;
+}
+
+/**
+ * bb.js keeps its setup data in this browser under "g1Data", 64 bytes per point. It refuses a stored copy larger
+ * than the size it is asked for, and earlier VeilPass releases stored a larger one. A shorter prefix is the same data.
+ * A copy that can't be read would stop every login, so it goes and bb.js downloads it again.
+ */
+async function repairStoredSetupData(): Promise<void> {
+  const stored = await get<Uint8Array>("g1Data");
+  if (stored && stored.length > SRS_POINTS * 64) await set("g1Data", stored.slice(0, SRS_POINTS * 64));
+}
+
+async function newEngine(): Promise<Barretenberg> {
+  // Without any storage the delete fails too, and bb.js reports the problem itself.
+  await repairStoredSetupData().catch(() => del("g1Data")).catch(() => undefined);
+  return Barretenberg.new({ srsSize: SRS_POINTS });
+}
+
+let warmEngine: Promise<Barretenberg> | undefined;
+
+/**
+ * Loads the circuit and the proving engine before they are needed. The first load in a browser downloads the
+ * engine's public setup data, which takes far longer than the proof. A failure here is dropped, because
+ * proveMembership then loads them itself and reports the problem.
+ */
+export function warmProver(): void {
+  loadCircuit().catch(() => { circuitPromise = undefined; });
+  if (warmEngine) return;
+  warmEngine = newEngine();
+  warmEngine.catch(() => { warmEngine = undefined; });
+}
+
+/** Hands over the warm engine once, because each proof destroys the engine it used. */
+function takeEngine(): Promise<Barretenberg> {
+  const engine = warmEngine ?? newEngine();
+  warmEngine = undefined;
+  return engine;
 }
 
 function fieldBytes(value: string): Uint8Array {
@@ -117,7 +156,7 @@ export async function proveMembership({ challenge, credential, onStatus, _api }:
 
   onStatus?.("Initializing the local proving engine");
   const ownedApi = !_api;
-  const api = _api ?? await Barretenberg.new();
+  const api = _api ?? await takeEngine();
   try {
     const privateAppId = await privateAppIdFor(api, credential.subjectSecret, gateIdHash, originHash);
     const loginNullifier = await loginNullifierFor(api, credential.subjectSecret, challengeHash, originHash);

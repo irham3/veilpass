@@ -3,13 +3,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { push, loadCredential, saveCredential, proveMembership, challengeParse, proofParse } = vi.hoisted(() => ({
-  push: vi.fn(), loadCredential: vi.fn(), saveCredential: vi.fn(), proveMembership: vi.fn(),
+const { push, loadCredential, saveCredential, proveMembership, warmProver, challengeParse, proofParse } = vi.hoisted(() => ({
+  push: vi.fn(), loadCredential: vi.fn(), saveCredential: vi.fn(), proveMembership: vi.fn(), warmProver: vi.fn(),
   challengeParse: vi.fn((data: unknown) => ({ success: true, data })), proofParse: vi.fn((data: unknown) => ({ success: true, data })),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential }));
-vi.mock("@/packages/proof/src/noir", () => ({ proveMembership }));
+vi.mock("@/packages/proof/src/noir", () => ({ proveMembership, warmProver }));
 vi.mock("@/packages/shared/src/contracts", () => ({
   challengeResponseSchema: { safeParse: challengeParse },
   proofResultSchema: { safeParse: proofParse },
@@ -124,6 +124,8 @@ describe("hosted login recovery action", () => {
     expect(proveMembership).toHaveBeenCalledWith(expect.objectContaining({ credential: expect.objectContaining(witnessA) }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("status")).toHaveTextContent("Proof sent");
+    expect(warmProver).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Finishing" })).toBeDisabled();
   });
 
   it("proves again once when the gate root moves while proving", async () => {

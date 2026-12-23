@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@noir-lang/noir_js", () => ({ Noir: mocks.Noir }));
+const storage = vi.hoisted(() => ({ del: vi.fn(), get: vi.fn(), set: vi.fn() }));
+vi.mock("idb-keyval", () => storage);
 vi.mock("@aztec/bb.js", () => ({ Barretenberg: { new: mocks.bbNew }, UltraHonkBackend: mocks.UltraHonkBackend }));
 
 import { canonicalFieldHex, u64ToFieldHex } from "../../shared/src/field";
@@ -70,6 +72,8 @@ async function loadPipeline() {
 
 beforeEach(() => {
   vi.resetModules();
+  storage.get.mockReset().mockResolvedValue(undefined);
+  storage.set.mockReset().mockResolvedValue(undefined);
   mocks.api.destroy.mockReset().mockResolvedValue(undefined);
   mocks.api.poseidon2Hash.mockReset().mockImplementation(async ({ inputs }: { inputs: Uint8Array[] }) => ({ hash: new Uint8Array(32).fill((inputs[0][31] | 0x10) & 0x1f) }));
   mocks.noir.init.mockReset().mockResolvedValue(undefined);
@@ -189,6 +193,42 @@ describe("browser Noir proving pipeline", () => {
     await expect(proveMembership({ challenge, credential })).rejects.toThrow("public inputs did not match");
     expect(mocks.bbNew).toHaveBeenCalledOnce();
     expect(mocks.api.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("uses a warm engine for one proof and loads a new one for the next", async () => {
+    const { proveMembership, warmProver } = await loadPipeline();
+    warmProver();
+    warmProver();
+    await vi.waitFor(() => expect(mocks.bbNew).toHaveBeenCalledOnce());
+    await proveMembership({ challenge, credential });
+    expect(mocks.bbNew).toHaveBeenCalledOnce();
+    await proveMembership({ challenge, credential });
+    expect(mocks.bbNew).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([[2 ** 19 * 64, 2 ** 17 * 64], [2 ** 17 * 64, null]])("keeps %i stored setup bytes usable", async (stored, trimmedTo) => {
+    storage.get.mockResolvedValue(new Uint8Array(stored));
+    const { proveMembership } = await loadPipeline();
+    await proveMembership({ challenge, credential });
+    expect(storage.set.mock.calls.map(([key, data]) => [key, data.length])).toEqual(trimmedTo ? [["g1Data", trimmedTo]] : []);
+    expect(mocks.bbNew).toHaveBeenCalledWith({ srsSize: 2 ** 17 });
+  });
+
+  it.each([["is damaged", false], ["cannot be used at all", true]])("still starts the engine when storage %s", async (_, blocked) => {
+    storage.get.mockRejectedValue(new Error("unreadable"));
+    storage.del.mockReset().mockImplementation(async () => { if (blocked) throw new Error("blocked"); });
+    const { proveMembership } = await loadPipeline();
+    await expect(proveMembership({ challenge, credential })).resolves.toMatchObject({ challengeId: "challenge-unit" });
+    expect(storage.del).toHaveBeenCalledWith("g1Data");
+  });
+
+  it("loads everything again after warming up failed", async () => {
+    mocks.bbNew.mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    const { proveMembership, warmProver } = await loadPipeline();
+    warmProver();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(proveMembership({ challenge, credential })).resolves.toMatchObject({ challengeId: "challenge-unit" });
   });
 
   it("destroys its backend after proof-generation failures and creates a commitment with fresh browser secrets", async () => {
