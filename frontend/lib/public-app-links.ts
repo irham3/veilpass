@@ -1,3 +1,5 @@
+import { stellarNetwork } from "./stellar/network";
+
 /**
  * Browser-safe entry points for the deployed VeilPass experience.
  *
@@ -32,7 +34,8 @@ export const peerNetworkLinks = {
 
 export const enrollmentUrl = `${publicAppLinks.login}/dashboard/enroll`;
 
-export const demoGuideUrl = `${publicAppLinks.home}/demo`;
+/** The shared guide lives on the Testnet home, so a Mainnet deployment asks it for the Mainnet steps. */
+export const demoGuideUrl = `${publicAppLinks.home}/demo${stellarNetwork.isMainnet ? "?network=mainnet" : ""}`;
 
 /** Hostnames that serve each demo app: the local development name, then the configured deployment. */
 export const demoHostnames = {

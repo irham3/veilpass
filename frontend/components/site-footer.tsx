@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { peerNetworkLabel } from "@/components/network-badge";
 import { Mark } from "@/components/ticket/paper";
-import { demoGuideUrl, enrollmentUrl, feedbackFormUrl, githubRepoUrl, publicAppLinks } from "@/lib/public-app-links";
+import { demoGuideUrl, enrollmentUrl, feedbackFormUrl, githubRepoUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const newTab = <span className="sr-only"> (opens in a new tab)</span>;
@@ -19,6 +20,7 @@ export function SiteFooter() {
       <nav aria-label="Product">
         <a href={demoGuideUrl}>Demo</a>
         <a href={enrollmentUrl}>Enroll</a>
+        {peerNetworkLinks.login ? <a href={`${peerNetworkLinks.login}/dashboard/enroll`}>Enroll on {peerNetworkLabel}</a> : null}
         <a href={`${publicAppLinks.login}/dashboard`}>Gate registry</a>
       </nav>
       <nav aria-label="Demo sites">

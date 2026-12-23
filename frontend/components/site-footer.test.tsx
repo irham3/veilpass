@@ -16,6 +16,15 @@ describe("SiteFooter", () => {
     expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", githubRepoUrl);
   });
 
+  it("links to enrollment on the other network when there is one", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_VEILPASS_PEER_LOGIN_ORIGIN", "https://login-mainnet.test");
+    const { SiteFooter: Reloaded } = await import("./site-footer");
+    render(<Reloaded />);
+    expect(screen.getByRole("link", { name: "Enroll on Mainnet" })).toHaveAttribute("href", "https://login-mainnet.test/dashboard/enroll");
+    vi.unstubAllEnvs();
+  });
+
   it.each(["/login", "/host/app-a"])("stays out of %s", (path) => {
     usePathname.mockReturnValueOnce(path);
     const { container } = render(<SiteFooter />);

@@ -8,6 +8,7 @@ import { printFontsReady } from "@/components/ticket/print";
 import type { Pile, PileState } from "@/components/ticket/pile";
 import { APP_NAMES, APP_SAMPLES, SAMPLE_WALLET, type AppKey } from "@/components/ticket/sample";
 import { Ticket } from "@/components/ticket/ticket";
+import { mainnetDemoPath } from "@/lib/demo/networks";
 
 const KEYS: AppKey[] = ["a", "b", "c"];
 
@@ -46,6 +47,7 @@ export function Hero() {
           <p className="pitch">Your Stellar app learns that a wallet qualifies. It never gets the address.</p>
           <CopyCommand text="npm install @veilpass/sdk" />
           <p className="say-demo"><Link className="link" href="/demo">Try the live demo</Link></p>
+          {mainnetDemoPath ? <p className="say-main"><Link className="link" href={mainnetDemoPath}><span><span className="wide">Live on</span> Mainnet beta</span></Link></p> : null}
           <p className="fine">VeilPass itself sees the address at enrollment</p>
         </div>
         <div className="slot" ref={slot}><Ticket key={active} app={active} torn={torn} /></div>
