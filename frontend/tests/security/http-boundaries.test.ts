@@ -12,6 +12,8 @@ describe("security boundaries", () => {
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("base-uri 'self'");
     expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("upgrade-insecure-requests");
+    expect(createContentSecurityPolicy("known-nonce", true)).not.toContain("upgrade-insecure-requests");
     expect(policy).not.toContain("'unsafe-inline'");
     expect(policy).not.toContain("'unsafe-eval'");
   });
@@ -39,6 +41,15 @@ describe("security boundaries", () => {
       body: JSON.stringify({ value: "x".repeat(128) }),
     });
     await expect(readJsonLimited(dishonest, 32)).rejects.toThrow("Request body too large");
+
+    // No declared length: reading must stop at the limit instead of buffering the whole stream.
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(controller) { sent += 1; controller.enqueue(new Uint8Array(16)); }, cancel() { throw new Error("already closed"); } });
+    const request = new Request("https://app.example/api", { method: "POST" });
+    Object.defineProperty(request, "body", { value: endless });
+    await expect(readJsonLimited(request, 32)).rejects.toThrow("Request body too large");
+    expect(sent).toBeLessThan(6);
+    await expect(readJsonLimited(new Request("https://app.example/api", { method: "POST" }), 32)).rejects.toBeInstanceOf(SyntaxError);
   });
 
   it("rejects malformed JSON and returns minimized public errors", async () => {
