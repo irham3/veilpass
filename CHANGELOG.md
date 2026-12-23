@@ -4,6 +4,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-24
+
+In the npm packages, only `@veilpass/sdk` changes: the login window opens centered, closes as soon as the proof arrives, and `login()` accepts `onVerifying`. `@veilpass/shared` and `@veilpass/server` have the same code as 0.4.3. The rest of this release covers the hosted app.
+
 ### Changed
 
 - The SDK closes the login window as soon as it has the proof, instead of leaving it open while the host server checks it. `login()` takes an optional `onVerifying` callback for that time.
