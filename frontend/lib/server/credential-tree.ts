@@ -69,6 +69,8 @@ export type CredentialRevokeInput = {
   revocationHash: string;
   /** The root the contract holds now. */
   contractRoot: string;
+  /** Reads that root again once the gate lock is held. */
+  readGateRoot?: () => Promise<string>;
   publishRoot: (newRoot: string, currentRoot: string) => Promise<void>;
 };
 export type CredentialRevokeResult = "revoked" | "already_revoked" | "not_found";
@@ -297,11 +299,22 @@ export class InMemoryCredentialTreeStore implements CredentialTreeStoreLike {
 
 export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
   private readonly sql: ReturnType<typeof postgres>;
+  /** Holds the gate lock for enrollments and revocations, so a queue of them never uses up the connections logins read with. */
+  private readonly publishing: ReturnType<typeof postgres>;
+  private readonly settling: ReturnType<typeof postgres>;
 
   /** One in-flight reconcile per gate in this process, so a burst of logins shares one lock attempt. */
   private readonly reconciling = new Map<string, { chainRoot: string; outcome: Promise<ReconcileOutcome> }>();
 
-  constructor(url: string) { this.sql = postgres(url, { max: 6, idle_timeout: 20, prepare: false }); }
+  /**
+   * The gate lock belongs to one database session. A transaction pooler such as Neon's hands every query to any
+   * session, so the lock could be taken on one and released on another. Pass the direct address as `lockUrl`.
+   */
+  constructor(url: string, lockUrl = url) {
+    this.sql = postgres(url, { max: 6, idle_timeout: 20, prepare: false });
+    this.publishing = postgres(lockUrl, { max: 3, idle_timeout: 20, prepare: false });
+    this.settling = postgres(lockUrl, { max: 2, idle_timeout: 20, prepare: false });
+  }
 
   async issue(input: CredentialTreeIssueInput): Promise<MerkleWitness> {
     // Root publication can take several seconds on Soroban. Keep a session
@@ -316,7 +329,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
     let connection: Awaited<ReturnType<typeof this.sql.reserve>> | undefined;
     let locked = false;
     try {
-      connection = await this.sql.reserve();
+      connection = await this.publishing.reserve();
       stage = "acquire_gate_lock";
       await connection.unsafe("select pg_advisory_lock(hashtext($1))", [input.gateId]);
       locked = true;
@@ -420,7 +433,7 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
   }
 
   private async tryReconcile(gateId: string, chainRoot: string): Promise<ReconcileOutcome> {
-    const connection = await this.sql.reserve();
+    const connection = await this.settling.reserve();
     let locked = false;
     try {
       const [attempt] = await connection.unsafe<Array<{ locked: boolean }>>("select pg_try_advisory_lock(hashtext($1)) as locked", [gateId]);
@@ -434,15 +447,19 @@ export class PostgresCredentialTreeStore implements CredentialTreeStoreLike {
   }
 
   async revoke(input: CredentialRevokeInput): Promise<CredentialRevokeResult> {
-    const connection = await this.sql.reserve();
+    const connection = await this.publishing.reserve();
     let locked = false;
     try {
       await connection.unsafe("select pg_advisory_lock(hashtext($1))", [input.gateId]);
       locked = true;
+      const contractRoot = canonicalFieldHex(input.readGateRoot ? await input.readGateRoot() : input.contractRoot);
+      // Settle an interrupted enrollment first. A third root would match neither side of it and block every later enrollment.
+      const { outcome, hadPending, nodes } = await reconcileLocked(connection, input.gateId, contractRoot);
+      if (outcome === "waiting") throw new Error("An earlier root publication has not resolved yet. Try again in a few minutes.");
+      if (outcome === "diverged" && hadPending) throw new Error("The contract root matches neither side of the pending issuance");
       const [record] = await connection.unsafe<Array<{ leaf_index: number }>>("select leaf_index from veilpass.credential_merkle_credentials where gate_id = $1 and revocation_hash = $2", [input.gateId, canonicalFieldHex(input.revocationHash)]);
       if (!record) return "not_found";
-      const nodes = await loadNodes(connection, input.gateId);
-      if (!await publishZeroedLeaf(nodes, record.leaf_index, input)) return "already_revoked";
+      if (!await publishZeroedLeaf(nodes, record.leaf_index, { ...input, contractRoot })) return "already_revoked";
       await this.sql.begin(async (tx) => saveLeafPath(tx, input.gateId, nodes, record.leaf_index));
       return "revoked";
     } finally {
@@ -587,4 +604,4 @@ export const durableCredentialTreeStoreConfigured = Boolean(process.env.DATABASE
 declare global { var veilPassCredentialTreeStore: InMemoryCredentialTreeStore | undefined; }
 const memoryStore = globalThis.veilPassCredentialTreeStore ?? new InMemoryCredentialTreeStore();
 if (process.env.NODE_ENV !== "production") globalThis.veilPassCredentialTreeStore = memoryStore;
-export const credentialTreeStore: CredentialTreeStoreLike = process.env.DATABASE_URL ? new PostgresCredentialTreeStore(process.env.DATABASE_URL) : memoryStore;
+export const credentialTreeStore: CredentialTreeStoreLike = process.env.DATABASE_URL ? new PostgresCredentialTreeStore(process.env.DATABASE_URL, process.env.DATABASE_URL_UNPOOLED || undefined) : memoryStore;

@@ -242,6 +242,20 @@ describe("PostgreSQL credential Merkle tree", () => {
     expect(sql.connection.release).toHaveBeenCalledTimes(2);
   });
 
+  it("settles an interrupted enrollment before it publishes a revocation", async () => {
+    const root = `${"00".repeat(31)}03`;
+    const pending = { base_root: root, new_root: `${"00".repeat(31)}04`, rollback_sent: false, past_grace: false };
+    const top = { level: CREDENTIAL_TREE_DEPTH, node_index: 0, node_value: root };
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = new PostgresCredentialTreeStore("postgresql://pooled.invalid/db", "postgresql://direct.invalid/db");
+    const publishRoot = vi.fn(async () => undefined);
+    const input = { gateId: "premium-holder", revocationHash: `${"00".repeat(31)}07`, contractRoot: "00".repeat(32), readGateRoot: async () => root, publishRoot };
+    database([["from veilpass.credential_tree_pending", [pending]], ["credential_tree_nodes", [top]], ["select leaf_index", [{ leaf_index: 0 }]]]);
+    await expect(store.revoke(input)).rejects.toThrow("not resolved yet");
+    await expect(store.revoke({ ...input, readGateRoot: async () => `${"00".repeat(31)}05` })).rejects.toThrow("neither side");
+    expect(publishRoot).not.toHaveBeenCalled();
+  });
+
   it("reports unknown and already revoked credentials without publishing", async () => {
     const store = new PostgresCredentialTreeStore("postgresql://test.invalid/db");
     const publishRoot = vi.fn(async () => undefined);

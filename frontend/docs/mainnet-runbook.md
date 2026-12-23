@@ -218,4 +218,4 @@ Do not call the contract's `revoke` function. It still succeeds and emits an eve
 npm run credential:revoke -- --gate premium-holder --hash <revocation hash>
 ```
 
-The command loads no `.env` file. Set `DATABASE_URL`, `VEILPASS_GATE_OWNER_SECRET` and the public contract variables in the shell first. It cannot be undone.
+The command loads no `.env` file. Set `DATABASE_URL`, `VEILPASS_GATE_OWNER_SECRET` and the public contract variables in the shell first. It cannot be undone. It blocks the credential, not the wallet: a holder who still meets the balance rule can enroll again and get a new one.
