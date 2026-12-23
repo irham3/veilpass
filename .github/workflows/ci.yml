@@ -46,6 +46,8 @@ jobs:
           "$HOME/.bb/bbup" --version 5.0.0-nightly.20260522 --no-modify-path
       - name: Prove and verify Noir membership fixture
         run: npm run proof:check
+      - name: Check the published circuit and key were built from the source
+        run: npm run proof:source
       - name: Check proof artifact hashes against the manifest
         run: npm run proof:manifest
       - name: Prove and verify with the published circuit and key
