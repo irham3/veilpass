@@ -69,6 +69,8 @@ describe("demo host app", () => {
     act(() => { fireEvent.click(button); fireEvent.click(button); });
     expect(login).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent("Finish in the VeilPass window");
+    act(() => login.mock.calls[0][0].onVerifying());
+    expect(screen.getByRole("status")).toHaveTextContent("App A is checking your proof");
     await act(async () => finishLogin({ privateAppId: "vp_new_login" }));
     expect(screen.getByTestId("private-id")).toHaveTextContent("vp_new_login");
   });

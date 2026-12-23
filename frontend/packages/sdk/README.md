@@ -72,7 +72,7 @@ loginButton.addEventListener("click", async () => {
 });
 ```
 
-The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `600_000` ms, because a first-time visitor enrolls inside the same window. `timeoutMs` must be a whole number from 1 to 2147483647. Once the proof is sent, the response from `/api/verify` decides the result: closing the window or reaching the timeout no longer rejects the login.
+The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeoutMs?, onVerifying? })` returns a promise of `VerifiedLogin` or throws `VeilPassError`. The default timeout is `600_000` ms, because a first-time visitor enrolls inside the same window. `timeoutMs` must be a whole number from 1 to 2147483647. Once the proof arrives, the SDK closes the login window, calls `onVerifying`, and waits for `/api/verify`. That response decides the result, and the timeout no longer applies. Use `onVerifying` to show that your page is still working.
 
 ### Stellar network
 

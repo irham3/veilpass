@@ -4,6 +4,12 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Changed
+
+- The SDK closes the login window as soon as it has the proof, instead of leaving it open while the host server checks it. `login()` takes an optional `onVerifying` callback for that time.
+- The login window opens centered over the page that starts the login.
+- The first login in a browser is faster. The proving engine downloads about 8 MB of setup data instead of about 20 MB, and it loads when enrollment finishes and when the login window opens, not after Continue is pressed.
+
 ### Added
 
 - The demo guide has a Testnet or Mainnet beta choice, and its three buttons follow it. The landing page and the footer link to Mainnet. Before, only the enrollment, registry and demo app pages did.
