@@ -13,6 +13,9 @@ jobs:
   release:
     name: Pack and publish release artifacts
     runs-on: ubuntu-latest
+    # The release gate. It only holds once this environment requires a reviewer on GitHub and npm's trusted publisher
+    # names it, because a tagged commit can change anything in this file.
+    environment: npm-release
     defaults:
       run:
         working-directory: frontend
@@ -22,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Anyone who can push a tag could otherwise publish code that never went through a pull request.
+      # Catches a tag placed on the wrong commit. It does not stop someone who edits this file and tags that commit.
       - name: Refuse a tag that is not on master
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
 

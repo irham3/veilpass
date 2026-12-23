@@ -38,7 +38,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - Request bodies are counted while they are read, and old login challenges, nullifiers and sessions are deleted.
 - A Horizon outage or rate limit answers `SERVICE_UNAVAILABLE` instead of saying the wallet is not eligible.
 - The host starter refuses to be framed, and a session stops working when `GATE_ID` changes.
-- CI checks that the published circuit and verification key were built from `main.nr`. Release tags must be on `master`, and the publish job runs no dependency install scripts.
+- CI checks that the published circuit and verification key were built from `main.nr`. The release workflow stops when a tag is not on `master`, runs in the `npm-release` environment, and runs no dependency install scripts.
 - `axios` moves to 1.21.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)).
 
 ## [0.4.2] - 2026-12-15
