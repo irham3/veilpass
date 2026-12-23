@@ -22,5 +22,5 @@
   "devDependencies": {
     "esbuild": "^0.25.0"
   },
-  "overrides": { "axios": "1.21.0" }
+  "overrides": { "axios": "1.23.0" }
 }

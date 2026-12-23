@@ -50,7 +50,7 @@
     "@gsap/react": "^2.1.2",
     "@noir-lang/noir_js": "1.0.0-beta.22",
     "@phosphor-icons/react": "^2.1.10",
-    "@stellar/stellar-sdk": "^16.2.0",
+    "@stellar/stellar-sdk": "^16.4.1",
     "@stellar/varial-sdk": "7.0.0",
     "@types/three": "0.187.0",
     "@veilpass/sdk": "file:packages/sdk",
@@ -105,7 +105,7 @@
     "nanoid": "3.3.18",
     "postcss": "8.5.25",
     "sharp": "0.35.5",
-    "axios": "1.21.0",
+    "axios": "1.23.0",
     "semver@^6": "6.3.2",
     "semver@^7": "7.8.6"
   }
