@@ -27,7 +27,12 @@ describe("canonical field helpers", () => {
   it("rejects malformed, oversized, and incorrectly sized values", () => {
     expect(() => canonicalFieldHex("0x")).toThrow(/field element/i);
     expect(() => canonicalFieldHex("g1")).toThrow(/field element/i);
-    expect(() => canonicalFieldHex(BN254_SCALAR_MODULUS_HEX)).toThrow(/modulus/i);
+    // The circuit reduces modulo r, so r itself would be a second encoding of zero.
+    const r = BigInt("21888242871839275222246405745257275088548364400416034343698204186575808495617");
+    const largest = (r - BigInt(1)).toString(16);
+    expect(BigInt(`0x${BN254_SCALAR_MODULUS_HEX}`)).toBe(r);
+    expect(canonicalFieldHex(largest)).toBe(largest);
+    expect(() => canonicalFieldHex(r.toString(16))).toThrow(/modulus/i);
     expect(() => fieldHexFromBytes(new Uint8Array(31))).toThrow(/32 bytes/i);
     expect(() => fieldHexFromDigest(new Uint8Array(31))).toThrow(/digest/i);
     expect(() => randomFieldHex(new Uint8Array(31))).toThrow(/32 random bytes/i);

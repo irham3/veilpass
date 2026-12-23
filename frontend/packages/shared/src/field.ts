@@ -4,7 +4,7 @@
  * Keeping this module free of Node APIs lets the hosted login use exactly the
  * same encoding as the verifier.
  */
-export const BN254_SCALAR_MODULUS_HEX = "30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47";
+export const BN254_SCALAR_MODULUS_HEX = "30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001";
 const FIELD_HEX_LENGTH = 64;
 
 export function canonicalFieldHex(value: string): string {
