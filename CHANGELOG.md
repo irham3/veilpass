@@ -4,6 +4,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-23
+
+The npm packages carry one code change from 0.4.2: `@veilpass/shared` checks field elements against the BN254 scalar modulus. `@veilpass/sdk` and `@veilpass/server` now require that version. The rest of this release covers the hosted app.
+
 ### Added
 
 - A public Mainnet beta gate: contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`, gate `premium-holder` (at least 1 XLM), login origin `https://login-mainnet.veilpass.dev`, with App A and App B at `app-a-mainnet` and `app-b-mainnet`. The networks page, quickstart, README and host starter list these values. It has not had a formal security audit.
@@ -39,6 +43,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - A Horizon outage or rate limit answers `SERVICE_UNAVAILABLE` instead of saying the wallet is not eligible.
 - The host starter refuses to be framed, and a session stops working when `GATE_ID` changes.
 - CI checks that the published circuit and verification key were built from `main.nr`. The release workflow stops when a tag is not on `master`, runs in the `npm-release` environment, and runs no dependency install scripts.
+- CI and release actions are pinned to exact commits, and CI checks the hashes of the Noir and Barretenberg downloads.
 - `axios` moves to 1.21.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)).
 
 ## [0.4.2] - 2026-12-15
