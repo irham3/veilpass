@@ -16,7 +16,7 @@ import { stellarNetwork } from "@/lib/stellar/network";
 import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { assertCredentialStorageWritable, loadCredential, requestPersistentStorage, saveCredential } from "@/packages/credential/src/store";
-import { createCredentialSecrets } from "@/packages/proof/src/noir";
+import { createCredentialSecrets, warmProver } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
 export const VARIAL_INSTALL_URL = "https://varialwallet.com/";
@@ -239,6 +239,8 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
     setPhase("saving");
     setStatus("Credential issued. Saving it only in this browser.");
     await saveCredential({ ...issued.data, subjectSecret, credentialSalt, walletTag: walletTagFor(address), storedAt: new Date().toISOString() });
+    // A login usually follows, and its first proof in this browser would otherwise wait for a long download.
+    warmProver();
     setComplete(true);
     setPhase("complete");
     if (returnTo) {

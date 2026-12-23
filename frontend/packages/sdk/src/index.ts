@@ -59,23 +59,33 @@ function serviceError(error: unknown, fallback: string): VeilPassError {
   return new VeilPassError("SERVICE_UNAVAILABLE", error instanceof Error ? error.message : fallback, { cause: error });
 }
 
+/** Centers the login window over the page that opens it, on whichever screen that page is. */
+function centeredWindowFeatures(): string {
+  const width = 520;
+  const height = 720;
+  const left = Math.round(window.screenX + (window.outerWidth - width) / 2);
+  const top = Math.round(window.screenY + (window.outerHeight - height) / 2);
+  return `popup,width=${width},height=${height},left=${left},top=${top}`;
+}
+
 export class VeilPass {
   private readonly loginOrigin: string;
   private loginInFlight = false;
   constructor({ loginOrigin }: { loginOrigin: string }) { this.loginOrigin = requireOrigin(loginOrigin, "loginOrigin"); }
 
-  async login({ gateId, timeoutMs = DEFAULT_TIMEOUT_MS }: { gateId: string; timeoutMs?: number }): Promise<VerifiedLogin> {
+  /** `onVerifying` runs once the login window has closed with a proof and your server is checking it. */
+  async login({ gateId, timeoutMs = DEFAULT_TIMEOUT_MS, onVerifying }: { gateId: string; timeoutMs?: number; onVerifying?: () => void }): Promise<VerifiedLogin> {
     requireTimeout(timeoutMs);
     const hostOrigin = requireOrigin(window.location.origin, "This page's origin");
     // Every login shares one window name, so a second call would steal the first popup and its state.
     if (this.loginInFlight) throw new VeilPassError("LOGIN_IN_PROGRESS", "A VeilPass login window is already open. Finish or close it before starting another login.");
     this.loginInFlight = true;
-    try { return await this.openLogin({ gateId, timeoutMs, hostOrigin }); }
+    try { return await this.openLogin({ gateId, timeoutMs, hostOrigin, onVerifying }); }
     finally { this.loginInFlight = false; }
   }
 
   // Not async on purpose: window.open must run in the same tick as the click that called login().
-  private openLogin({ gateId, timeoutMs, hostOrigin }: { gateId: string; timeoutMs: number; hostOrigin: string }): Promise<VerifiedLogin> {
+  private openLogin({ gateId, timeoutMs, hostOrigin, onVerifying }: { gateId: string; timeoutMs: number; hostOrigin: string; onVerifying?: () => void }): Promise<VerifiedLogin> {
     const createChallenge = async () => {
       const response = await fetch("/api/challenges", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gateId }) });
       return readHostReply(response, "/api/challenges", (body) => challengeResponseSchema.parse(body));
@@ -85,7 +95,7 @@ export class VeilPass {
     url.searchParams.set("gateId", gateId);
     url.searchParams.set("state", state);
     url.searchParams.set("hostOrigin", hostOrigin);
-    const popup = window.open(url, "veilpass-login", "popup,width=520,height=720");
+    const popup = window.open(url, "veilpass-login", centeredWindowFeatures());
     if (!popup) throw new VeilPassError("POPUP_BLOCKED", "Allow the VeilPass login window and try again.");
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -127,13 +137,16 @@ export class VeilPass {
         // The host server consumes the challenge and creates the session while /api/verify runs, so from here
         // the verify reply decides the outcome. A closed window or the timeout must no longer reject the login.
         stopTimers();
+        // The window has nothing left to do, so it does not stay open while the host server checks the proof.
+        popup.close();
         void fetch("/api/verify", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result) })
           .then((response) => readHostReply(response, "/api/verify", (body) => verifiedLoginSchema.parse(body)))
-          .then((verified) => { cleanup(); popup.close(); resolve(verified); })
+          .then((verified) => { cleanup(); resolve(verified); })
           .catch((error: unknown) => {
             console.error("[VeilPass SDK] /api/verify failed:", error);
-            cleanup(); popup.close(); reject(serviceError(error, "Verification unavailable"));
+            cleanup(); reject(serviceError(error, "Verification unavailable"));
           });
+        onVerifying?.();
       };
       const timeout = window.setTimeout(() => { cleanup(); popup.close(); reject(new VeilPassError("TIMEOUT", "VeilPass login timed out.")); }, timeoutMs);
       const closedPoll = window.setInterval(() => {

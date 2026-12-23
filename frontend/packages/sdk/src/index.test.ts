@@ -304,13 +304,13 @@ describe("VeilPass browser login", () => {
   });
 });
 
-function startLogin(fetchMock: ReturnType<typeof vi.fn>, timeoutMs = 5_000) {
+function startLogin(fetchMock: ReturnType<typeof vi.fn>, timeoutMs = 5_000, onVerifying?: () => void) {
   const popup = { postMessage: vi.fn(), close: vi.fn(), closed: false } as unknown as Window;
   let openedUrl = "";
   vi.spyOn(window, "open").mockImplementation((url) => { openedUrl = String(url); return popup; });
   vi.stubGlobal("fetch", fetchMock);
   const client = new VeilPass({ loginOrigin: "https://login.example" });
-  const promise = client.login({ gateId: "premium-holder", timeoutMs });
+  const promise = client.login({ gateId: "premium-holder", timeoutMs, onVerifying });
   const outcome = promise.then((value) => value, (error: unknown) => error);
   const state = new URL(openedUrl).searchParams.get("state");
   const send = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { origin: "https://login.example", source: popup, data }));
@@ -333,6 +333,31 @@ describe("VeilPass login failure handling", () => {
     resolveVerification(new Response(JSON.stringify(verified), { status: 200 }));
     await vi.advanceTimersByTimeAsync(0);
     expect(await login.outcome).toEqual(verified);
+  });
+
+  it("closes the window as soon as the proof arrives and says that verification started", async () => {
+    let resolveVerification!: (response: Response) => void;
+    const onVerifying = vi.fn();
+    const login = startLogin(vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(challenge), { status: 201 }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveVerification = resolve; })), 5_000, onVerifying);
+    login.ready();
+    await vi.waitFor(() => expect(login.popup.postMessage).toHaveBeenCalled());
+    expect(onVerifying).not.toHaveBeenCalled();
+    login.sendProof();
+    expect(login.popup.close).toHaveBeenCalledOnce();
+    expect(onVerifying).toHaveBeenCalledOnce();
+    resolveVerification(new Response(JSON.stringify(verified), { status: 200 }));
+    expect(await login.outcome).toEqual(verified);
+  });
+
+  it("centers the login window over the page that opens it", async () => {
+    vi.stubGlobal("screenX", -1400);
+    vi.stubGlobal("screenY", 40);
+    vi.stubGlobal("outerWidth", 1320);
+    vi.stubGlobal("outerHeight", 900);
+    startLogin(vi.fn());
+    expect(window.open).toHaveBeenCalledWith(expect.any(URL), "veilpass-login", "popup,width=520,height=720,left=-1000,top=130");
   });
 
   it("keeps the documented error code when /api/challenges rejects the request", async () => {

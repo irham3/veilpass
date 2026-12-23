@@ -55,6 +55,7 @@ const subscribeToNothing = () => () => {};
 export function HostDemo({ app }: { app: DemoAppId }) {
   const { key, label, title, intro, url, other, peer, tone, button } = apps[app];
   const [view, setView] = useState<View>("checking");
+  const [verifying, setVerifying] = useState(false);
   const [privateId, setPrivateId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -81,8 +82,9 @@ export function HostDemo({ app }: { app: DemoAppId }) {
     busyRef.current = true;
     setProblem(null);
     setView("signing-in");
+    setVerifying(false);
     try {
-      const result = await new VeilPass({ loginOrigin: publicAppLinks.login }).login({ gateId: defaultGateId });
+      const result = await new VeilPass({ loginOrigin: publicAppLinks.login }).login({ gateId: defaultGateId, onVerifying: () => setVerifying(true) });
       setPrivateId(result.privateAppId);
       setView("signed-in");
       focusHeading();
@@ -127,7 +129,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
             {signedIn
               ? `You are signed in. ${label} checked that you qualify, without seeing your wallet.`
               : view === "signing-in"
-                ? "Finish in the VeilPass window. Creating the proof usually takes under a minute, so leave it open."
+                ? verifying ? `${label} is checking your proof. This takes a few seconds.` : "Finish in the VeilPass window. Creating the proof usually takes under a minute, so leave it open."
                 : view === "checking" ? "Checking whether you are signed in." : intro}
           </p>
 
@@ -141,7 +143,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
           ) : (
             <>
               <button type="button" className={button} disabled={busy} aria-busy={busy} onClick={signIn}>
-                {view === "signing-in" ? "Waiting for VeilPass" : "Log in with VeilPass"}
+                {view === "signing-in" ? verifying ? "Checking the proof" : "Waiting for VeilPass" : "Log in with VeilPass"}
                 {busy ? <CircleNotchIcon aria-hidden="true" className="spin" /> : null}
               </button>
               <p className="fine">A small window opens. If this browser has not enrolled yet, you can do it there.</p>

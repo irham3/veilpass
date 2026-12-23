@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
 
 import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@/packages/shared/src/field";
+import { SRS_POINTS } from "@/packages/proof/src/srs";
 import type { ProofResult } from "@/packages/shared/src/contracts";
 
 type CircuitArtifact = { bytecode: string };
@@ -73,7 +74,7 @@ export async function verifyNoirMembershipProof(proofResult: ProofResult): Promi
     // library defaults its CRS cache to the home directory, which can be
     // read-only in production and makes cold-start verification fail.
     const crsPath = resolveVerifierCrsPath();
-    const api = await Barretenberg.new({ crsPath });
+    const api = await Barretenberg.new({ crsPath, srsSize: SRS_POINTS });
     try {
       stage = "verify_proof";
       return await new UltraHonkVerifierBackend(api).verifyProof({ proof: proofBytes(proofResult.proof), publicInputs: expected, verificationKey });

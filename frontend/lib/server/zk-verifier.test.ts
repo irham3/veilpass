@@ -1,10 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Barretenberg, UltraHonkBackend, UltraHonkVerifierBackend } from "@aztec/bb.js";
+import { BackendType, Barretenberg, UltraHonkBackend, UltraHonkVerifierBackend } from "@aztec/bb.js";
 import { Noir } from "@noir-lang/noir_js";
 import { describe, expect, it } from "vitest";
 
 import { verifyVeilPassProof } from "@/packages/server/src/verifier";
+import { SRS_POINTS } from "@/packages/proof/src/srs";
 import { ChallengeStore } from "./challenge-store";
 import { fieldHexFromBytes, fieldHexToNoir, hashBytesToFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@/packages/shared/src/field";
 import { resolveVerifierCrsPath, verifyNoirMembershipProof } from "./zk-verifier";
@@ -25,7 +27,7 @@ describe("pinned Noir verifier", () => {
 
   it("accepts a locally generated proof only when its semantic public inputs match", async () => {
     const circuit = JSON.parse(await readFile(join(process.cwd(), "public", "proof", "veilpass_membership.json"), "utf8")) as { bytecode: string };
-    const api = await Barretenberg.new();
+    const api = await Barretenberg.new({ backend: BackendType.Wasm, srsSize: SRS_POINTS, crsPath: await mkdtemp(join(tmpdir(), "veilpass-crs-")) });
     try {
       const hash = async (inputs: string[]) => fieldHexFromBytes((await api.pedersenHash({ inputs: inputs.map(fieldBytes), hashIndex: 0 })).hash);
       const now = Date.now();

@@ -47,7 +47,7 @@ vi.mock("@stellar/stellar-sdk", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage }));
-vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets }));
+vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets, warmProver: vi.fn() }));
 
 import { enrollmentButtonLabel, enrollmentIssueMessage, VARIAL_INSTALL_URL, isVarialMissing } from "./enrollment-flow";
 

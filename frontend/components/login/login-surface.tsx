@@ -11,7 +11,7 @@ import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { credentialWitnessSchema, type StoredCredential } from "@/packages/credential/src/schema";
 import { loadCredential, saveCredential } from "@/packages/credential/src/store";
-import { proveMembership } from "@/packages/proof/src/noir";
+import { proveMembership, warmProver } from "@/packages/proof/src/noir";
 import { challengeResponseSchema, proofResultSchema, type ChallengeResponse } from "@/packages/shared/src/contracts";
 
 type CredentialWitness = z.infer<typeof credentialWitnessSchema>;
@@ -31,6 +31,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   const [credential, setCredential] = useState<StoredCredential | null>(null);
   const [credentialLoading, setCredentialLoading] = useState(true);
   const [isProving, setIsProving] = useState(false);
+  const [proofSent, setProofSent] = useState(false);
   const [channelIssue, setChannelIssue] = useState<string | null>(null);
   const [credentialNeedsEnrollment, setCredentialNeedsEnrollment] = useState(false);
   const [credentialExpired, setCredentialExpired] = useState(false);
@@ -79,6 +80,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
       .then((value) => {
         if (!active) return;
         setCredential(value);
+        if (value) warmProver();
         // Read the clock here, not in render. An expired credential would only get CREDENTIAL_EXPIRED from the witness service.
         setCredentialExpired(value ? Date.parse(value.expiresAt) <= Date.now() : false);
       })
@@ -159,10 +161,10 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
         proofToSend = second.data;
       }
       window.opener.postMessage({ type: "veilpass:proof", state, payload: proofToSend }, hostOrigin);
-      setStatus("Proof sent. This window closes when the app accepts it.");
+      setProofSent(true);
+      setStatus("Proof sent. This window closes by itself.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Local proof generation failed");
-    } finally {
       provingRef.current = false;
       setIsProving(false);
     }
@@ -171,7 +173,9 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   const notEnrolled = !credentialLoading && !credential && !channelIssue;
   const waitingForChallenge = Boolean(credential && !challenge && !channelIssue);
   const buttonLoading = credentialLoading || waitingForChallenge || isProving;
-  const credentialButtonLabel = isProving
+  const credentialButtonLabel = proofSent
+    ? "Finishing"
+    : isProving
     ? "Creating the proof"
     : waitingForChallenge
       ? "Connecting"
