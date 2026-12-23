@@ -101,6 +101,18 @@ describe("checking storage before enrollment", () => {
     await expect(assertCredentialStorageWritable()).rejects.toThrow("did not return");
   });
 
+  it("stops waiting for a storage prompt the visitor ignores", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("navigator", { storage: { persisted: async () => false, persist: () => new Promise(() => undefined) } });
+      const answer = requestPersistentStorage();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(answer).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks for persistent storage only when the browser has not granted it already", async () => {
     vi.stubGlobal("navigator", {});
     await expect(requestPersistentStorage()).resolves.toBe(false);
