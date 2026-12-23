@@ -18,6 +18,9 @@ export class PostgresChallengeStore implements ChallengeStoreLike {
   async issue({ gateId, origin }: { gateId: string; origin: string }): Promise<IssuedChallenge> {
     const challenge = randomBytes(32); const challengeId = randomUUID(); const expiresAt = new Date(Date.now() + 5 * 60_000);
     await this.sql`insert into veilpass.login_challenges (id, challenge_digest, gate_id, origin, expires_at) values (${challengeId}, ${challengeDigest(challenge)}, ${gateId}, ${origin}, ${expiresAt})`;
+    // Rows are useless one hour after they expire: an unknown challenge is refused anyway. A failed sweep must never block a login.
+    await this.sql`delete from veilpass.login_challenges where expires_at < now() - interval '1 hour'`.catch(() => undefined);
+    await this.sql`delete from veilpass.login_nullifiers where consumed_at < now() - interval '1 day'`.catch(() => undefined);
     return { challengeId, challenge: challenge.toString("base64url"), gateId, origin, expiresAt: expiresAt.toISOString() };
   }
 
