@@ -14,6 +14,9 @@ export async function issueChallenge({ gateId, origin }) {
   const expiresAt = new Date(Date.now() + FIVE_MINUTES);
   await sql`insert into login_challenges (id, challenge_digest, gate_id, origin, expires_at)
             values (${challengeId}, ${fieldHexFromDigest(sha256(challenge))}, ${gateId}, ${origin}, ${expiresAt})`;
+  // Rows are useless one hour after they expire: an unknown challenge is refused anyway. A failed sweep must never block a login.
+  await sql`delete from login_challenges where expires_at < now() - interval '1 hour'`.catch(() => undefined);
+  await sql`delete from login_nullifiers where consumed_at < now() - interval '1 day'`.catch(() => undefined);
   return { challengeId, challenge: challenge.toString("base64url"), gateId, origin, expiresAt: expiresAt.toISOString() };
 }
 
