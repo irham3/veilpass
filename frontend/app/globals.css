@@ -180,14 +180,14 @@ to{clip-path:inset(0)}
 .counter{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.4rem 2.4rem;min-height:4.8rem;padding:.6rem var(--pad);background:var(--ink)}
 
 .pick{display:flex;gap:1.5rem}
-.pick button{min-height:2.9rem;font-weight:600;color:#b3bab6;display:flex;align-items:center;gap:.55rem;white-space:nowrap}
-.pick button:hover{color:var(--paper)}
-.pick button::before{content:"";width:1.7rem;height:.95rem;background:linear-gradient(90deg,var(--c) 68%,#0000 68% 74%,var(--s) 74%);opacity:.6;transition:transform .2s var(--ease)}
+.pick :is(button,a){min-height:2.9rem;font-weight:600;color:#b3bab6;display:flex;align-items:center;gap:.55rem;white-space:nowrap}
+.pick :is(button,a):hover{color:var(--paper)}
+.pick :is(button,a)::before{content:"";width:1.7rem;height:.95rem;background:linear-gradient(90deg,var(--c) 68%,#0000 68% 74%,var(--s) 74%);opacity:.6;transition:transform .2s var(--ease)}
 .p-a{--c:#b9f5d0;--s:#4b514f}
 .p-b{--c:#ff8f78;--s:#f5f2e9}
 .p-c{--c:#f5f2e9;--s:#75c99a}
-.pick :is([aria-pressed=true],[aria-selected=true]){color:var(--paper)}
-.pick :is([aria-pressed=true],[aria-selected=true])::before{opacity:1;transform:scale(1.15)}
+.pick :is([aria-pressed=true],[aria-selected=true],[aria-current=true]){color:var(--paper)}
+.pick :is([aria-pressed=true],[aria-selected=true],[aria-current=true])::before{opacity:1;transform:scale(1.15)}
 
 .gets strong{font:800 1.5rem/1.2 var(--font-head);font-stretch:78%;margin:0 .1rem;color:var(--mint);white-space:nowrap}
 .gets.whole strong,.gets .bad{color:var(--coral)}
@@ -287,6 +287,11 @@ to{clip-path:inset(0)}
 .top-say{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1rem 3rem;align-items:end;margin-bottom:clamp(1.6rem,3vw,2.6rem)}
 .top-say p{font-size:1.14rem}
 
+.nets{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2rem 2.5rem;background:var(--ink);padding:.7rem clamp(1.3rem,2.3vw,2.2rem)}
+.nets .pick a{text-decoration:none}
+.p-testnet{--c:var(--coral);--s:var(--paper)}
+.p-mainnet{--c:var(--mint);--s:var(--paper)}
+.nets p{color:#c9ccc6;max-width:62ch}
 .strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .strip li{display:flex;flex-direction:column;align-items:flex-start;padding:1.5rem clamp(1.3rem,2.3vw,2.2rem) 2rem;min-height:clamp(20rem,30vw,27rem)}
 .num{font:800 clamp(5rem,9vw,8.4rem)/.8 var(--font-head);font-stretch:78%;margin-bottom:auto}
@@ -472,10 +477,13 @@ body{font-size:1.03rem}
 .pitch{font-size:1.1rem}
 .say .link{font-size:1rem}
 .say .fine{margin:0;font-size:.86rem;line-height:1.3}
+.say-main+.fine{grid-column:1/-1}
+.say-main .wide{display:none}
+.nets .pick{justify-content:flex-start;gap:1.6rem}
 .slot{margin:.3rem 0 0;min-height:0;height:49vw}
 .counter{grid-template-columns:minmax(0,1fr);padding-block:.4rem 1rem;gap:.2rem}
 .pick{justify-content:space-between;gap:.5rem}
-.pick button::before{width:1.3rem;height:.8rem}
+.pick :is(button,a)::before{width:1.3rem;height:.8rem}
 .counter .gets{min-height:2.2rem;font-size:.98rem}
 .gets strong{font-size:1.3rem}
 .counter .btn{width:100%}
@@ -548,7 +556,7 @@ body{font-size:1.03rem}
 .slot{min-height:6rem}
 .counter{min-height:3.4rem;padding-block:.25rem;column-gap:1.2rem}
 .pick{gap:.9rem}
-.pick button{min-height:2.6rem}
+.pick :is(button,a){min-height:2.6rem}
 .gets{font-size:.93rem;line-height:1.25}
 .gets strong{font-size:1.2rem}
 .counter .btn{min-height:2.6rem;padding:0 1.2rem}

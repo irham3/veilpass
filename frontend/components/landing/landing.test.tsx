@@ -25,6 +25,9 @@ const pile = vi.hoisted(() => ({ create: vi.fn(), ready: vi.fn() }));
 vi.mock("@/components/ticket/pile", () => ({ createPile: pile.create }));
 vi.mock("@/components/ticket/print", async (original) => ({ ...(await original<typeof import("@/components/ticket/print")>()), printFontsReady: pile.ready }));
 
+const demo = vi.hoisted((): { mainnetDemoPath: string | null } => ({ mainnetDemoPath: null }));
+vi.mock("@/lib/demo/networks", () => ({ get mainnetDemoPath() { return demo.mainnetDemoPath; } }));
+
 import { Apps } from "./apps";
 import { Build } from "./build";
 import { Close } from "./close";
@@ -52,6 +55,17 @@ afterEach(() => {
 });
 
 describe("Hero", () => {
+  it("offers Mainnet only when this deployment has one", () => {
+    pile.create.mockReturnValue({ dispose: vi.fn() });
+    const { unmount } = render(<Hero />);
+    expect(screen.queryByRole("link", { name: "Live on Mainnet beta" })).toBeNull();
+    unmount();
+    demo.mainnetDemoPath = "/demo?network=mainnet";
+    render(<Hero />);
+    expect(screen.getByRole("link", { name: "Live on Mainnet beta" })).toHaveAttribute("href", "/demo?network=mainnet");
+    demo.mainnetDemoPath = null;
+  });
+
   it("keeps the flat ticket working when WebGL is missing", async () => {
     pile.create.mockImplementation(() => { throw new Error("no WebGL"); });
     render(<Hero />);

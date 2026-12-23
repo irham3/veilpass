@@ -4,6 +4,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Added
+
+- The demo guide has a Testnet or Mainnet beta choice, and its three buttons follow it. The landing page and the footer link to Mainnet. Before, only the enrollment, registry and demo app pages did.
+
 ### Fixed
 
 - `@stellar/stellar-sdk` moves to 16.4.1. Version 16.3.0 can't read some of the data that Stellar protocol 30 introduced, on Mainnet and Testnet. No VeilPass flow is known to have failed because of it.

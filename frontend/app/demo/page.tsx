@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DemoBench } from "@/components/demo/demo-bench";
 import { Reveals } from "@/components/motion/reveals";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { Coupons } from "@/components/demo/coupons";
-import { enrollmentUrl, publicAppLinks } from "@/lib/public-app-links";
+import { demoNetworks, demoPath, pickDemoNetwork, type DemoNetwork } from "@/lib/demo/networks";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
-import { stellarNetwork } from "@/lib/stellar/network";
 
 const description =
   "Enroll once with Varial, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
@@ -32,25 +32,26 @@ export const metadata: Metadata = {
   },
 };
 
-const steps = [
+const stepsOn = (network: DemoNetwork) => [
   {
     title: "Enroll this browser",
     text: "Connect Varial and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
-    action: { label: "Enroll with Varial", href: enrollmentUrl },
+    action: { label: "Enroll with Varial", href: `${network.login}/dashboard/enroll` },
   },
   {
     title: "Log in to App A",
     text: "Press “Log in with VeilPass” and continue in the small window. App A then shows everything it knows about you: a private ID, and no wallet address.",
-    action: { label: "Open App A", href: publicAppLinks.appA },
+    action: { label: "Open App A", href: network.appA },
   },
   {
     title: "Log in to App B and compare",
     text: "Follow the link at the bottom of App A. App B gives you a different ID and puts both side by side.",
-    action: { label: "Open App B", href: publicAppLinks.appB },
+    action: { label: "Open App B", href: network.appB },
   },
-] as const;
+];
 
-export default function DemoPage() {
+export default async function DemoPage({ searchParams }: { searchParams: Promise<{ network?: string | string[] }> }) {
+  const network = pickDemoNetwork((await searchParams).network);
   return (
     <main>
       <section className="top on-green">
@@ -59,10 +60,20 @@ export default function DemoPage() {
           <p>
             Three steps on live sites, about five minutes. Bring a desktop browser with the{" "}
             <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer">Varial wallet (formerly Freighter)<span className="sr-only"> (opens in a new tab)</span></a>{" "}
-            set to Stellar {stellarNetwork.label}.
+            set to Stellar {network.wallet}.
           </p>
         </div>
-        <Coupons steps={steps} />
+        {demoNetworks.length > 1 ? (
+          <div className="nets">
+            <nav className="pick" aria-label="Stellar network">
+              {demoNetworks.map(({ key, label }) => (
+                <Link key={key} href={demoPath(key)} replace scroll={false} className={`p-${key}`} aria-current={key === network.key ? "true" : undefined}>{label}</Link>
+              ))}
+            </nav>
+            <p aria-live="polite">{network.note}</p>
+          </div>
+        ) : null}
+        <Coupons steps={stepsOn(network)} />
       </section>
       <DemoBench />
       <Reveals />
