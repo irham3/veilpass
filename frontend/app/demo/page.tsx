@@ -40,7 +40,7 @@ const stepsOn = (network: DemoNetwork) => [
   },
   {
     title: "Log in to App A",
-    text: "Press “Log in with VeilPass” and continue in the small window. App A then shows everything it knows about you: a private ID, and no wallet address.",
+    text: "Press “Log in with VeilPass” and continue in the window or tab that opens. App A then shows everything it knows about you: a private ID, and no wallet address.",
     action: { label: "Open App A", href: network.appA },
   },
   {

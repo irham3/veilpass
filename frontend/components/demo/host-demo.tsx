@@ -146,7 +146,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
                 {view === "signing-in" ? verifying ? "Checking the proof" : "Waiting for VeilPass" : "Log in with VeilPass"}
                 {busy ? <CircleNotchIcon aria-hidden="true" className="spin" /> : null}
               </button>
-              <p className="fine">A small window opens. If this browser has not enrolled yet, you can do it there.</p>
+              <p className="fine">A small window opens, or a new tab if your browser is full screen. If this browser has not enrolled yet, you can do it there.</p>
             </>
           )}
         </div>
