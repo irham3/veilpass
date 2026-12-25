@@ -76,7 +76,7 @@ The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeou
 
 ### Stellar network
 
-The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links. VeilPass has no public Mainnet gate yet; see [Testnet and Mainnet](https://veilpass.dev/docs/networks).
+The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links. VeilPass has a public Testnet gate and a Mainnet beta gate; see [Testnet and Mainnet](https://veilpass.dev/docs/networks).
 
 ## Success contract
 
