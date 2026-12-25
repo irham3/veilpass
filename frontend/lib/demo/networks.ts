@@ -3,7 +3,6 @@ import { stellarNetwork } from "../stellar/network";
 
 export type DemoNetwork = {
   key: "testnet" | "mainnet";
-  label: string;
   /** The Stellar network name to pick in the wallet. */
   wallet: string;
   note: string;
@@ -13,9 +12,8 @@ export type DemoNetwork = {
 };
 
 const wording = {
-  testnet: { label: "Testnet", wallet: "Testnet", note: "Free to try. Test XLM has no value." },
+  testnet: { wallet: "Testnet", note: "Free to try. Test XLM has no value." },
   mainnet: {
-    label: "Mainnet beta",
     wallet: "Mainnet",
     note: "Needs at least 1 XLM in your own wallet. You sign one message and no XLM leaves it. Not formally audited yet.",
   },

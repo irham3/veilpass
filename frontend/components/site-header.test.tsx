@@ -75,12 +75,12 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Gate dashboard" })).toHaveAttribute("href", "/dashboard");
 
     expect(screen.getByText("Testnet")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Switch to Mainnet" })[0]).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");
+    expect(screen.getByRole("link", { name: "Mainnet beta" })).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");
     unmount();
 
     render(<SiteHeader />);
     expect(screen.queryByText("Testnet")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Switch to Mainnet" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Mainnet beta" })).not.toBeInTheDocument();
     usePathname.mockReturnValue("/");
   });
 

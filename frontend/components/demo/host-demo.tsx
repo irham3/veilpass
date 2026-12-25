@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { loginFailureMessage } from "@/components/demo/login-failure";
 import { defaultGateId } from "@/lib/gate";
-import { NetworkBadge } from "@/components/network-badge";
+import { NetworkSwitch } from "@/components/network-switch";
 import { Ticket } from "@/components/ticket/ticket";
 import { demoGuideUrl, peerNetworkLinks, publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
@@ -116,7 +116,7 @@ export function HostDemo({ app, links = publicAppLinks }: { app: DemoAppId; link
       <header className="host-bar">
         <div>
           <p>{label} <span>demo site</span></p>
-          <NetworkBadge tone={tone} switchHref={peer} />
+          <NetworkSwitch peerHref={peer} />
         </div>
         <a href={demoGuideUrl} className="link">Back to the demo guide</a>
       </header>

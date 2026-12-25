@@ -1,27 +1,40 @@
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+
 import { stellarNetwork } from "@/lib/stellar/network";
 
-/** The network a "Switch to" link leads to. */
+type NetworkKey = "testnet" | "mainnet";
+
+const ownNetwork: NetworkKey = stellarNetwork.isMainnet ? "mainnet" : "testnet";
+const peerNetwork: NetworkKey = stellarNetwork.isMainnet ? "testnet" : "mainnet";
+
+/** The other network's name, for links that lead there. */
 export const peerNetworkLabel = stellarNetwork.isMainnet ? "Testnet" : "Mainnet";
 
+function Half({ network, href, current, inPage }: { network: NetworkKey; href?: string; current: boolean; inPage?: boolean }) {
+  const label = network === "testnet" ? "Testnet" : <>Mainnet <span className="beta">beta</span></>;
+  const shared = { className: `p-${network}`, "aria-current": current || undefined };
+  if (!href) return <span {...shared}>{label}</span>;
+  return inPage
+    ? <Link href={href} replace scroll={false} {...shared}>{label}</Link>
+    : <a href={href} {...shared}>{label}</a>;
+}
+
 /**
- * Names the Stellar network this origin serves. Testnet carries the caution dot because its
- * balances are not real; Mainnet stays quiet, the way wallets and explorers mark the two.
+ * Both Stellar networks as the two halves of one ticket, with the current one filled in. They are
+ * links, not an on/off toggle: each network is a separate site with its own credentials.
  */
-export function NetworkBadge({ tone = "dark", switchHref, className }: { tone?: "dark" | "light"; switchHref?: string | null; className?: string }) {
-  const muted = tone === "dark" ? "text-paper-200" : "text-ink-600";
+export function NetworkPicker({ current, hrefs, inPage }: { current: NetworkKey; hrefs: Partial<Record<NetworkKey, string>>; inPage?: boolean }) {
   return (
-    <p className={cn("flex min-w-0 items-center gap-x-3 text-sm", muted, className)}>
-      <span className="inline-flex items-center gap-2 whitespace-nowrap">
-        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", stellarNetwork.isMainnet ? "bg-signal-600" : "bg-caution-400")} />
-        <span className={tone === "dark" ? "text-paper-50" : "text-ink-950"}>{stellarNetwork.isMainnet ? "Mainnet beta" : "Testnet"}</span>
-        {stellarNetwork.isMainnet ? null : <span className="hidden sm:inline">· test XLM only</span>}
-      </span>
-      {switchHref ? (
-        <a href={switchHref} className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4 transition-colors duration-150 ease-veil hover:text-current">
-          Switch to {peerNetworkLabel}
-        </a>
-      ) : null}
-    </p>
+    <nav className="net-switch" aria-label="Stellar network">
+      {(["testnet", "mainnet"] as const).map((network) => (
+        <Half key={network} network={network} href={hrefs[network]} current={network === current} inPage={inPage} />
+      ))}
+    </nav>
   );
+}
+
+/** Names the network this origin serves and, when it has a twin on the other network, links there. */
+export function NetworkSwitch({ peerHref }: { peerHref?: string | null }) {
+  if (peerHref) return <NetworkPicker current={ownNetwork} hrefs={{ [peerNetwork]: peerHref }} />;
+  return <div className="net-switch net-single"><Half network={ownNetwork} current={false} /></div>;
 }

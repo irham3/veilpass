@@ -288,9 +288,8 @@ to{clip-path:inset(0)}
 .top-say p{font-size:1.14rem}
 
 .nets{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2rem 2.5rem;background:var(--ink);padding:.7rem clamp(1.3rem,2.3vw,2.2rem)}
-.nets .pick a{text-decoration:none}
-.p-testnet{--c:var(--coral);--s:var(--paper)}
-.p-mainnet{--c:var(--mint);--s:var(--paper)}
+.p-testnet{--c:var(--coral)}
+.p-mainnet{--c:var(--mint)}
 .nets p{color:#c9ccc6;max-width:62ch}
 .strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .strip li{display:flex;flex-direction:column;align-items:flex-start;padding:1.5rem clamp(1.3rem,2.3vw,2.2rem) 2rem;min-height:clamp(20rem,30vw,27rem)}
@@ -479,7 +478,6 @@ body{font-size:1.03rem}
 .say .fine{margin:0;font-size:.86rem;line-height:1.3}
 .say-main+.fine{grid-column:1/-1}
 .say-main .wide{display:none}
-.nets .pick{justify-content:flex-start;gap:1.6rem}
 .slot{margin:.3rem 0 0;min-height:0;height:49vw}
 .counter{grid-template-columns:minmax(0,1fr);padding-block:.4rem 1rem;gap:.2rem}
 .pick{justify-content:space-between;gap:.5rem}
@@ -650,7 +648,16 @@ main > section:is(.apps, .enroll, .sight, .build, .close)::before { content: "";
 .site-header[data-over=light] .brand .mark { fill: var(--deep); }
 .site-header[data-over=dark] > nav .go a { background: var(--mint); color: var(--ink); }
 .site-header .brand { margin-right: auto; }
-.site-header .net { margin-right: 1rem; }
+.site-header .net-switch { margin-right: .8rem; }
+/* One ticket, two halves: the notches between them are cut out of the fill, so focus rings stay whole. */
+.net-switch { display: inline-flex; flex: none; font-size: .92rem; font-weight: 600; line-height: 1; }
+.net-switch > * { gap: .25em; position: relative; isolation: isolate; display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .85rem; white-space: nowrap; text-decoration: none; }
+.net-switch > ::before { content: ""; position: absolute; z-index: -1; inset: .3rem 0; background: color-mix(in srgb, currentColor 15%, transparent); --cut: #0000 .28rem, #000 .31rem; transition: background-color .18s; }
+.net-switch > :first-child:not(:last-child)::before { mask: radial-gradient(circle at 100% 0, var(--cut)) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, var(--cut)) 0 100% / 100% 51% no-repeat; }
+.net-switch > :last-child:not(:first-child)::before { mask: radial-gradient(circle at 0 0, var(--cut)) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 0 100%, var(--cut)) 0 100% / 100% 51% no-repeat; }
+.net-switch > a:not([aria-current]):hover::before { background: color-mix(in srgb, currentColor 28%, transparent); }
+.net-switch > [aria-current], .net-switch.net-single > * { color: var(--ink); }
+.net-switch > [aria-current]::before, .net-switch.net-single > ::before { background: var(--c); }
 .hero .slot > .ticket { margin-top: 1rem; }
 .hero[data-scene] .slot > .ticket { display: none; }
 .host-page { display: flex; flex-direction: column; min-height: 100dvh; }
@@ -688,9 +695,26 @@ main > section:is(.apps, .enroll, .sight, .build, .close)::before { content: "";
 .side-small[open] > summary svg { transform: rotate(180deg); }
 .side-small > div { max-height: 65dvh; overflow-y: auto; overscroll-behavior: contain; padding: .3rem 1rem 1rem; }
 @media (max-width: 760px) {
-  .site-header .net { font-size: .85rem; margin-right: .2rem; }
   .enrollment .punch { position: relative; top: 0; }
   .side-small { display: block; position: sticky; top: var(--head); z-index: 5; }
+}
+.site-header > nav a { white-space: nowrap; }
+.menu .go a { padding-inline: .8rem; }
+/* Keeps the server-rendered links from showing before the menu button replaces them. */
+@media (max-width: 1080px) {
+  .site-header.service > nav:not(.net-switch) { display: none; }
+}
+@media (max-width: 760px) {
+  .site-header .net-switch { font-size: .85rem; margin-right: 0; }
+  .site-header .net-switch > * { padding-inline: .6rem; }
+  .site-header .net-switch .beta { display: none; }
+}
+@media (max-width: 400px) {
+  .site-header { gap: .6rem; }
+  .site-header .net-switch { font-size: .8rem; }
+  .site-header .net-switch > * { padding-inline: .45rem; }
+  .site-header:has(.net-switch) .menu-button { min-width: 2.75rem; justify-content: flex-end; }
+  .site-header:has(.net-switch) .menu-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* Underlines are kept for links inside running text only; stand-alone actions use an arrow or a filled box. */
 a.link::after { content: "\2192" / ""; }

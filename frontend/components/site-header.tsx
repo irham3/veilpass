@@ -7,9 +7,9 @@ import { usePathname } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useState, type MouseEvent } from "react";
 
-import { NetworkBadge, peerNetworkLabel } from "@/components/network-badge";
+import { NetworkSwitch } from "@/components/network-switch";
 import { Mark } from "@/components/ticket/paper";
-import { useSmall } from "@/components/ticket/use-media";
+import { useMedia } from "@/components/ticket/use-media";
 import { demoGuideUrl, githubRepoUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
 
 /** Each page's colour, so the header reads as the top of the page. */
@@ -22,7 +22,8 @@ function toneFor(pathname: string) {
 /** `serviceHost` is true on a network-bound origin (login, enrollment, dashboard), where the header names the network. */
 export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
   const pathname = usePathname();
-  const small = useSmall();
+  // The network picker leaves less room, so service hosts fold the links into the menu sooner.
+  const small = useMedia(serviceHost ? "(max-width: 1080px)" : "(max-width: 760px)");
   const [open, setOpen] = useState(false);
   // The login page opens in a small window; a link out of it would abandon the login.
   if (pathname === "/login") return null;
@@ -32,7 +33,6 @@ export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
     { href: `${publicAppLinks.home}/docs`, label: "Docs" },
     ...(serviceHost ? [{ href: "/dashboard", label: "Gate dashboard" }] : []),
     { href: githubRepoUrl, label: "GitHub" },
-    ...(serviceHost && peerNetworkLinks.login ? [{ href: `${peerNetworkLinks.login}${pathname}`, label: `Switch to ${peerNetworkLabel}` }] : []),
   ];
   const tone = toneFor(pathname);
   const list = (
@@ -46,12 +46,13 @@ export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
   };
 
   return (
-    <header className={`site-header ${tone}`}>
+    <header className={`site-header ${tone}${serviceHost ? " service" : ""}`}>
       <a href={publicAppLinks.home} aria-label="VeilPass home" className="brand"><Mark />VeilPass</a>
-      {serviceHost ? <NetworkBadge className="net" tone={tone === "on-light" ? "light" : "dark"} /> : null}
+      {/* The demo guide has its own picker, which can point at the other network. */}
+      {serviceHost && pathname !== "/demo" ? <NetworkSwitch peerHref={peerNetworkLinks.login && `${peerNetworkLinks.login}${pathname}`} /> : null}
       {small ? (
         <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-          <Dialog.Trigger className="menu-button">{open ? "Close" : "Menu"}{open ? <XIcon weight="bold" aria-hidden="true" /> : <ListIcon weight="bold" aria-hidden="true" />}</Dialog.Trigger>
+          <Dialog.Trigger className="menu-button"><span>{open ? "Close" : "Menu"}</span>{open ? <XIcon weight="bold" aria-hidden="true" /> : <ListIcon weight="bold" aria-hidden="true" />}</Dialog.Trigger>
           <Dialog.Content className="menu" aria-describedby={undefined} onClick={closeOnLink}>
             <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <nav aria-label="Primary navigation">{list}</nav>
