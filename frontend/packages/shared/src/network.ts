@@ -32,9 +32,10 @@ function isStellarNetworkName(value: string): value is StellarNetworkName {
   return value === "TESTNET" || value === "PUBLIC";
 }
 
-/** Resolves one network from its declared name. Throws on an unknown name or on Mainnet without an RPC URL. */
+/** Resolves one network from its declared name. Throws when the name is missing or unknown, and on Mainnet without an RPC URL. */
 export function resolveStellarNetwork(declared: string | undefined, rpcOverride?: string): StellarNetwork {
-  const name = declared?.trim().toUpperCase() || "TESTNET";
+  const name = declared?.trim().toUpperCase();
+  if (!name) throw new Error("Stellar network is not set. Choose TESTNET or PUBLIC");
   if (!isStellarNetworkName(name)) throw new Error("Stellar network must be TESTNET or PUBLIC");
   const preset = stellarNetworks[name];
   const rpcUrl = rpcOverride?.trim() || preset.rpcUrl;

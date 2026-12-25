@@ -4,6 +4,11 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Breaking
+
+- `resolveStellarNetwork` has no default network. It throws when the name is empty, where it used to return Testnet. Pass `TESTNET` or `PUBLIC`. This affects `@veilpass/shared`, and `@veilpass/sdk` and `@veilpass/server`, which export it again.
+- The hosted app needs `NEXT_PUBLIC_STELLAR_NETWORK`, and the host starter needs `STELLAR_NETWORK`. Both example env files already set it to `TESTNET`.
+
 ### Changed
 
 - App A, App B and the demo guide say that the login can open in a new tab. Browsers on a Mac do that when they are full screen.

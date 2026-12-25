@@ -4,8 +4,13 @@ import { describe, expect, it } from "vitest";
 import { resolveStellarNetwork } from "./network";
 
 describe("resolveStellarNetwork", () => {
-  it("defaults to Testnet with its public endpoints", () => {
-    expect(resolveStellarNetwork(undefined)).toMatchObject({ name: "TESTNET", isMainnet: false, passphrase: Networks.TESTNET, rpcUrl: "https://soroban-testnet.stellar.org" });
+  it("requires a declared network", () => {
+    expect(() => resolveStellarNetwork(undefined)).toThrow("not set");
+    expect(() => resolveStellarNetwork("  ")).toThrow("not set");
+  });
+
+  it("gives Testnet its public endpoints", () => {
+    expect(resolveStellarNetwork("TESTNET")).toMatchObject({ name: "TESTNET", isMainnet: false, passphrase: Networks.TESTNET, rpcUrl: "https://soroban-testnet.stellar.org" });
   });
 
   it("requires an explicit RPC provider on mainnet", () => {

@@ -29,7 +29,7 @@ Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 
 | Variable | Testnet | Mainnet |
 | --- | --- | --- |
-| `STELLAR_NETWORK` | `TESTNET` (default) | `PUBLIC` |
+| `STELLAR_NETWORK` | `TESTNET` | `PUBLIC` |
 | `STELLAR_RPC_URL` | optional | required: your Soroban RPC provider |
 | `LOGIN_ORIGIN` | `https://login-testnet.veilpass.dev` | `https://login-mainnet.veilpass.dev`, or the login service of your own gate |
 | `VEILPASS_CONTRACT_ID`, `GATE_ID` | public Testnet gate | public Mainnet gate, or your own |

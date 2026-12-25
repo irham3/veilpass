@@ -89,6 +89,8 @@ jobs:
         run: npm run pack:check
       - name: Production build
         run: npm run build
+        env:
+          NEXT_PUBLIC_STELLAR_NETWORK: TESTNET
 
   browser:
     name: Browser and accessibility

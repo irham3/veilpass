@@ -49,7 +49,7 @@ function isAssetRule(environment) {
 }
 
 function isStellarNetwork(environment) {
-  const name = (environment.NEXT_PUBLIC_STELLAR_NETWORK?.trim().toUpperCase()) || "TESTNET";
+  const name = environment.NEXT_PUBLIC_STELLAR_NETWORK?.trim().toUpperCase();
   if (name === "TESTNET") return true;
   // Mainnet has no default RPC. The demo faucet stays off there whatever asset the gate checks (see demo-asset-issuer.ts).
   return name === "PUBLIC" && isExactOrigin(environment.NEXT_PUBLIC_STELLAR_RPC_URL ?? "");
