@@ -1,10 +1,10 @@
 # VeilPass
 
-VeilPass is an origin-scoped, eligibility-gated login for Stellar apps, live on Testnet and as an unaudited beta on Mainnet. It lets a host application learn that a user satisfies a gate and recognize that user within that one allowed origin without receiving the user's Stellar wallet address.
+VeilPass is an origin-scoped, eligibility-gated login for Stellar apps, live on Stellar Mainnet and Testnet and not formally audited. It lets a host application learn that a user satisfies a gate and recognize that user within that one allowed origin without receiving the user's Stellar wallet address.
 
 ## Product status
 
-- Networks: Stellar Testnet (https://login-testnet.veilpass.dev) and a Mainnet beta (https://login-mainnet.veilpass.dev, gate `premium-holder`, contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`). The Mainnet release is a beta. It has not had a formal security audit.
+- Networks: Stellar Testnet (https://login-testnet.veilpass.dev) and Mainnet (https://login.veilpass.dev, gate `premium-holder`, contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`). VeilPass has not had a formal security audit.
 - Wallet: Varial (formerly Freighter).
 - Contract: Soroban gate registry.
 - Credential and proof: issuer-signed credential, browser-local Noir/UltraHonk membership proof, server verification against the verification key pinned to the deployed circuit.

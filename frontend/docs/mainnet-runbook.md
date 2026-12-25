@@ -1,6 +1,6 @@
 # Mainnet deployment runbook
 
-This runbook takes VeilPass from a merged release to one working gate on Stellar Mainnet. The Mainnet release is a beta. It has not had a formal security audit.
+This runbook takes VeilPass from a merged release to one working gate on Stellar Mainnet. VeilPass has not had a formal security audit.
 
 Only the project owner runs steps that create keys, spend XLM or change Vercel. Testnet keeps its own login service, database and keys throughout.
 
@@ -8,9 +8,9 @@ Only the project owner runs steps that create keys, spend XLM or change Vercel. 
 
 | Setting | Mainnet value |
 | --- | --- |
-| Login origin | `https://login-mainnet.veilpass.dev` |
-| App A origin | `https://app-a-mainnet.veilpass.dev` |
-| App B origin | `https://app-b-mainnet.veilpass.dev` |
+| Login origin | `https://login.veilpass.dev` |
+| App A origin | `https://app-a.veilpass.dev` |
+| App B origin | `https://app-b.veilpass.dev` |
 | Gate ID | `premium-holder` |
 | Gate rule | At least 1 XLM |
 | Contract WASM SHA-256 | `f8b13295d1f5c91558127d4cf2bf1d8dad52976b9f6627b534f6440763104740` |
@@ -155,9 +155,9 @@ Set these for Production only, so that preview deployments cannot sign for the M
 ## 6. Accept the deployment
 
 ```sh
-VEILPASS_ACCEPTANCE_LOGIN_ORIGIN=https://login-mainnet.veilpass.dev \
-VEILPASS_ACCEPTANCE_APP_A_ORIGIN=https://app-a-mainnet.veilpass.dev \
-VEILPASS_ACCEPTANCE_APP_B_ORIGIN=https://app-b-mainnet.veilpass.dev \
+VEILPASS_ACCEPTANCE_LOGIN_ORIGIN=https://login.veilpass.dev \
+VEILPASS_ACCEPTANCE_APP_A_ORIGIN=https://app-a.veilpass.dev \
+VEILPASS_ACCEPTANCE_APP_B_ORIGIN=https://app-b.veilpass.dev \
 npm run production:acceptance
 ```
 

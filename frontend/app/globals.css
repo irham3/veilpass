@@ -707,7 +707,6 @@ main > section:is(.apps, .enroll, .sight, .build, .close)::before { content: "";
 @media (max-width: 760px) {
   .site-header .net-switch { font-size: .85rem; margin-right: 0; }
   .site-header .net-switch > * { padding-inline: .6rem; }
-  .site-header .net-switch .beta { display: none; }
 }
 @media (max-width: 400px) {
   .site-header { gap: .6rem; }

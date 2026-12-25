@@ -25,8 +25,8 @@ const pile = vi.hoisted(() => ({ create: vi.fn(), ready: vi.fn() }));
 vi.mock("@/components/ticket/pile", () => ({ createPile: pile.create }));
 vi.mock("@/components/ticket/print", async (original) => ({ ...(await original<typeof import("@/components/ticket/print")>()), printFontsReady: pile.ready }));
 
-const demo = vi.hoisted((): { mainnetDemoPath: string | null } => ({ mainnetDemoPath: null }));
-vi.mock("@/lib/demo/networks", () => ({ get mainnetDemoPath() { return demo.mainnetDemoPath; } }));
+const demo = vi.hoisted((): { testnetDemoPath: string | null } => ({ testnetDemoPath: null }));
+vi.mock("@/lib/demo/networks", () => ({ get testnetDemoPath() { return demo.testnetDemoPath; } }));
 
 import { Apps } from "./apps";
 import { Build } from "./build";
@@ -58,12 +58,12 @@ describe("Hero", () => {
   it("offers Mainnet only when this deployment has one", () => {
     pile.create.mockReturnValue({ dispose: vi.fn() });
     const { unmount } = render(<Hero />);
-    expect(screen.queryByRole("link", { name: "Live on Mainnet beta" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Free on Testnet" })).toBeNull();
     unmount();
-    demo.mainnetDemoPath = "/demo?network=mainnet";
+    demo.testnetDemoPath = "/demo?network=testnet";
     render(<Hero />);
-    expect(screen.getByRole("link", { name: "Live on Mainnet beta" })).toHaveAttribute("href", "/demo?network=mainnet");
-    demo.mainnetDemoPath = null;
+    expect(screen.getByRole("link", { name: "Free on Testnet" })).toHaveAttribute("href", "/demo?network=testnet");
+    demo.testnetDemoPath = null;
   });
 
   it("keeps the flat ticket working when WebGL is missing", async () => {

@@ -31,10 +31,10 @@ Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 | --- | --- | --- |
 | `STELLAR_NETWORK` | `TESTNET` | `PUBLIC` |
 | `STELLAR_RPC_URL` | optional | required: your Soroban RPC provider |
-| `LOGIN_ORIGIN` | `https://login-testnet.veilpass.dev` | `https://login-mainnet.veilpass.dev`, or the login service of your own gate |
+| `LOGIN_ORIGIN` | `https://login-testnet.veilpass.dev` | `https://login.veilpass.dev`, or the login service of your own gate |
 | `VEILPASS_CONTRACT_ID`, `GATE_ID` | public Testnet gate | public Mainnet gate, or your own |
 
-The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login-mainnet.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. The Mainnet release is a beta. It has not had a formal security audit.
+The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. VeilPass has not had a formal security audit.
 
 The server asks the RPC which network it serves and does not start if the answer differs from `STELLAR_NETWORK`. It cannot check the login service the same way. If `LOGIN_ORIGIN` points to the other network, logins are rejected because the credential is not under your gate's root.
 

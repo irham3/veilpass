@@ -17,11 +17,14 @@ function optionalOrigin(value: string | undefined) {
 
 export type AppLinks = Readonly<{ home: string; login: string; appA: string; appB: string }>;
 
+// An address without a network name is Mainnet.
+const suffix = stellarNetwork.isMainnet ? "" : "-testnet";
+
 export const publicAppLinks: AppLinks = {
   home: origin(process.env.NEXT_PUBLIC_VEILPASS_HOME_ORIGIN, "https://veilpass.dev"),
-  login: origin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN, "https://login-testnet.veilpass.dev"),
-  appA: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN, "https://app-a-testnet.veilpass.dev"),
-  appB: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN, "https://app-b-testnet.veilpass.dev"),
+  login: origin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN, `https://login${suffix}.veilpass.dev`),
+  appA: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_A_ORIGIN, `https://app-a${suffix}.veilpass.dev`),
+  appB: origin(process.env.NEXT_PUBLIC_VEILPASS_APP_B_ORIGIN, `https://app-b${suffix}.veilpass.dev`),
 };
 
 /**
@@ -63,8 +66,8 @@ export const peerNetworkLinks = {
 
 export const enrollmentUrl = `${publicAppLinks.login}/dashboard/enroll`;
 
-/** The shared guide lives on the Testnet home, so a Mainnet deployment asks it for the Mainnet steps. */
-export const demoGuideUrl = `${publicAppLinks.home}/demo${stellarNetwork.isMainnet ? "?network=mainnet" : ""}`;
+/** The shared guide lives on the Mainnet home, so a Testnet deployment asks it for the Testnet steps. */
+export const demoGuideUrl = `${publicAppLinks.home}/demo${stellarNetwork.isMainnet ? "" : "?network=testnet"}`;
 
 /** Hostnames that serve each demo app: the local development name, then the configured deployment and its earlier name. */
 export const demoHostnames = {

@@ -63,7 +63,7 @@ describe("hosted login witness recovery", () => {
     expect(witnessFailureMessage("CREDENTIAL_EXPIRED")).toContain("has expired");
     expect(witnessFailureMessage("GATE_MISMATCH")).toContain("does not serve");
     expect(witnessFailureMessage("STALE_EPOCH")).toContain("epoch changed");
-    expect(witnessFailureMessage("PROOF_INVALID")).toContain("issuer validation");
+    expect(witnessFailureMessage("PROOF_INVALID")).toContain("another Stellar network or issuer");
     expect(witnessFailureMessage("SERVICE_UNAVAILABLE")).toContain("operator checks the live gate configuration");
   });
 });

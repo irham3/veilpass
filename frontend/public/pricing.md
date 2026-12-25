@@ -1,6 +1,6 @@
 # Pricing — VeilPass
 
-VeilPass is currently an MVP. It runs on Stellar Testnet and as a free, unaudited beta on Mainnet.
+VeilPass is currently an MVP. It is free on Stellar Testnet and Mainnet. It has not had a formal security audit.
 
 ## Testnet MVP
 
@@ -11,11 +11,11 @@ VeilPass is currently an MVP. It runs on Stellar Testnet and as a free, unaudite
 - Limits: no paid plan or SLA; no managed customer dashboard; host applications must build their own challenge/verification API routes, durable storage, pinned proof verifier, policy adapter, and user session
 - Best for: reviewers, hackathon judges, testnet experimentation, and developers evaluating the privacy boundary
 
-## Mainnet beta
+## Mainnet
 
 - Price: $0/month
-- Network: Stellar Mainnet, gate `premium-holder` (at least 1 XLM) at https://login-mainnet.veilpass.dev
-- Status: beta. It has not had a formal security audit, and there is no SLA
+- Network: Stellar Mainnet, gate `premium-holder` (at least 1 XLM) at https://login.veilpass.dev
+- Status: live. It has not had a formal security audit, and there is no SLA
 - Best for: developers who want to evaluate VeilPass on the network they ship to
 
 ## Production

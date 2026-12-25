@@ -11,7 +11,7 @@ const peerNetwork: NetworkKey = stellarNetwork.isMainnet ? "testnet" : "mainnet"
 export const peerNetworkLabel = stellarNetwork.isMainnet ? "Testnet" : "Mainnet";
 
 function Half({ network, href, current, inPage }: { network: NetworkKey; href?: string; current: boolean; inPage?: boolean }) {
-  const label = network === "testnet" ? "Testnet" : <>Mainnet <span className="beta">beta</span></>;
+  const label = network === "testnet" ? "Testnet" : "Mainnet";
   const shared = { className: `p-${network}`, "aria-current": current || undefined };
   if (!href) return <span {...shared}>{label}</span>;
   return inPage
@@ -26,7 +26,7 @@ function Half({ network, href, current, inPage }: { network: NetworkKey; href?: 
 export function NetworkPicker({ current, hrefs, inPage }: { current: NetworkKey; hrefs: Partial<Record<NetworkKey, string>>; inPage?: boolean }) {
   return (
     <nav className="net-switch" aria-label="Stellar network">
-      {(["testnet", "mainnet"] as const).map((network) => (
+      {(["mainnet", "testnet"] as const).map((network) => (
         <Half key={network} network={network} href={hrefs[network]} current={network === current} inPage={inPage} />
       ))}
     </nav>

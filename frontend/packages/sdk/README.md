@@ -2,7 +2,7 @@
 
 Browser SDK for starting an origin-scoped VeilPass login through a popup. It opens the configured hosted login page, checks the popup's exact origin/source/state, posts a one-time challenge to the integrating host's backend, and submits the returned proof to that backend for server-side verification.
 
-> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. The Mainnet release is a beta. It has not had a formal security audit. This README describes `0.4.x`, which cannot exchange payloads with `0.3.x` or earlier. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
+> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. VeilPass has not had a formal security audit. This README describes `0.4.x`, which cannot exchange payloads with `0.3.x` or earlier. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
 
 ## What this SDK does—and what the host must do
 
@@ -76,7 +76,7 @@ The class constructor accepts `{ loginOrigin: string }`. `login({ gateId, timeou
 
 ### Stellar network
 
-The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links. VeilPass has a public Testnet gate and a Mainnet beta gate; see [Testnet and Mainnet](https://veilpass.dev/docs/networks).
+The SDK never talks to Stellar. The network is the one served by the `loginOrigin` you configure, so use a separate login origin for Testnet and for Mainnet. `stellarNetworks` and `resolveStellarNetwork` are re-exported for UI labels and explorer links. VeilPass has a public gate on Testnet and one on Mainnet; see [Testnet and Mainnet](https://veilpass.dev/docs/networks).
 
 ## Success contract
 
