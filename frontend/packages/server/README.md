@@ -86,6 +86,7 @@ The verifier trusts the `GatePolicy` you pass, so your policy reader must use th
 ```ts
 import { resolveStellarNetwork } from "@veilpass/server";
 
+// There is no default network: an empty value throws.
 // TESTNET has a default RPC. PUBLIC (Mainnet) throws unless you name a provider.
 const network = resolveStellarNetwork(process.env.STELLAR_NETWORK, process.env.STELLAR_RPC_URL);
 ```

@@ -9,6 +9,7 @@ import { createVerifyQueue } from "../lib/verify-queue.mjs";
 const valid = {
   HOST_ORIGIN: "http://localhost:3000",
   LOGIN_ORIGIN: "https://login-testnet.veilpass.dev",
+  STELLAR_NETWORK: "TESTNET",
   DATABASE_URL: "postgres://user:pass@localhost:5433/db",
   SESSION_SECRET: "s".repeat(32),
   VEILPASS_CONTRACT_ID: StrKey.encodeContract(Buffer.alloc(32)),
@@ -32,6 +33,10 @@ test("every bad setting is reported by name and no value is echoed", () => {
     assert.doesNotMatch(error.message, /s3cretpw|tooshort-value/);
     return true;
   });
+});
+
+test("the network has to be chosen", () => {
+  assert.throws(() => parseConfig({ ...valid, STELLAR_NETWORK: "" }), /STELLAR_NETWORK must be TESTNET or PUBLIC/);
 });
 
 test("a verifier rejection maps to the status the API docs list", () => {

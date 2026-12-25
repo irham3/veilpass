@@ -9,6 +9,7 @@ const issuer = Keypair.random();
 const owner = Keypair.random();
 function configureValidEnvironment() {
   for (const [key, value] of Object.entries({
+    NEXT_PUBLIC_STELLAR_NETWORK: "TESTNET",
     VEILPASS_HOST_ORIGIN: "https://app-a.veilpass.dev,https://app-b.veilpass.dev",
     VEILPASS_LOGIN_ORIGIN: "https://login.veilpass.dev",
     NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN: "https://login.veilpass.dev",
@@ -85,6 +86,7 @@ describe("runtime environment validator", () => {
     ["credit rule without code", { VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_CODE: "" }, "VEILPASS_ASSET_RULE"],
     ["credit rule without issuer", { VEILPASS_ASSET_TYPE: "credit", VEILPASS_ASSET_ISSUER: "" }, "VEILPASS_ASSET_RULE"],
     ["unknown rule type", { VEILPASS_ASSET_TYPE: "other" }, "VEILPASS_ASSET_RULE"],
+    ["missing Stellar network", { NEXT_PUBLIC_STELLAR_NETWORK: "" }, "STELLAR_NETWORK"],
     ["unknown Stellar network", { NEXT_PUBLIC_STELLAR_NETWORK: "FUTURENET" }, "STELLAR_NETWORK"],
     ["mainnet without an RPC origin", { NEXT_PUBLIC_STELLAR_NETWORK: "PUBLIC" }, "STELLAR_NETWORK"],
     ["a login gate the server does not serve", { VEILPASS_GATE_IDS: "premium-holder", NEXT_PUBLIC_VEILPASS_GATE_ID: "xlm-holder-mainnet" }, "NEXT_PUBLIC_VEILPASS_GATE_ID"],

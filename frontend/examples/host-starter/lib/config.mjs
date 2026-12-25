@@ -54,10 +54,14 @@ export function parseConfig(env) {
   if (!StrKey.isValidContract(text("VEILPASS_CONTRACT_ID"))) problems.push("VEILPASS_CONTRACT_ID must be a Soroban contract ID that starts with C (see .env.example)");
   if (!StrKey.isValidEd25519PublicKey(text("VEILPASS_SOURCE_ACCOUNT"))) problems.push("VEILPASS_SOURCE_ACCOUNT must be a Stellar account ID that starts with G (see .env.example)");
   let network;
-  try {
-    network = resolveStellarNetwork(env.STELLAR_NETWORK, env.STELLAR_RPC_URL);
-  } catch (error) {
-    problems.push(`STELLAR_NETWORK or STELLAR_RPC_URL: ${error.message}`);
+  if (!text("STELLAR_NETWORK")) {
+    problems.push("STELLAR_NETWORK must be TESTNET or PUBLIC");
+  } else {
+    try {
+      network = resolveStellarNetwork(env.STELLAR_NETWORK, env.STELLAR_RPC_URL);
+    } catch (error) {
+      problems.push(`STELLAR_NETWORK or STELLAR_RPC_URL: ${error.message}`);
+    }
   }
   if (problems.length > 0) throw new ConfigError(problems);
 
