@@ -72,7 +72,7 @@ describe("SiteHeader", () => {
     usePathname.mockReturnValue("/dashboard/enroll");
     const { unmount } = render(<SiteHeader serviceHost />);
 
-    expect(screen.getByRole("link", { name: "Gate dashboard" })).toHaveAttribute("href", `${publicAppLinks.login}/dashboard`);
+    expect(screen.getByRole("link", { name: "Gate dashboard" })).toHaveAttribute("href", "/dashboard");
 
     expect(screen.getByText("Testnet")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Switch to Mainnet" })[0]).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");

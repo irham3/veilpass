@@ -30,7 +30,7 @@ export function SiteHeader({ serviceHost = false }: { serviceHost?: boolean }) {
   const links = [
     { href: `${publicAppLinks.home}/#apps`, label: "How it works" },
     { href: `${publicAppLinks.home}/docs`, label: "Docs" },
-    ...(serviceHost ? [{ href: `${publicAppLinks.login}/dashboard`, label: "Gate dashboard" }] : []),
+    ...(serviceHost ? [{ href: "/dashboard", label: "Gate dashboard" }] : []),
     { href: githubRepoUrl, label: "GitHub" },
     ...(serviceHost && peerNetworkLinks.login ? [{ href: `${peerNetworkLinks.login}${pathname}`, label: `Switch to ${peerNetworkLabel}` }] : []),
   ];

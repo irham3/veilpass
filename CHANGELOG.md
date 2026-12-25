@@ -7,6 +7,8 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 ### Changed
 
 - App A, App B and the demo guide say that the login can open in a new tab. Browsers on a Mac do that when they are full screen.
+- Testnet has its own addresses: `login-testnet.veilpass.dev`, `app-a-testnet.veilpass.dev` and `app-b-testnet.veilpass.dev`. The docs, the demo guide and the examples use them. The earlier names without `-testnet` keep working as Testnet. They are planned to move to Mainnet later, and this file will say so first.
+- `VEILPASS_LOGIN_ORIGIN` accepts a comma-separated list, for a login service that answers on two names.
 
 ## [0.4.4] - 2026-12-24
 

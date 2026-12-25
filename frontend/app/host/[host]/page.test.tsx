@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const { notFound } = vi.hoisted(() => ({ notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }) }));
 vi.mock("@/components/demo/host-demo", () => ({ HostDemo: ({ app }: { app: string }) => <div>{app}</div> }));
 vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "app-b.localhost:3000" }) }));
 
 import HostPage, { generateMetadata } from "./page";
 

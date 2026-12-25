@@ -98,8 +98,8 @@ describe("production acceptance probe", () => {
     vi.stubGlobal("fetch", vi.fn(async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
       if (url.endsWith("/api/health")) return Response.json({ ok: true });
-      if (url === "https://app-a.veilpass.dev" || url === "https://app-b.veilpass.dev") {
-        return new Response("Holder dashboard Private feedback https://login.veilpass.dev/dashboard/enroll https://veilpass.dev/demo");
+      if (url === "https://app-a-testnet.veilpass.dev" || url === "https://app-b-testnet.veilpass.dev") {
+        return new Response("Holder dashboard Private feedback https://login-testnet.veilpass.dev/dashboard/enroll https://veilpass.dev/demo");
       }
       if (url.endsWith("/api/challenges")) {
         const origin = new Headers(init?.headers).get("Origin");

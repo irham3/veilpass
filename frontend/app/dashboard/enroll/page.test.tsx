@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { EnrollmentFlow } = vi.hoisted(() => ({ EnrollmentFlow: vi.fn((props: { assetRule: { type: string; code: string; minimum: number }; returnTo?: string }) => <div>{`${props.assetRule.type}:${props.assetRule.code}:${props.assetRule.minimum}:${props.returnTo ?? "none"}`}</div>) }));
 vi.mock("@/components/enrollment/enrollment-flow", () => ({ EnrollmentFlow }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3000" }) }));
 
 import EnrollPage from "./page";
 

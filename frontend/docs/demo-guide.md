@@ -32,7 +32,7 @@ Never use a simulated panel as evidence of a live chain or zero-knowledge operat
 - Varial (formerly Freighter) for a new enrollment; keep it on **Stellar Testnet**.
 - A disposable Testnet holder account with the minimum native XLM balance shown on the enrollment page. Varial signs an off-chain enrollment message; enrollment does not transfer funds.
 - A separate operator account and explicit owner approval only if you are demonstrating contract writes or revocation. Do not reuse a holder credential after revoking it.
-- A clean browser profile with popups permitted for `login.veilpass.dev`.
+- A clean browser profile with popups permitted for `login-testnet.veilpass.dev`.
 
 Do not enter a seed phrase into VeilPass, a terminal, a form, or a recording. Review the current `contract:smoke` result and the durable credential-tree status with the operator before enrollment. A successful health endpoint alone does not prove that the on-chain root matches the server's Merkle tree.
 
@@ -67,8 +67,8 @@ The local `.env.example` and `env:local` helper are not substitutes for the vari
 The production review path uses the three public origins:
 
 - Landing and docs: [https://veilpass.dev](https://veilpass.dev)
-- Hosted login and enrollment: [https://login.veilpass.dev](https://login.veilpass.dev)
-- Host dApps: [https://app-a.veilpass.dev](https://app-a.veilpass.dev) and [https://app-b.veilpass.dev](https://app-b.veilpass.dev)
+- Hosted login and enrollment: [https://login-testnet.veilpass.dev](https://login-testnet.veilpass.dev)
+- Host dApps: [https://app-a-testnet.veilpass.dev](https://app-a-testnet.veilpass.dev) and [https://app-b-testnet.veilpass.dev](https://app-b-testnet.veilpass.dev)
 
 ### A. Review the privacy boundary
 
@@ -78,8 +78,8 @@ The production review path uses the three public origins:
 
 ### B. Inspect the gate and enroll
 
-1. Open `https://login.veilpass.dev/dashboard` and compare the displayed contract ID, gate, epoch, owner, and root with the current Testnet read.
-2. Open `https://login.veilpass.dev/dashboard/enroll` in the same browser profile that will be used for both host apps.
+1. Open `https://login-testnet.veilpass.dev/dashboard` and compare the displayed contract ID, gate, epoch, owner, and root with the current Testnet read.
+2. Open `https://login-testnet.veilpass.dev/dashboard/enroll` in the same browser profile that will be used for both host apps.
 3. Read and accept the enrollment disclosure. Select **Connect Varial and enroll**.
 4. If Varial asks to share the active public address, approve that request yourself. Confirm the wallet is on Testnet and the eligible native XLM balance is present.
 5. Review the exact enrollment message and approve the off-chain signature yourself. VeilPass stores the subject secret and credential in this browser's IndexedDB; the service issuer knows the wallet address during enrollment.
@@ -111,7 +111,7 @@ Call the SDK only from a browser event handler:
 ```ts
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
-const veilpass = new VeilPass({ loginOrigin: "https://login.veilpass.dev" });
+const veilpass = new VeilPass({ loginOrigin: "https://login-testnet.veilpass.dev" });
 
 async function signInFromButton() {
   try {

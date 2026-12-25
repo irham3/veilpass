@@ -64,7 +64,7 @@ const checks = [
   ["STELLAR_NETWORK", isStellarNetwork(process.env)],
   ["NEXT_PUBLIC_VEILPASS_GATE_ID", isServedGate(process.env)],
   ["VEILPASS_HOST_ORIGIN", isOriginAllowlist(process.env.VEILPASS_HOST_ORIGIN ?? "")],
-  ["VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.VEILPASS_LOGIN_ORIGIN ?? "")],
+  ["VEILPASS_LOGIN_ORIGIN", isOriginAllowlist(process.env.VEILPASS_LOGIN_ORIGIN ?? "")],
   ["NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN", isExactOrigin(process.env.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN ?? "")],
   ["DATABASE_URL", isPostgresUrl(process.env.DATABASE_URL ?? "")],
   ["VEILPASS_ISSUER_SECRET", StrKey.isValidEd25519SecretSeed(process.env.VEILPASS_ISSUER_SECRET ?? "")],

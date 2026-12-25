@@ -495,7 +495,7 @@ veilpass/
 The remaining wallet-controlled interaction is intentionally small and cannot be bypassed by the application:
 
 1. Open Varial on Stellar Testnet and make sure the account has enough XLM for Stellar's Testnet base reserve and transaction fee.
-2. Fund the Testnet account with at least the configured minimum XLM through Stellar Friendbot, then open [`https://login.veilpass.dev/dashboard/enroll`](https://login.veilpass.dev/dashboard/enroll), read and accept the enrollment disclosure, and select **Connect Varial and enroll**.
+2. Fund the Testnet account with at least the configured minimum XLM through Stellar Friendbot, then open [`https://login-testnet.veilpass.dev/dashboard/enroll`](https://login-testnet.veilpass.dev/dashboard/enroll), read and accept the enrollment disclosure, and select **Connect Varial and enroll**.
 3. Inspect and approve the enrollment message in Varial. Native XLM requires no custom asset trustline or claim transaction.
 4. Approve the separate enrollment message. The credential remains in that browser; App A and App B receive only scoped private IDs.
 

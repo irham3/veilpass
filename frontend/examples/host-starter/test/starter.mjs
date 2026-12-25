@@ -8,7 +8,7 @@ import { createVerifyQueue } from "../lib/verify-queue.mjs";
 
 const valid = {
   HOST_ORIGIN: "http://localhost:3000",
-  LOGIN_ORIGIN: "https://login.veilpass.dev",
+  LOGIN_ORIGIN: "https://login-testnet.veilpass.dev",
   DATABASE_URL: "postgres://user:pass@localhost:5433/db",
   SESSION_SECRET: "s".repeat(32),
   VEILPASS_CONTRACT_ID: StrKey.encodeContract(Buffer.alloc(32)),

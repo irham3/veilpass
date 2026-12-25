@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { HostDemo, type DemoAppId } from "@/components/demo/host-demo";
+import { appLinksFor } from "@/lib/public-app-links";
 import { stellarNetwork } from "@/lib/stellar/network";
 
 function isDemoApp(host: string): host is DemoAppId {
@@ -22,5 +24,5 @@ export async function generateMetadata({ params }: { params: Promise<{ host: str
 export default async function HostPage({ params }: { params: Promise<{ host: string }> }) {
   const { host } = await params;
   if (!isDemoApp(host)) notFound();
-  return <HostDemo app={host} />;
+  return <HostDemo app={host} links={appLinksFor((await headers()).get("host"))} />;
 }

@@ -38,6 +38,12 @@ describe("runtime configuration inspection", () => {
     });
   });
 
+  it("accepts a login service that answers on two origins, but not a broken list", () => {
+    const check = (value: string) => inspectRuntimeConfiguration({ ...complete, VEILPASS_LOGIN_ORIGIN: value }).checks.loginOrigin;
+    expect(check("https://login-testnet.example.test,https://login.example.test")).toBe(true);
+    expect(check("https://login-testnet.example.test,")).toBe(false);
+  });
+
   it("identifies malformed origins and a malformed database URL", () => {
     const report = inspectRuntimeConfiguration({ ...complete, DATABASE_URL: "postgresql://", VEILPASS_LOGIN_ORIGIN: "https://login.example.test/path" });
     expect(report.ok).toBe(false);
