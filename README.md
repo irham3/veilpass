@@ -47,7 +47,7 @@ VeilPass handles:
 - Exact-origin host challenge validation.
 - Popup/message-channel verification for host dApps.
 - Replay-resistant challenge consumption.
-- A Soroban gate registry on Stellar Testnet.
+- A Soroban gate registry on Stellar Testnet and Mainnet.
 - Browser-local Noir/UltraHonk membership proofs verified by the server against a pinned verification key.
 
 The product goal is narrow and deliberate: prove the private-login loop, preserve the privacy boundary, and avoid overstating what the MVP hides.
@@ -60,10 +60,10 @@ For a reviewer or demo session, the shortest path is:
 
 1. Open [https://veilpass.dev](https://veilpass.dev).
 2. Review the landing page privacy language; it should not claim anonymity.
-3. Open `/demo` and follow its three live steps: enroll, log in to App A, log in to App B. The simulation below them is labeled and is not acceptance evidence.
+3. Open `/demo?network=testnet` for a free run, or `/demo` for Mainnet, and follow its three live steps: enroll, log in to App A, log in to App B. The simulation below them is labeled and is not acceptance evidence.
 4. Confirm same-origin IDs stay stable while cross-origin IDs differ in the live host results.
-5. Open `/dashboard` to review the gate registry and operator surfaces.
-6. Open `/dashboard/enroll` with Varial set to Stellar Testnet.
+5. Open `https://login-testnet.veilpass.dev/dashboard` to review the gate registry and operator surfaces.
+6. Open `https://login-testnet.veilpass.dev/dashboard/enroll` with Varial set to Stellar Testnet.
 7. Accept the disclosure, then select **Connect Varial and enroll**. The default gate checks the wallet's native Testnet XLM balance; it does not create a custom-asset trustline or claim.
 8. Complete enrollment and verify that the host receives a minimized success result without a wallet address. Its verification request still carries the proof and public inputs. No swap, token purchase, or custom-asset setup is required; this live step still requires the durable database and gate-root publisher environment values described below.
 9. Check `frontend/docs/evidence/` for captured local test results, visuals, contract evidence, and proof boundary notes.
@@ -301,7 +301,7 @@ Soroban workspace:
 contracts/veilpass-gate
 ```
 
-The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login-mainnet.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. The Mainnet release is a beta. It has not had a formal security audit. [Testnet and Mainnet](https://veilpass.dev/docs/networks) compares the settings and shows an XLM rule and an issued-asset rule.
+The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. VeilPass has not had a formal security audit. [Testnet and Mainnet](https://veilpass.dev/docs/networks) compares the settings and shows an XLM rule and an issued-asset rule.
 
 Current Testnet deployment:
 
@@ -480,7 +480,7 @@ veilpass/
 
 ## MVP Boundaries
 
-- Stellar only. The public service runs on Testnet. The Mainnet release is a beta. It has not had a formal security audit.
+- Stellar only. The public service runs on Mainnet and Testnet. VeilPass has not had a formal security audit.
 - Varial only.
 - Eligibility is based on the configured asset and gate policy.
 - The enrollment issuer sees the wallet address.

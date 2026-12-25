@@ -29,8 +29,8 @@ function peerNetwork(): DemoNetwork[] {
   return login && appA && appB ? [{ key: peer, ...wording[peer], login, appA, appB }] : [];
 }
 
-/** The networks the demo guide can walk through, Testnet first. A deployment without a twin has one. */
-export const demoNetworks = [ownNetwork, ...peerNetwork()].sort((a, b) => b.key.localeCompare(a.key));
+/** The networks the demo guide can walk through, Mainnet first. A deployment without a twin has one. */
+export const demoNetworks = [ownNetwork, ...peerNetwork()].sort((a, b) => a.key.localeCompare(b.key));
 
 /** The requested network, or this deployment's own when the request names none that exists. */
 export function pickDemoNetwork(requested: unknown): DemoNetwork {
@@ -39,5 +39,5 @@ export function pickDemoNetwork(requested: unknown): DemoNetwork {
 
 export const demoPath = (key: DemoNetwork["key"]) => `/demo?network=${key}`;
 
-/** Where the landing page sends people who want the real network. Null when this deployment has no Mainnet. */
-export const mainnetDemoPath = demoNetworks.some(({ key }) => key === "mainnet") ? demoPath("mainnet") : null;
+/** Where the landing page sends people who want to try it without real XLM. Null when this deployment has no Testnet twin. */
+export const testnetDemoPath = stellarNetwork.isMainnet && demoNetworks.length > 1 ? demoPath("testnet") : null;

@@ -59,7 +59,7 @@ const lines = response.length + 2;
             <li key={slug} data-reveal="feed"><Link href={`/docs/${slug}`}><b>{title}</b><span>{text}</span><ArrowRightIcon weight="bold" aria-hidden="true" /></Link></li>
           ))}
         </ul>
-        <p className="fine" data-reveal="feed">Your verify route receives the proof and public inputs in transit: never log them. The Mainnet release is a beta and has not had a formal security audit.</p>
+        <p className="fine" data-reveal="feed">Your verify route receives the proof and public inputs in transit: never log them. VeilPass has not had a formal security audit.</p>
       </div>
       <div className="code">
         <pre tabIndex={0} aria-label="Login call">

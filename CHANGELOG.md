@@ -8,12 +8,15 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - `resolveStellarNetwork` has no default network. It throws when the name is empty, where it used to return Testnet. Pass `TESTNET` or `PUBLIC`. This affects `@veilpass/shared`, and `@veilpass/sdk` and `@veilpass/server`, which export it again.
 - The hosted app needs `NEXT_PUBLIC_STELLAR_NETWORK`, and the host starter needs `STELLAR_NETWORK`. Both example env files already set it to `TESTNET`.
+- `login.veilpass.dev`, `app-a.veilpass.dev`, `app-b.veilpass.dev` and `veilpass.dev` now serve Stellar Mainnet. An address without a network name used to mean Testnet. A Testnet app that still sets its login origin to `https://login.veilpass.dev` must change it to `https://login-testnet.veilpass.dev`, and its users enroll there once more. The README of the 0.4.4 packages still shows the old address.
 
 ### Changed
 
 - App A, App B and the demo guide say that the login can open in a new tab. Browsers on a Mac do that when they are full screen.
-- Testnet has its own addresses: `login-testnet.veilpass.dev`, `app-a-testnet.veilpass.dev` and `app-b-testnet.veilpass.dev`. The docs, the demo guide and the examples use them. The earlier names without `-testnet` keep working as Testnet. They are planned to move to Mainnet later, and this file will say so first.
-- The header, the demo guide and both demo apps share one network picker that shows Testnet and Mainnet side by side with the current one filled in. It replaces the "Switch to" link.
+- Testnet has its own addresses: `login-testnet.veilpass.dev`, `app-a-testnet.veilpass.dev` and `app-b-testnet.veilpass.dev`. The docs, the demo guide and the examples use them. The `-mainnet` addresses keep working for people who enrolled on them.
+- The header, the demo guide and both demo apps share one network picker that shows Mainnet and Testnet side by side with the current one filled in. It replaces the "Switch to" link.
+- `/demo` opens on Mainnet. The landing page also links to the free Testnet demo.
+- The Mainnet service is no longer labelled a beta. It still has not had a formal security audit.
 - `VEILPASS_LOGIN_ORIGIN` accepts a comma-separated list, for a login service that answers on two names.
 
 ## [0.4.4] - 2026-12-24

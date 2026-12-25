@@ -9,7 +9,7 @@ const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
 vi.mock("next/navigation", () => ({ usePathname }));
 vi.mock("@/lib/public-app-links", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/public-app-links")>()),
-  peerNetworkLinks: { login: "https://login-mainnet.veilpass.dev", appA: null, appB: null },
+  peerNetworkLinks: { login: "https://login.veilpass.dev", appA: null, appB: null },
 }));
 
 import { SiteHeader } from "./site-header";
@@ -75,12 +75,12 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Gate dashboard" })).toHaveAttribute("href", "/dashboard");
 
     expect(screen.getByText("Testnet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mainnet beta" })).toHaveAttribute("href", "https://login-mainnet.veilpass.dev/dashboard/enroll");
+    expect(screen.getByRole("link", { name: "Mainnet" })).toHaveAttribute("href", "https://login.veilpass.dev/dashboard/enroll");
     unmount();
 
     render(<SiteHeader />);
     expect(screen.queryByText("Testnet")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Mainnet beta" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Mainnet" })).not.toBeInTheDocument();
     usePathname.mockReturnValue("/");
   });
 

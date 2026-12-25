@@ -21,7 +21,7 @@ export function witnessFailureMessage(code: string): string {
   if (code === "CREDENTIAL_EXPIRED") return "This browser credential has expired. Renew it with Varial using the same wallet, and apps keep seeing the same private ID.";
   if (code === "GATE_MISMATCH") return "This login link names a gate that this deployment does not serve. Return to the app and try again.";
   if (code === "STALE_EPOCH") return "The gate epoch changed. Re-enroll this browser with Varial before logging in.";
-  if (code === "PROOF_INVALID") return "This browser credential failed issuer validation. Re-enroll with Varial.";
+  if (code === "PROOF_INVALID") return "This browser holds a credential from another Stellar network or issuer, so it does not work here. Enroll once more with Varial.";
   return "The credential witness service is unavailable. Retry after the operator checks the live gate configuration.";
 }
 

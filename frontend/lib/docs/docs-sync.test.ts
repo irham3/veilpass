@@ -109,10 +109,10 @@ describe("published and hosted docs stay aligned with the implementation", () =>
     expect(changelog).toContain(`## [${currentPackageVersion.version}]`);
   });
 
-  it("labels Mainnet as an unaudited beta and shows the configured Testnet contract", () => {
-    const beta = "The Mainnet release is a beta. It has not had a formal security audit.";
+  it("says that no formal audit happened and shows the configured Testnet contract", () => {
+    const audit = "VeilPass has not had a formal security audit.";
     const networks = JSON.stringify(docs.networks);
-    for (const text of [networks, githubReadme, ...["shared", "sdk", "server"].map((name) => read(`packages/${name}/README.md`))]) expect(text).toContain(beta);
+    for (const text of [networks, githubReadme, ...["shared", "sdk", "server"].map((name) => read(`packages/${name}/README.md`))]) expect(text).toContain(audit);
     const contractId = /^NEXT_PUBLIC_VEILPASS_CONTRACT_ID=(C\w+)$/m.exec(read(".env.example"))?.[1];
     expect(contractId).toBeDefined();
     expect(networks).toContain(`"Contract ID","${contractId}"`);

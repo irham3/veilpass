@@ -2,7 +2,7 @@
 
 Runtime-validated TypeScript contracts and origin/field helpers shared by the VeilPass browser SDK and server verifier. This package does not connect to a wallet, open a popup, create a proof, issue credentials, verify cryptography, persist challenges, or create a host application session.
 
-> **Product scope:** This package supplies runtime-validated protocol contracts and helpers for Stellar Testnet and Mainnet; it is not an anonymity product. The Mainnet release is a beta. It has not had a formal security audit. See [Testnet and Mainnet](https://veilpass.dev/docs/networks). Check [npm version history](https://www.npmjs.com/package/@veilpass/shared?activeTab=versions) for the current published patch.
+> **Product scope:** This package supplies runtime-validated protocol contracts and helpers for Stellar Testnet and Mainnet; it is not an anonymity product. VeilPass has not had a formal security audit. See [Testnet and Mainnet](https://veilpass.dev/docs/networks). Check [npm version history](https://www.npmjs.com/package/@veilpass/shared?activeTab=versions) for the current published patch.
 
 ## Install
 
