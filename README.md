@@ -19,7 +19,9 @@ A host dApp can learn that a user passed a policy, such as meeting a configured 
 > [!IMPORTANT]
 > VeilPass is **not an anonymity system**. The MVP does not hide IP address, browser fingerprint, timing, device state, issuer-side enrollment knowledge, or future on-chain activity. It only enforces the explicit privacy boundary documented in this repo: host apps do not receive the wallet address during verification.
 
-[Live Demo](https://veilpass.dev) · [Developer docs](https://veilpass.dev/docs) · [Quickstart](https://veilpass.dev/docs/quickstart) · [Host starter](frontend/examples/host-starter/README.md) · [Two-origin operator example](frontend/examples/two-origin-dapp/README.md) · [API reference](https://veilpass.dev/docs/api) · [Changelog](CHANGELOG.md) · [Test Report](frontend/docs/evidence/test-report.md) · [Contract Evidence](frontend/docs/evidence/contract.md) · [Proof Boundary](frontend/docs/evidence/proof.md) · [Delivery Status](frontend/docs/evidence/delivery-status.md)
+- **Try it**: [Live Demo](https://veilpass.dev), [Quickstart](https://veilpass.dev/docs/quickstart)
+- **Build**: [Developer docs](https://veilpass.dev/docs), [Host starter](frontend/examples/host-starter/README.md), [Two-origin operator example](frontend/examples/two-origin-dapp/README.md), [API reference](https://veilpass.dev/docs/api)
+- **Status**: [Changelog](CHANGELOG.md), [Test Report](frontend/docs/evidence/test-report.md), [Contract Evidence](frontend/docs/evidence/contract.md), [Proof Boundary](frontend/docs/evidence/proof.md), [Delivery Status](frontend/docs/evidence/delivery-status.md)
 
 ---
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { NetworkPicker } from "@/components/network-switch";
 import { DemoBench } from "@/components/demo/demo-bench";
 import { Reveals } from "@/components/motion/reveals";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
@@ -65,11 +65,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
         </div>
         {demoNetworks.length > 1 ? (
           <div className="nets">
-            <nav className="pick" aria-label="Stellar network">
-              {demoNetworks.map(({ key, label }) => (
-                <Link key={key} href={demoPath(key)} replace scroll={false} className={`p-${key}`} aria-current={key === network.key ? "true" : undefined}>{label}</Link>
-              ))}
-            </nav>
+            <NetworkPicker current={network.key} hrefs={{ testnet: demoPath("testnet"), mainnet: demoPath("mainnet") }} inPage />
             <p aria-live="polite">{network.note}</p>
           </div>
         ) : null}

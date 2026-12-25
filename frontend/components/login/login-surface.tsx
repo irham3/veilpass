@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
-import { NetworkBadge } from "@/components/network-badge";
+import { NetworkSwitch } from "@/components/network-switch";
 import { Mark, Paper } from "@/components/ticket/paper";
 import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { stellarNetwork } from "@/lib/stellar/network";
@@ -189,7 +189,7 @@ export function LoginSurface({ gateId, state, hostOrigin }: { gateId: string; st
   return (
     <main className="login-page">
       <div className="window login">
-        <div className="login-top"><span className="t-brand"><Mark />VeilPass</span><NetworkBadge tone="light" /></div>
+        <div className="login-top"><span className="t-brand"><Mark />VeilPass</span><NetworkSwitch /></div>
         <h1 className="login-title">Log in without sharing your wallet</h1>
         <p><b className="break-all">{host}</b> will learn that you qualify on Stellar {stellarNetwork.label} and get an ID made only for that site.</p>
 

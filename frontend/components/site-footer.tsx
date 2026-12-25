@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { peerNetworkLabel } from "@/components/network-badge";
+import { peerNetworkLabel } from "@/components/network-switch";
 import { Mark } from "@/components/ticket/paper";
 import { demoGuideUrl, feedbackFormUrl, githubRepoUrl, peerNetworkLinks, publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 
