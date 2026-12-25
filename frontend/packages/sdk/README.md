@@ -2,7 +2,7 @@
 
 Browser SDK for starting an origin-scoped VeilPass login through a popup. It opens the configured hosted login page, checks the popup's exact origin/source/state, posts a one-time challenge to the integrating host's backend, and submits the returned proof to that backend for server-side verification.
 
-> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. VeilPass has not had a formal security audit. This README describes `0.4.x`, which cannot exchange payloads with `0.3.x` or earlier. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
+> **Product scope:** This SDK works with VeilPass login services on Stellar Testnet and Mainnet; it is not a network-anonymity service. VeilPass has not had a formal security audit. This README describes `0.5.x`, which exchanges payloads with `0.4.x` but not with `0.3.x` or earlier. Check [npm version history](https://www.npmjs.com/package/@veilpass/sdk?activeTab=versions) for the current patch and review the [quickstart](https://veilpass.dev/docs/quickstart) before integrating.
 
 ## What this SDK does—and what the host must do
 
@@ -127,7 +127,7 @@ The host does not receive the wallet address in the verification payload or succ
 
 ## Compatibility and support
 
-Only the documented constructor and method are public. The current `0.4.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
+Only the documented constructor and method are public. The current `0.5.x` SDK uses fixed same-origin paths `/api/challenges` and `/api/verify`; custom endpoint paths are not configurable. Confirm this fits your app before integrating. The protocol and schema are versioned separately from your application; deploy server routes and hosted login changes with compatibility tests.
 
 Read the [identity semantics](https://veilpass.dev/docs/identity), [error reference](https://veilpass.dev/docs/errors), and [threat model](https://veilpass.dev/docs/threat-model). Open implementation issues at [GitHub](https://github.com/irham3/veilpass/issues); report vulnerabilities privately to the repository owner.
 

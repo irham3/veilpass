@@ -4,6 +4,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+In the npm packages, one function changes: `resolveStellarNetwork` no longer falls back to Testnet. Payloads are the same as in 0.4.x, so an app can move its browser and server packages one at a time. The rest of this release covers the hosted app and its addresses.
+
 ### Breaking
 
 - `resolveStellarNetwork` has no default network. It throws when the name is empty, where it used to return Testnet. Pass `TESTNET` or `PUBLIC`. This affects `@veilpass/shared`, and `@veilpass/sdk` and `@veilpass/server`, which export it again.

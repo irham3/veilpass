@@ -1,6 +1,6 @@
 {
   "name": "@veilpass/sdk",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "Browser popup client for VeilPass private eligibility login.",
   "license": "MIT",
   "author": "Irham Tri Ahmadi <irhamtria@gmail.com>",
@@ -41,7 +41,7 @@
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --sourcemap --tsconfig tsconfig.build.json"
   },
   "dependencies": {
-    "@veilpass/shared": "^0.4.4"
+    "@veilpass/shared": "^0.5.0"
   },
   "publishConfig": {
     "access": "public",
