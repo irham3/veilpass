@@ -8,7 +8,7 @@ import { loginFailureMessage } from "@/components/demo/login-failure";
 import { defaultGateId } from "@/lib/gate";
 import { NetworkBadge } from "@/components/network-badge";
 import { Ticket } from "@/components/ticket/ticket";
-import { demoGuideUrl, peerNetworkLinks, publicAppLinks } from "@/lib/public-app-links";
+import { demoGuideUrl, peerNetworkLinks, publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
 export type DemoAppId = "app-a" | "app-b";
@@ -22,8 +22,8 @@ const apps = {
     label: "App A",
     title: "Holder dashboard",
     intro: "You need an eligible wallet to open this page. App A checks that without learning which wallet it is.",
-    url: publicAppLinks.appA,
-    other: { label: "App B", url: publicAppLinks.appB },
+    link: "appA",
+    other: { label: "App B", link: "appB" },
     peer: peerNetworkLinks.appA,
     tone: "dark",
     button: "btn",
@@ -33,8 +33,8 @@ const apps = {
     label: "App B",
     title: "Private feedback",
     intro: "You need an eligible wallet to leave feedback. App B checks that without learning which wallet it is.",
-    url: publicAppLinks.appB,
-    other: { label: "App A", url: publicAppLinks.appA },
+    link: "appB",
+    other: { label: "App A", link: "appA" },
     peer: peerNetworkLinks.appB,
     tone: "light",
     button: "btn dark",
@@ -52,8 +52,8 @@ function readOtherId(): string | null {
 /** The demo apps are separate origins, so a new fragment always arrives with a new page load. */
 const subscribeToNothing = () => () => {};
 
-export function HostDemo({ app }: { app: DemoAppId }) {
-  const { key, label, title, intro, url, other, peer, tone, button } = apps[app];
+export function HostDemo({ app, links = publicAppLinks }: { app: DemoAppId; links?: AppLinks }) {
+  const { key, label, title, intro, link, other, peer, tone, button } = apps[app];
   const [view, setView] = useState<View>("checking");
   const [verifying, setVerifying] = useState(false);
   const [privateId, setPrivateId] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
     setView("signing-in");
     setVerifying(false);
     try {
-      const result = await new VeilPass({ loginOrigin: publicAppLinks.login }).login({ gateId: defaultGateId, onVerifying: () => setVerifying(true) });
+      const result = await new VeilPass({ loginOrigin: links.login }).login({ gateId: defaultGateId, onVerifying: () => setVerifying(true) });
       setPrivateId(result.privateAppId);
       setView("signed-in");
       focusHeading();
@@ -123,7 +123,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
 
       <main className="host">
         <div className="host-say">
-          <p className="site">{new URL(url).host}</p>
+          <p className="site">{new URL(links[link]).host}</p>
           <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
           <p role="status" aria-live="polite">
             {signedIn
@@ -137,7 +137,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
 
           {signedIn ? (
             <div className="row">
-              <a className={button} href={`${other.url}/#${otherIdKey}=${encodeURIComponent(privateId)}`}>{otherId ? `Back to ${other.label}` : `Next: log in to ${other.label}`}</a>
+              <a className={button} href={`${links[other.link]}/#${otherIdKey}=${encodeURIComponent(privateId)}`}>{otherId ? `Back to ${other.label}` : `Next: log in to ${other.label}`}</a>
               <button type="button" className="link" onClick={signOut}>Sign out</button>
             </div>
           ) : (
@@ -152,7 +152,7 @@ export function HostDemo({ app }: { app: DemoAppId }) {
         </div>
 
         <div>
-          <Ticket app={key} id={privateId ?? undefined} host={new URL(url).host} blank={!signedIn} torn className="alone" />
+          <Ticket app={key} id={privateId ?? undefined} host={new URL(links[link]).host} blank={!signedIn} torn className="alone" />
           <dl className="known">
             <div><dt>Your ID here</dt><dd>{signedIn ? <code data-testid="private-id">{privateId}</code> : "None yet"}</dd></div>
             <div><dt>Meets the rule</dt><dd>{signedIn ? "Yes" : "Not checked"}</dd></div>

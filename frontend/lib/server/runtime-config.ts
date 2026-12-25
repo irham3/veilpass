@@ -76,7 +76,7 @@ export function inspectRuntimeConfiguration(environment: RuntimeEnvironment = pr
   const checks = {
     database: isPostgresUrl(environment.DATABASE_URL),
     hostOrigin: isOriginAllowlist(environment.VEILPASS_HOST_ORIGIN),
-    loginOrigin: isExactOrigin(environment.VEILPASS_LOGIN_ORIGIN),
+    loginOrigin: isOriginAllowlist(environment.VEILPASS_LOGIN_ORIGIN),
     publicLoginOrigin: isExactOrigin(environment.NEXT_PUBLIC_VEILPASS_LOGIN_ORIGIN),
     contractId: StrKey.isValidContract(environment.NEXT_PUBLIC_VEILPASS_CONTRACT_ID ?? ""),
     sourceAccount: StrKey.isValidEd25519PublicKey(environment.NEXT_PUBLIC_VEILPASS_SOURCE_ACCOUNT ?? ""),

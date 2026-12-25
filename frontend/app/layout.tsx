@@ -6,7 +6,7 @@ import { RouteTransition } from "@/components/motion/route-transition";
 import { SiteAnalytics } from "@/components/site-analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { isDemoHost, isServiceHost } from "@/lib/public-app-links";
+import { appLinksFor, isDemoHost, isServiceHost } from "@/lib/public-app-links";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { absoluteUrl, seoKeywords, siteConfig } from "@/lib/seo";
 
@@ -135,7 +135,7 @@ export default async function RootLayout({
       <body>
         {onDemoHost ? null : <SiteHeader serviceHost={isServiceHost(host)} />}
         <RouteTransition>{children}</RouteTransition>
-        {onDemoHost ? null : <SiteFooter />}
+        {onDemoHost ? null : <SiteFooter links={appLinksFor(host)} />}
         <SiteAnalytics />
       </body>
     </html>

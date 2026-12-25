@@ -127,7 +127,7 @@ The challenge route must issue 32 bytes of cryptographically secure random entro
 
 ## Verification key and public inputs
 
-Your server needs one file: `veilpass_membership.vk`, the UltraHonk verification key. A login service serves it at its `/proof/` path. For Testnet that is `https://login.veilpass.dev/proof/veilpass_membership.vk`, with `manifest.json` in the same folder. Download the key once, check its SHA-256 against `verificationKeySha256` in the manifest, commit it next to your server code and load it from disk. Do not fetch it from the login origin on each request.
+Your server needs one file: `veilpass_membership.vk`, the UltraHonk verification key. A login service serves it at its `/proof/` path. For Testnet that is `https://login-testnet.veilpass.dev/proof/veilpass_membership.vk`, with `manifest.json` in the same folder. Download the key once, check its SHA-256 against `verificationKeySha256` in the manifest, commit it next to your server code and load it from disk. Do not fetch it from the login origin on each request.
 
 | File in `/proof/` | Does your server use it | What it is |
 | --- | --- | --- |

@@ -50,7 +50,7 @@ describe("Next runtime configuration", () => {
     expect(await deployed.rewrites?.()).toMatchObject({
       beforeFiles: expect.arrayContaining([
         { source: "/", has: [{ type: "host", value: "app-a-mainnet\\.veilpass\\.dev" }], destination: "/host/app-a" },
-        { source: "/", has: [{ type: "host", value: "app-b\\.veilpass\\.dev" }], destination: "/host/app-b" },
+        { source: "/", has: [{ type: "host", value: "app-b-testnet\\.veilpass\\.dev" }], destination: "/host/app-b" },
       ]),
     });
   });

@@ -31,7 +31,7 @@ Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 | --- | --- | --- |
 | `STELLAR_NETWORK` | `TESTNET` (default) | `PUBLIC` |
 | `STELLAR_RPC_URL` | optional | required: your Soroban RPC provider |
-| `LOGIN_ORIGIN` | `https://login.veilpass.dev` | `https://login-mainnet.veilpass.dev`, or the login service of your own gate |
+| `LOGIN_ORIGIN` | `https://login-testnet.veilpass.dev` | `https://login-mainnet.veilpass.dev`, or the login service of your own gate |
 | `VEILPASS_CONTRACT_ID`, `GATE_ID` | public Testnet gate | public Mainnet gate, or your own |
 
 The public Mainnet gate is `premium-holder` (at least 1 XLM), with login origin `https://login-mainnet.veilpass.dev` and contract `CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL`. The Mainnet release is a beta. It has not had a formal security audit.

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 
 import { EnrollmentFlow } from "@/components/enrollment/enrollment-flow";
-import { demoGuideUrl } from "@/lib/public-app-links";
+import { appLinksFor, demoGuideUrl } from "@/lib/public-app-links";
 import { stellarNetwork } from "@/lib/stellar/network";
 
 export const metadata: Metadata = {
@@ -33,7 +34,7 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="enrollment on-dark">
-      <EnrollmentFlow assetRule={assetRule} returnTo={returnTo}>
+      <EnrollmentFlow assetRule={assetRule} returnTo={returnTo} links={appLinksFor((await headers()).get("host"))}>
         <Link href={returnTo ?? demoGuideUrl} className="link back">{returnTo ? "Back to login" : "Back to the demo guide"}</Link>
         <h1>Enroll this browser</h1>
         <p>You do this once. Varial (formerly Freighter) proves the wallet is yours, then VeilPass saves a credential in this browser that logs you in to apps without showing them the wallet.</p>

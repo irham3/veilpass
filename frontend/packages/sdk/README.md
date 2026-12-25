@@ -42,7 +42,7 @@ import { VeilPass, VeilPassError } from "@veilpass/sdk";
 
 const veilpass = new VeilPass({
   // Exact login service origin, without a path or wildcard. This one is Stellar Testnet.
-  loginOrigin: "https://login.veilpass.dev",
+  loginOrigin: "https://login-testnet.veilpass.dev",
 });
 
 loginButton.addEventListener("click", async () => {

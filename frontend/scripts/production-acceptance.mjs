@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-const loginOrigin = process.env.VEILPASS_ACCEPTANCE_LOGIN_ORIGIN ?? "https://login.veilpass.dev";
-const appAOrigin = process.env.VEILPASS_ACCEPTANCE_APP_A_ORIGIN ?? "https://app-a.veilpass.dev";
-const appBOrigin = process.env.VEILPASS_ACCEPTANCE_APP_B_ORIGIN ?? "https://app-b.veilpass.dev";
+const loginOrigin = process.env.VEILPASS_ACCEPTANCE_LOGIN_ORIGIN ?? "https://login-testnet.veilpass.dev";
+const appAOrigin = process.env.VEILPASS_ACCEPTANCE_APP_A_ORIGIN ?? "https://app-a-testnet.veilpass.dev";
+const appBOrigin = process.env.VEILPASS_ACCEPTANCE_APP_B_ORIGIN ?? "https://app-b-testnet.veilpass.dev";
 const gateId = process.env.VEILPASS_ACCEPTANCE_GATE_ID ?? "premium-holder";
 const assetType = process.env.VEILPASS_ACCEPTANCE_ASSET_TYPE ?? "native";
 const assetCode = process.env.VEILPASS_ACCEPTANCE_ASSET_CODE ?? "XLM";

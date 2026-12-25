@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { PunchCard } from "@/components/ticket/punch-card";
-import { publicAppLinks } from "@/lib/public-app-links";
+import { publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
@@ -85,7 +85,7 @@ function assertExpectedSigner(expectedAddress: string, signerAddress: string) {
   }
 }
 
-export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: AssetRule; returnTo?: string; children?: ReactNode }) {
+export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, children }: { assetRule: AssetRule; returnTo?: string; links?: AppLinks; children?: ReactNode }) {
   const router = useRouter();
   const [disclosed, setDisclosed] = useState(false);
   const [status, setStatus] = useState("Not started");
@@ -360,7 +360,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
           <section aria-labelledby="already-title" className="panel">
             <h2 id="already-title">This browser is already enrolled</h2>
             <p>You can skip this page. Come back when the credential is about to expire. Enrolling again with the same wallet keeps your private IDs.</p>
-            <NextApps returnTo={returnTo} />
+            <NextApps returnTo={returnTo} links={links} />
           </section>
         ) : null}
 
@@ -401,7 +401,7 @@ export function EnrollmentFlow({ assetRule, returnTo, children }: { assetRule: A
             <h2 id="complete-title">You are enrolled</h2>
             <p>Log in to App A next, then App B, and compare the ID each one gives you. Clearing this site&apos;s data removes the credential. You would then need to enroll again, and apps would see new IDs.</p>
             {storagePersisted === false ? <p>Your browser may delete this credential if it runs low on space. If login asks you to enroll again, use the same wallet and your private IDs stay the same.</p> : null}
-            <NextApps />
+            <NextApps links={links} />
           </section>
         ) : null}
       </div>
@@ -435,12 +435,12 @@ function OverwriteConfirmation({ prompt, cancelRef, onAnswer }: { prompt: Overwr
   );
 }
 
-function NextApps({ returnTo }: { returnTo?: string }) {
+function NextApps({ returnTo, links }: { returnTo?: string; links: AppLinks }) {
   if (returnTo) return <a className="btn dark" href={returnTo}>Continue to login</a>;
   return (
     <div className="row">
-      <a className="btn dark" href={publicAppLinks.appA}>Continue to App A</a>
-      <a className="btn ghost" href={publicAppLinks.appB}>Continue to App B</a>
+      <a className="btn dark" href={links.appA}>Continue to App A</a>
+      <a className="btn ghost" href={links.appB}>Continue to App B</a>
     </div>
   );
 }
