@@ -25,9 +25,9 @@ export function DocsSearch() {
   const hits = searchDocs(query);
 
   function show() {
-    if (dialog.current?.open) return;
+    if (dialog.current!.open) return;
     setOpen(true);
-    dialog.current?.showModal();
+    dialog.current!.showModal();
   }
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function DocsSearch() {
   }, []);
 
   function go(href: string) {
-    dialog.current?.close();
+    dialog.current!.close();
     router.push(href);
   }
 
@@ -53,7 +53,7 @@ export function DocsSearch() {
           <Command shouldFilter={false} label="Search the docs">
             <div className="finder-top">
               <Command.Input autoFocus value={query} onValueChange={setQuery} placeholder="A word or an error code" />
-              <button type="button" onClick={() => dialog.current?.close()}>Close</button>
+              <button type="button" onClick={() => dialog.current!.close()}>Close</button>
             </div>
             <Command.List>
               {hits.map((hit) => (

@@ -25,6 +25,15 @@ describe("documentation article route", () => {
     expect(html).toContain("Copy</button>");
   });
 
+  it("renders lists, links between pages, and an edit link to the file the page lives in", async () => {
+    const quickstart = renderToStaticMarkup(await DocsPage({ params: Promise.resolve({ slug: ["quickstart"] }) }));
+    expect(quickstart).toContain("<li>Node 22.12 or newer</li>");
+    expect(quickstart).toContain('href="/docs/enrollment"');
+    expect(quickstart).toContain("/edit/master/frontend/lib/docs/guides.ts");
+    const client = renderToStaticMarkup(await DocsPage({ params: Promise.resolve({ slug: ["client"] }) }));
+    expect(client).toContain("/edit/master/frontend/lib/docs/content.ts");
+  });
+
   it("returns empty metadata for an unknown topic and rejects invalid routes", async () => {
     expect(await generateMetadata({ params: Promise.resolve({ slug: ["missing-topic"] }) })).toEqual({});
     await expect(DocsPage({ params: Promise.resolve({ slug: ["client", "extra"] }) })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
