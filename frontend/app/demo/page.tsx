@@ -8,7 +8,7 @@ import { demoNetworks, demoPath, pickDemoNetwork, type DemoNetwork } from "@/lib
 import { absoluteUrl, siteConfig } from "@/lib/seo";
 
 const description =
-  "Enroll once with Varial, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
+  "Enroll once with your Stellar wallet, log in to two separate apps, and see that each one gets a different private ID and neither gets your wallet address.";
 const socialTitle = "VeilPass demo: one wallet, two apps, two private IDs";
 
 export const metadata: Metadata = {
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 const stepsOn = (network: DemoNetwork) => [
   {
     title: "Enroll this browser",
-    text: "Connect Varial and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
-    action: { label: "Enroll with Varial", href: `${network.login}/dashboard/enroll` },
+    text: "Connect your wallet and sign one message. You do this once. If you have enrolled here before, the page tells you and you can skip ahead.",
+    action: { label: "Enroll with your wallet", href: `${network.login}/dashboard/enroll` },
   },
   {
     title: "Log in to App A",
@@ -60,6 +60,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
           <p>
             Three steps on live sites, about five minutes. Bring a desktop browser with the{" "}
             <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer">Varial wallet (formerly Freighter)<span className="sr-only"> (opens in a new tab)</span></a>{" "}
+            or the <a href="https://xbull.app/" target="_blank" rel="noopener noreferrer">xBull wallet<span className="sr-only"> (opens in a new tab)</span></a>{" "}
             set to Stellar {network.wallet}.
           </p>
         </div>

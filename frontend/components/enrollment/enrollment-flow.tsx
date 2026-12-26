@@ -3,7 +3,6 @@
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { getNetworkDetails, isConnected, requestAccess, signMessage, signTransaction } from "@stellar/varial-sdk";
 import { Asset, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -13,13 +12,13 @@ import { publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { defaultGateId } from "@/lib/gate";
 import { stellarNetwork } from "@/lib/stellar/network";
+import { type EnrollmentWallet, enrollmentWallets } from "@/lib/stellar/wallets";
 import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
 import { issuedCredentialSchema } from "@/packages/credential/src/schema";
 import { assertCredentialStorageWritable, loadCredential, requestPersistentStorage, saveCredential } from "@/packages/credential/src/store";
 import { createCredentialSecrets, warmProver } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
-export const VARIAL_INSTALL_URL = "https://varialwallet.com/";
 
 type AssetRule = { type: "native" | "credit"; code: string; issuer?: string; minimum: number };
 type Eligibility = { eligible?: boolean; hasTrustline?: boolean };
@@ -37,11 +36,11 @@ function phaseStep(phase: EnrollmentPhase) {
   return -1;
 }
 
-export function enrollmentButtonLabel(input: { complete: boolean; busy: boolean; phase: EnrollmentPhase; usesNativeXlm: boolean }) {
+export function enrollmentButtonLabel(input: { complete: boolean; busy: boolean; phase: EnrollmentPhase; usesNativeXlm: boolean; walletName: string }) {
   if (input.complete) return "Credential enrolled";
-  if (!input.busy) return input.usesNativeXlm ? "Connect Varial and enroll" : "Enroll this wallet";
-  if (input.phase === "connecting") return "Waiting for Varial…";
-  if (input.phase === "signing") return "Approve the message in Varial…";
+  if (!input.busy) return input.usesNativeXlm ? `Connect ${input.walletName} and enroll` : "Enroll this wallet";
+  if (input.phase === "connecting") return `Waiting for ${input.walletName}…`;
+  if (input.phase === "signing") return `Approve the message in ${input.walletName}…`;
   if (input.phase === "issuing" || input.phase === "saving") return "Finishing enrollment…";
   return "Checking wallet…";
 }
@@ -58,35 +57,32 @@ async function withTimeout<T>(promise: Promise<T>, milliseconds: number, message
   }
 }
 
-export function isVarialMissing(message: string): boolean {
-  return /varial was not found/i.test(message);
+export function walletMissingMessage(walletName: string): string {
+  return `${walletName} was not found. Install or unlock ${walletName}, then try again.`;
 }
 
-export function enrollmentIssueMessage(error?: string, requestId?: string): string {
-  if (error === "CHALLENGE_SPENT") return "This enrollment request has expired or was already used. Connect Varial again to create a fresh request.";
+export function enrollmentIssueMessage(walletName: string, error?: string, requestId?: string): string {
+  if (error === "CHALLENGE_SPENT") return `This enrollment request has expired or was already used. Connect ${walletName} again to create a fresh request.`;
   if (error === "ORIGIN_MISMATCH") return "This enrollment page was opened from an untrusted origin. Return to VeilPass and try again.";
-  if (error === "PROOF_INVALID") return `The enrollment signature did not match the selected Varial account. Keep the same ${stellarNetwork.label} account selected, then connect again.`;
+  if (error === "PROOF_INVALID") return `The enrollment signature did not match the selected ${walletName} account. Keep the same ${stellarNetwork.label} account selected, then connect again.`;
   if (error === "RATE_LIMITED") return "The daily enrollment limit for this wallet or gate has been reached. Nothing was enrolled. Try again tomorrow.";
-  if (error === "SERVICE_UNAVAILABLE") return `VeilPass could not finish enrollment right now. Your wallet was not enrolled and no funds were moved. Wait a moment, then connect Varial again.${requestId ? ` Support reference: ${requestId}.` : ""}`;
-  return "VeilPass could not finish enrollment. Connect Varial again to create a fresh request.";
+  if (error === "SERVICE_UNAVAILABLE") return `VeilPass could not finish enrollment right now. Your wallet was not enrolled and no funds were moved. Wait a moment, then connect ${walletName} again.${requestId ? ` Support reference: ${requestId}.` : ""}`;
+  return `VeilPass could not finish enrollment. Connect ${walletName} again to create a fresh request.`;
 }
 
 async function responseJson<T>(response: Response): Promise<T | null> {
   return response.json().catch(() => null) as Promise<T | null>;
 }
 
-function signedMessageText(signedMessage: string | Buffer) {
-  return typeof signedMessage === "string" ? signedMessage : signedMessage.toString("base64");
-}
-
-function assertExpectedSigner(expectedAddress: string, signerAddress: string) {
+function assertExpectedSigner(walletName: string, expectedAddress: string, signerAddress?: string) {
   if (!signerAddress || signerAddress !== expectedAddress) {
-    throw new Error(`Varial signed with a different account. Select the same ${stellarNetwork.label} account and connect again.`);
+    throw new Error(`${walletName} signed with a different account. Select the same ${stellarNetwork.label} account and connect again.`);
   }
 }
 
 export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, children }: { assetRule: AssetRule; returnTo?: string; links?: AppLinks; children?: ReactNode }) {
   const router = useRouter();
+  const [wallet, setWallet] = useState<EnrollmentWallet>(enrollmentWallets[0]);
   const [disclosed, setDisclosed] = useState(false);
   const [status, setStatus] = useState("Not started");
   const [complete, setComplete] = useState(false);
@@ -162,16 +158,16 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
 
   async function connectWallet() {
     setPhase("connecting");
-    setStatus("Waiting for Varial. Approve the connection request, or open the extension from your browser toolbar if no window appears.");
-    const connection = await withTimeout(isConnected(), 10_000, "Varial did not respond. Open or unlock the extension, then try again.");
-    if (!connection.isConnected || connection.error) throw new Error("Varial was not found. Install or unlock Varial, then try again.");
-    const access = await withTimeout(requestAccess(), 60_000, "Varial did not return an account. Open the extension, finish or cancel the pending request, then try again.");
+    setStatus(`Waiting for ${wallet.name}. Approve the connection request, or open the extension from your browser toolbar if no window appears.`);
+    const available = await withTimeout(wallet.isAvailable(), 10_000, `${wallet.name} did not respond. Open or unlock the extension, then try again.`);
+    if (!available) throw new Error(walletMissingMessage(wallet.name));
+    const access = await withTimeout(wallet.getAddress(), 60_000, `${wallet.name} did not return an account. Open the extension, finish or cancel the pending request, then try again.`);
     if (access.error || !access.address) throw new Error("Wallet access was rejected.");
     setWalletLabel(walletTagFor(access.address));
     setPhase("checking");
     setStatus(`Wallet connected. Confirming Stellar ${stellarNetwork.label} and the required balance.`);
-    const network = await withTimeout(getNetworkDetails(), 10_000, `Varial did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
-    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch Varial to Stellar ${stellarNetwork.label}, then try again.`);
+    const network = await withTimeout(wallet.getNetwork(), 10_000, `${wallet.name} did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
+    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch ${wallet.name} to Stellar ${stellarNetwork.label}, then try again.`);
     return access.address;
   }
 
@@ -183,13 +179,13 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
   }
 
   async function createTrustline(address: string) {
-    setStatus(`Approve the ${assetRule.code} trustline in Varial`);
+    setStatus(`Approve the ${assetRule.code} trustline in ${wallet.name}`);
     const account = await horizon.loadAccount(address);
     const transaction = new TransactionBuilder(account, { fee: "100", networkPassphrase: stellarNetwork.passphrase })
       .addOperation(Operation.changeTrust({ asset: new Asset(assetRule.code, assetRule.issuer) }))
       .setTimeout(180)
       .build();
-    const signed = await signTransaction(transaction.toXDR(), { networkPassphrase: stellarNetwork.passphrase, address });
+    const signed = await wallet.signTransaction(transaction.toXDR(), address);
     if (signed.error || !signed.signedTxXdr) throw new Error("Trustline approval was rejected.");
     setStatus(`Publishing the ${stellarNetwork.label} trustline`);
     await horizon.submitTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, stellarNetwork.passphrase));
@@ -214,25 +210,25 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
     const challenge = await responseJson<{ challengeId: string; message: string; gateId: string } & ApiError>(challengeResponse);
     if (!challengeResponse.ok || !challenge) {
       if (challenge?.error === "NOT_ELIGIBLE") throw new Error(usesNativeXlm
-        ? `The active Varial account needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}.`
-        : `The active Varial account needs at least ${assetRule.minimum} ${assetRule.code}. Select “Prepare demo wallet” to set up the ${stellarNetwork.label} fixture.`);
+        ? `The active ${wallet.name} account needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}.`
+        : `The active ${wallet.name} account needs at least ${assetRule.minimum} ${assetRule.code}. Select “Prepare demo wallet” to set up the ${stellarNetwork.label} fixture.`);
       throw new Error("Enrollment issuer is not configured. Try again in a moment.");
     }
     setPhase("signing");
-    setStatus("Varial needs one more approval. Review and sign the enrollment message; this is not a transaction and cannot move funds.");
-    const signed = await withTimeout(signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address }), 90_000, "The signature request timed out. Open Varial, cancel any old request, then connect again for a fresh challenge.");
+    setStatus(`${wallet.name} needs one more approval. Review and sign the enrollment message; this is not a transaction and cannot move funds.`);
+    const signed = await withTimeout(wallet.signMessage(challenge.message, address), 90_000, `The signature request timed out. Open ${wallet.name}, cancel any old request, then connect again for a fresh challenge.`);
     if (signed.error || !signed.signedMessage) throw new Error("Enrollment message signing was rejected.");
-    assertExpectedSigner(address, signed.signerAddress);
+    assertExpectedSigner(wallet.name, address, signed.signerAddress);
     setPhase("issuing");
     setStatus(`Signature approved. VeilPass is issuing the credential and updating the ${stellarNetwork.label} gate.`);
     const issueResponse = await fetchOrExplain("/api/enrollment/issue", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, gateId: challenge.gateId, signature: signedMessageText(signed.signedMessage), commitment }),
+      body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, gateId: challenge.gateId, signature: signed.signedMessage, commitment }),
     });
     if (!issueResponse.ok) {
       const errorBody = await responseJson<ApiError>(issueResponse);
-      throw new Error(enrollmentIssueMessage(errorBody?.error, errorBody?.requestId));
+      throw new Error(enrollmentIssueMessage(wallet.name, errorBody?.error, errorBody?.requestId));
     }
     const issued = issuedCredentialSchema.safeParse(await responseJson<unknown>(issueResponse));
     if (!issued.success) throw new Error("Issuer returned an unexpected response shape. Try again in a moment.");
@@ -304,19 +300,19 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
           }
           throw new Error(`This wallet has already used its one-time ${assetRule.code} ${stellarNetwork.label} setup. If you removed the asset, add the same custom asset again and contact the demo operator.`);
         }
-        if (challenge?.error === "ASSET_TRUSTLINE_REQUIRED") throw new Error(`Varial did not publish the ${assetRule.code} trustline yet. Wait a moment, then try again.`);
+        if (challenge?.error === "ASSET_TRUSTLINE_REQUIRED") throw new Error(`${wallet.name} did not publish the ${assetRule.code} trustline yet. Wait a moment, then try again.`);
         throw new Error("The demo asset service is temporarily unavailable. Try again in a moment.");
       }
 
-      setStatus(`Approve the one-time ${stellarNetwork.label} claim in Varial`);
-      const signed = await signMessage(challenge.message, { networkPassphrase: stellarNetwork.passphrase, address });
+      setStatus(`Approve the one-time ${stellarNetwork.label} claim in ${wallet.name}`);
+      const signed = await wallet.signMessage(challenge.message, address);
       if (signed.error || !signed.signedMessage) throw new Error("Demo asset claim signing was rejected.");
-      assertExpectedSigner(address, signed.signerAddress);
+      assertExpectedSigner(wallet.name, address, signed.signerAddress);
       setStatus(`Issuing ${assetRule.minimum} ${assetRule.code} on ${stellarNetwork.label}`);
       const issueResponse = await fetchOrExplain("/api/demo-asset/issue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, signature: signedMessageText(signed.signedMessage) }),
+        body: JSON.stringify({ challengeId: challenge.challengeId, address, message: challenge.message, signature: signed.signedMessage }),
       });
       const issuance = await responseJson<{ ok?: boolean } & ApiError>(issueResponse);
       if (!issueResponse.ok || !issuance?.ok) {
@@ -340,7 +336,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
 
   const disabled = !disclosed || complete || busyAction !== null;
   const activeStep = phaseStep(phase);
-  const enrollLabel = enrollmentButtonLabel({ complete, busy: busyAction === "enroll", phase, usesNativeXlm });
+  const enrollLabel = enrollmentButtonLabel({ complete, busy: busyAction === "enroll", phase, usesNativeXlm, walletName: wallet.name });
 
   const ruleText = usesNativeXlm
     ? `A wallet with at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. No swap, purchase or custom asset.`
@@ -372,6 +368,16 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
           </div>
         ) : null}
 
+        <fieldset className="wallets" disabled={busyAction !== null || complete}>
+          <legend>Your wallet</legend>
+          {enrollmentWallets.map((option) => (
+            <label key={option.id}>
+              <input type="radio" name="wallet" value={option.id} checked={option.id === wallet.id} onChange={() => { setWallet(option); setIssue(null); }} />
+              {option.name}
+            </label>
+          ))}
+        </fieldset>
+
         <label className="agree">
           <input type="checkbox" checked={disclosed} onChange={(event) => setDisclosed(event.target.checked)} />
           <span>I understand that VeilPass sees my wallet address and balance during enrollment. The apps I log in to do not. This does not hide my IP address or other network activity.</span>
@@ -392,7 +398,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
           <div role="alert" className="panel warn">
             <p><b>Enrollment could not continue</b></p>
             <p>{issue}</p>
-            {isVarialMissing(issue) ? <a href={VARIAL_INSTALL_URL} target="_blank" rel="noreferrer" className="link">Install or download Varial</a> : null}
+            {issue === walletMissingMessage(wallet.name) ? <a href={wallet.installUrl} target="_blank" rel="noreferrer" className="link">Install or download {wallet.name}</a> : null}
           </div>
         ) : null}
 

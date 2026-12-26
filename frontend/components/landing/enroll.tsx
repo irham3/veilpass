@@ -26,7 +26,7 @@ export function Enroll() {
     <section className="enroll on-dark" id="enroll" aria-labelledby="enroll-title" ref={root}>
       <div className="enroll-lead">
         <h2 id="enroll-title" data-reveal="title">Two prompts, once per browser</h2>
-        <p data-reveal="feed">Varial asks to connect, then to sign one readable message. It is not a transaction and it cannot move your funds. After that this browser logs in without opening the wallet.</p>
+        <p data-reveal="feed">Your wallet asks to connect, then to sign one readable message. It is not a transaction and it cannot move your funds. After that this browser logs in without opening the wallet.</p>
         <a className="btn" data-reveal="feed" href={enrollmentUrl}>Enroll this browser</a>
       </div>
       <PunchCard done={done} active={-1} />

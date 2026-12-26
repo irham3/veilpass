@@ -1,6 +1,6 @@
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
-/** Verify a Varial `signMessage` result using Stellar's SEP-53 format. */
+/** Verify a wallet's `signMessage` result using Stellar's SEP-53 format. */
 export function verifyStellarMessageSignature(input: {
   address: string;
   message: string;
