@@ -121,9 +121,17 @@ describe.each([
 ])("scroll sections (%o)", (media) => {
   beforeEach(() => stubMedia(media));
 
+  it("prints the same ID when someone logs in to an app again", () => {
+    render(<Apps />);
+    fireEvent.click(screen.getByRole("button", { name: "Log in to App A" }));
+    expect(screen.getByText("Visit 2, same ID")).toBeInTheDocument();
+    expect(screen.getByText("vp_appA_72f1")).toBeInTheDocument();
+    expect(screen.getAllByText("First visit")).toHaveLength(1);
+  });
+
   it("show the apps, the enrollment card, who sees what, the build and the close", () => {
     render(<><Apps /><Enroll /><Sight /><Build /><Close /></>);
-    expect(screen.getByRole("heading", { name: "A different ticket for every app" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "One wallet check, a different ticket for every app" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Two prompts, once per browser" })).toBeInTheDocument();
     expect(screen.getAllByText("Sees it").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Does not see it").length).toBeGreaterThan(0);

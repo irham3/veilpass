@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname }));
+const { usePathname, push } = vi.hoisted(() => ({ usePathname: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname, useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, onClick, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...props} onClick={(event) => { event.preventDefault(); onClick?.(event); }}>{children}</a> }));
 
 import { DocsSidebar } from "./docs-sidebar";
@@ -21,10 +21,10 @@ describe("documentation sidebar", () => {
     expect(details.hasAttribute("open")).toBe(false);
   });
 
-  it("shows the overview label for an unmatched path", () => {
+  it("shows the first page\'s label for an unmatched path", () => {
     usePathname.mockReturnValue("/docs/unknown");
     render(<DocsSidebar />);
-    expect(screen.getByText(/browse documentation/).closest("summary")!.textContent).toContain("Overview");
+    expect(screen.getByText(/browse documentation/).closest("summary")!.textContent).toContain("What is VeilPass");
   });
 
   it("lists the open page's sections and marks the one being read", async () => {
