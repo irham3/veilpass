@@ -1,6 +1,7 @@
 import { stellarNetworks } from "@/packages/shared/src/network";
 
 import { guides } from "./guides";
+import { project } from "./project";
 import { client, hostRoutes, mainnetContractId, mainnetSourceAccount, policyReader, proofVerifier, runStarter, server, sessionCode, storeCode, testnetContractId, testnetSourceAccount } from "./samples";
 import type { DocPage } from "./types";
 
@@ -9,6 +10,7 @@ export const docGroups: ReadonlyArray<{ label: string; pages: ReadonlyArray<read
   { label: "Integrate", pages: [["client", "Client SDK"], ["server", "Server verifier"], ["host-starter", "Host starter"], ["examples", "Two-origin example"], ["troubleshooting", "Troubleshooting"]] },
   { label: "Concepts", pages: [["networks", "Testnet and Mainnet"], ["identity", "Identity semantics"], ["privacy", "Privacy model"], ["threat-model", "Threat model"]] },
   { label: "Reference", pages: [["api", "API reference"], ["errors", "Errors"], ["contract", "Gate contract"], ["configuration", "Configuration"], ["upgrading", "Upgrading"]] },
+  { label: "Project", pages: [["roadmap", "Roadmap"], ["testing", "How we test"]] },
 ];
 
 export const docNav = docGroups.flatMap((group) => group.pages);
@@ -19,6 +21,7 @@ export const sectionId = (heading: string) => heading.toLowerCase().replace(/[^a
 
 export const docs: Record<string, DocPage> = {
   ...guides,
+  ...project,
   "host-starter": { title: "Host starter", intro: "A small standalone host with the challenge route, verify route and session already wired, using Express and Postgres.", sections: [
     { heading: "Run it", body: "You need Node 22.12 or newer and Docker, or any Postgres. The echo line adds a random SESSION_SECRET to .env.", code: runStarter, language: "bash", links: [{ label: "Open the host starter source", href: "https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter" }] },
     { heading: "Try a login", body: "Open http://localhost:3000. If this browser has no credential yet, follow the enroll link on the page, then press Log in with VeilPass. Enrollment needs Varial or xBull on Stellar Testnet and at least 1 XLM." },
