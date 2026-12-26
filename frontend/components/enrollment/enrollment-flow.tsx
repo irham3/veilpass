@@ -11,6 +11,7 @@ import { PunchCard } from "@/components/ticket/punch-card";
 import { publicAppLinks, type AppLinks } from "@/lib/public-app-links";
 import { fetchOrExplain } from "@/lib/fetch-or-explain";
 import { defaultGateId } from "@/lib/gate";
+import { friendbotUrl, requestTestnetXlm } from "@/lib/stellar/friendbot";
 import { stellarNetwork } from "@/lib/stellar/network";
 import { type EnrollmentWallet, enrollmentWallets } from "@/lib/stellar/wallets";
 import { chooseSecret, walletTagFor, type SecretChoice } from "@/packages/credential/src/renewal";
@@ -19,6 +20,7 @@ import { assertCredentialStorageWritable, loadCredential, requestPersistentStora
 import { createCredentialSecrets, warmProver } from "@/packages/proof/src/noir";
 
 const horizon = new Horizon.Server(stellarNetwork.horizonUrl);
+const faucetUrl = friendbotUrl(stellarNetwork);
 
 type AssetRule = { type: "native" | "credit"; code: string; issuer?: string; minimum: number };
 type Eligibility = { eligible?: boolean; hasTrustline?: boolean };
@@ -91,6 +93,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
   const [busyAction, setBusyAction] = useState<"prepare" | "enroll" | null>(null);
   const [phase, setPhase] = useState<EnrollmentPhase>("ready");
   const [walletLabel, setWalletLabel] = useState<string | null>(null);
+  const [addressToFund, setAddressToFund] = useState<string | null>(null);
   const [alreadyEnrolled, setAlreadyEnrolled] = useState(false);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [overwritePrompt, setOverwritePrompt] = useState<OverwritePrompt | null>(null);
@@ -249,23 +252,41 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
     }
   }
 
-  async function enrollExistingWallet() {
+  async function runEnrollment(steps: () => Promise<void>) {
+    setBusyAction("enroll");
+    setIssue(null);
     try {
-      setIssue(null);
-      await ensureStorageReady();
-      const address = await connectWallet();
-      setPhase("checking");
-      setStatus(`Checking this wallet for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}.`);
-      if (!(await readEligibility(address)).eligible) throw new Error(usesNativeXlm
-        ? `This wallet needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}. ${stellarNetwork.isMainnet ? "Add XLM to it" : "Fund it with Friendbot"}, then try again.`
-        : `This wallet does not yet have ${assetRule.minimum} ${assetRule.code}. ${offersDemoAsset ? "Select “Prepare demo wallet” — no swap or purchase is required." : "Use a wallet that already holds it, then try again."}`);
-      await completeEnrollment(address);
+      await steps();
     } catch (error) {
       setIssue(error instanceof Error ? error.message : "Enrollment failed.");
       setStatus("Stopped. The message below says what to do.");
     } finally {
       setBusyAction(null);
     }
+  }
+
+  async function enrollExistingWallet() {
+    setAddressToFund(null);
+    await ensureStorageReady();
+    const address = await connectWallet();
+    setPhase("checking");
+    setStatus(`Checking this wallet for at least ${assetRule.minimum} ${assetRule.code} on Stellar ${stellarNetwork.label}.`);
+    if ((await readEligibility(address)).eligible) return completeEnrollment(address);
+    if (!usesNativeXlm) throw new Error(`This wallet does not yet have ${assetRule.minimum} ${assetRule.code}. ${offersDemoAsset ? "Select “Prepare demo wallet” — no swap or purchase is required." : "Use a wallet that already holds it, then try again."}`);
+    const shortfall = `This wallet needs at least ${assetRule.minimum} XLM on Stellar ${stellarNetwork.label}.`;
+    if (!faucetUrl) throw new Error(`${shortfall} Add XLM to it, then try again.`);
+    setAddressToFund(address);
+    throw new Error(`${shortfall} You can get free test XLM here. Friendbot, Stellar’s faucet, will see the wallet address.`);
+  }
+
+  async function fundAndEnroll(url: string, address: string) {
+    setPhase("checking");
+    setStatus("Asking Friendbot for free test XLM.");
+    await requestTestnetXlm(url, address);
+    setStatus("Friendbot sent the test XLM. Waiting for the balance to appear.");
+    if (!(await waitForEligibility(address))) throw new Error("Friendbot sent the test XLM, but the balance has not appeared yet. Wait a moment, then try again.");
+    setAddressToFund(null);
+    await completeEnrollment(address);
   }
 
   async function prepareDemoWallet() {
@@ -374,7 +395,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
           <legend>Your wallet</legend>
           {enrollmentWallets.map((option) => (
             <label key={option.id}>
-              <input type="radio" name="wallet" value={option.id} checked={option.id === wallet.id} onChange={() => { setWallet(option); setIssue(null); }} />
+              <input type="radio" name="wallet" value={option.id} checked={option.id === wallet.id} onChange={() => { setWallet(option); setIssue(null); setAddressToFund(null); }} />
               {option.name}
             </label>
           ))}
@@ -387,7 +408,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
 
         <div className="row">
           {offersDemoAsset ? <button type="button" className="btn" disabled={disabled} aria-busy={busyAction === "prepare"} onClick={() => { setBusyAction("prepare"); void prepareDemoWallet(); }}>{complete ? "Enrolled" : busyAction === "prepare" ? `Preparing ${stellarNetwork.label} wallet…` : "Prepare demo wallet"}{busyAction === "prepare" ? spinner : null}</button> : null}
-          <button type="button" className={offersDemoAsset ? "btn ghost" : "btn"} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => { setBusyAction("enroll"); void enrollExistingWallet(); }}>{enrollLabel}{busyAction === "enroll" ? spinner : null}</button>
+          <button type="button" className={offersDemoAsset ? "btn ghost" : "btn"} disabled={disabled} aria-busy={busyAction === "enroll"} aria-describedby={!disclosed ? "enrollment-button-help" : undefined} onClick={() => void runEnrollment(enrollExistingWallet)}>{enrollLabel}{busyAction === "enroll" ? spinner : null}</button>
           {!disclosed ? <p id="enrollment-button-help" className="fine">Tick the box first.</p> : null}
         </div>
 
@@ -401,6 +422,7 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
             <p><b>Enrollment could not continue</b></p>
             <p>{issue}</p>
             {issue === walletMissingMessage(wallet.name) ? <a href={wallet.installUrl} target="_blank" rel="noreferrer" className="link">Install or download {wallet.name}</a> : null}
+            {faucetUrl && addressToFund ? <button type="button" className="btn dark" onClick={() => void runEnrollment(() => fundAndEnroll(faucetUrl, addressToFund))}>Get free test XLM and enroll</button> : null}
           </div>
         ) : null}
 

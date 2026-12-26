@@ -30,7 +30,7 @@ Never use a simulated panel as evidence of a live chain or zero-knowledge operat
 
 - A current desktop Chrome/Chromium or a modern mobile browser.
 - Varial (formerly Freighter) or xBull for a new enrollment; keep it on **Stellar Testnet**.
-- A disposable Testnet holder account with the minimum native XLM balance shown on the enrollment page. The wallet signs an off-chain enrollment message; enrollment does not transfer funds.
+- A disposable Testnet holder account with the minimum native XLM balance shown on the enrollment page. The wallet signs an off-chain enrollment message; enrollment does not transfer funds. If the balance is too low, select **Get free test XLM and enroll** when the page offers it.
 - A separate operator account and explicit owner approval only if you are demonstrating contract writes or revocation. Do not reuse a holder credential after revoking it.
 - A clean browser profile with popups permitted for `login-testnet.veilpass.dev`.
 

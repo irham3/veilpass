@@ -224,7 +224,7 @@ http://localhost:3000
 
 The generated `frontend/.env.local` supports the landing page, docs, fixture demo, dashboard, and live contract read path. It is ignored by git.
 
-For the public Testnet demo, VeilPass uses a native XLM eligibility rule: the wallet must hold the configured minimum Testnet XLM balance. This satisfies the asset-based eligibility gate without requiring a custom token, an issuer, a trustline, a swap, or a faucet. SDK and host-dApp integrators never need to manage wallet balances or assets.
+For the public Testnet demo, VeilPass uses a native XLM eligibility rule: the wallet must hold the configured minimum Testnet XLM balance. This satisfies the asset-based eligibility gate without requiring a custom token, an issuer, a trustline, or a swap. A Testnet wallet below the minimum can get free test XLM from Friendbot with one button on the enrollment page. SDK and host-dApp integrators never need to manage wallet balances or assets.
 
 An operator may configure a credit asset such as USDC instead by setting `VEILPASS_ASSET_TYPE=credit` and supplying the exact code and issuer. That policy intentionally restores the holder's trustline requirement. The legacy `npm run asset:issue -- <VARIAL_TESTNET_PUBLIC_KEY>` command is only for a credit-asset test fixture and is not part of the native-XLM reviewer or developer journey.
 

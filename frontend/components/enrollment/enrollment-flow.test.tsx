@@ -329,6 +329,33 @@ describe("enrollment interaction", () => {
     expect(signMessage).not.toHaveBeenCalled();
   });
 
+  it("funds an empty Testnet wallet with Friendbot, then enrolls it without connecting again", async () => {
+    let friendbotCalls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith("https://friendbot.stellar.org/")) {
+        friendbotCalls += 1;
+        if (friendbotCalls === 1) throw new TypeError("Failed to fetch");
+        return { ok: true };
+      }
+      if (url.endsWith("/eligibility")) return { ok: true, json: async () => ({ eligible: friendbotCalls === 2 }) };
+      if (url.endsWith("/challenge")) return { ok: true, json: async () => ({ challengeId: "challenge", message: "message", gateId: "premium-holder" }) };
+      return { ok: true, json: async () => issuedCredential };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Get free test XLM and enroll" }));
+    expect(await screen.findByText(/Friendbot did not add test XLM/)).toBeInTheDocument();
+    expect(signMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Get free test XLM and enroll" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url === `https://friendbot.stellar.org/?addr=${address}`)).toHaveLength(2);
+    expect(requestAccess).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Get free test XLM and enroll" })).not.toBeInTheDocument();
+  });
+
   it("reports malformed issuer responses and rejected wallet access without saving credentials", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
