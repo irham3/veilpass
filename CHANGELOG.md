@@ -8,6 +8,8 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - The docs open with a "What is VeilPass" page that explains the problem, the flow and when VeilPass does not fit. There are new pages for the glossary, troubleshooting and upgrading, a search over every section (Ctrl+K or Cmd+K), and an edit link on each page.
 - The Server verifier page has complete code for the two host routes, the Postgres store and the session.
+- People can enroll with xBull as well as Varial. The enrollment page asks which wallet to use, and its messages name that wallet. The issuer checks the signature the same way for both. The operator dashboard still uses Varial.
+- On Testnet, a wallet with too little XLM gets a "Get free test XLM and enroll" button. It asks Friendbot, Stellar's faucet, from the visitor's browser and then continues the enrollment. Mainnet has no such button.
 
 ### Changed
 

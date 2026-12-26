@@ -19,6 +19,7 @@ export const seoKeywords = [
   "origin scoped identity",
   "Varial wallet",
   "Freighter wallet",
+  "xBull wallet",
   "Soroban gate registry",
 ] as const;
 

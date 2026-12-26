@@ -19,7 +19,7 @@ npm start
 
 `--wait` returns once Postgres reports healthy. With your own Postgres, `npm run db:init` also retries for about 15 seconds. The compose database listens on 127.0.0.1 only and uses fixed local credentials: do not reuse them anywhere else. `npm start` stops at once and lists every missing or invalid setting by name.
 
-Open http://localhost:3000. The server listens on `PORT` (default 3000); if you change it, change `HOST_ORIGIN` to match, because challenges are bound to that exact origin. If you have not enrolled yet, use the Enroll link on that page: it needs Varial on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
+Open http://localhost:3000. The server listens on `PORT` (default 3000); if you change it, change `HOST_ORIGIN` to match, because challenges are bound to that exact origin. If you have not enrolled yet, use the Enroll link on that page: it needs Varial or xBull on Stellar Testnet and at least 1 XLM. Then press **Log in with VeilPass**.
 
 Test it: `npm test` runs the startup-check tests with Node's built-in runner.
 

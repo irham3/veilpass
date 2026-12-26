@@ -49,37 +49,28 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/packages/credential/src/store", () => ({ loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets, warmProver: vi.fn() }));
 
-import { enrollmentButtonLabel, enrollmentIssueMessage, VARIAL_INSTALL_URL, isVarialMissing } from "./enrollment-flow";
+import { enrollmentButtonLabel, enrollmentIssueMessage } from "./enrollment-flow";
 
 describe("Varial enrollment recovery", () => {
-  it("detects the missing-extension error", () => {
-    expect(isVarialMissing("Varial was not found. Install or unlock Varial, then try again.")).toBe(true);
-    expect(isVarialMissing("Wallet access was rejected.")).toBe(false);
-  });
-
-  it("uses the official Varial install URL", () => {
-    expect(VARIAL_INSTALL_URL).toBe("https://varialwallet.com/");
-  });
-
   it("turns enrollment API failures into actionable, non-alarming guidance", () => {
-    expect(enrollmentIssueMessage("SERVICE_UNAVAILABLE", "req-123")).toContain("no funds were moved");
-    expect(enrollmentIssueMessage("SERVICE_UNAVAILABLE", "req-123")).toContain("req-123");
-    expect(enrollmentIssueMessage("SERVICE_UNAVAILABLE")).not.toContain("Support reference:");
-    expect(enrollmentIssueMessage("CHALLENGE_SPENT")).toContain("fresh request");
-    expect(enrollmentIssueMessage("PROOF_INVALID")).toContain("selected Varial account");
-    expect(enrollmentIssueMessage("ORIGIN_MISMATCH")).toContain("untrusted origin");
-    expect(enrollmentIssueMessage("RATE_LIMITED")).toContain("Try again tomorrow");
-    expect(enrollmentIssueMessage("UNKNOWN")).toContain("fresh request");
+    expect(enrollmentIssueMessage("Varial", "SERVICE_UNAVAILABLE", "req-123")).toContain("no funds were moved");
+    expect(enrollmentIssueMessage("Varial", "SERVICE_UNAVAILABLE", "req-123")).toContain("req-123");
+    expect(enrollmentIssueMessage("Varial", "SERVICE_UNAVAILABLE")).not.toContain("Support reference:");
+    expect(enrollmentIssueMessage("Varial", "CHALLENGE_SPENT")).toContain("fresh request");
+    expect(enrollmentIssueMessage("Varial", "PROOF_INVALID")).toContain("selected Varial account");
+    expect(enrollmentIssueMessage("Varial", "ORIGIN_MISMATCH")).toContain("untrusted origin");
+    expect(enrollmentIssueMessage("Varial", "RATE_LIMITED")).toContain("Try again tomorrow");
+    expect(enrollmentIssueMessage("Varial", "UNKNOWN")).toContain("fresh request");
   });
 
   it("names the step the enrollment button is waiting on", () => {
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "connecting", usesNativeXlm: true })).toBe("Waiting for Varial…");
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "signing", usesNativeXlm: true })).toBe("Approve the message in Varial…");
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "issuing", usesNativeXlm: true })).toBe("Finishing enrollment…");
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "saving", usesNativeXlm: false })).toBe("Finishing enrollment…");
-    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "checking", usesNativeXlm: true })).toBe("Checking wallet…");
-    expect(enrollmentButtonLabel({ complete: false, busy: false, phase: "ready", usesNativeXlm: false })).toBe("Enroll this wallet");
-    expect(enrollmentButtonLabel({ complete: true, busy: false, phase: "complete", usesNativeXlm: true })).toBe("Credential enrolled");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "connecting", usesNativeXlm: true, walletName: "Varial" })).toBe("Waiting for Varial…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "signing", usesNativeXlm: true, walletName: "Varial" })).toBe("Approve the message in Varial…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "issuing", usesNativeXlm: true, walletName: "Varial" })).toBe("Finishing enrollment…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "saving", usesNativeXlm: false, walletName: "Varial" })).toBe("Finishing enrollment…");
+    expect(enrollmentButtonLabel({ complete: false, busy: true, phase: "checking", usesNativeXlm: true, walletName: "Varial" })).toBe("Checking wallet…");
+    expect(enrollmentButtonLabel({ complete: false, busy: false, phase: "ready", usesNativeXlm: false, walletName: "Varial" })).toBe("Enroll this wallet");
+    expect(enrollmentButtonLabel({ complete: true, busy: false, phase: "complete", usesNativeXlm: true, walletName: "Varial" })).toBe("Credential enrolled");
   });
 });
 
@@ -167,7 +158,7 @@ describe("enrollment interaction", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
 
     expect(await screen.findByText("Enrollment could not continue")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Install or download Varial/ })).toHaveAttribute("href", VARIAL_INSTALL_URL);
+    expect(screen.getByRole("link", { name: /Install or download Varial/ })).toHaveAttribute("href", "https://varialwallet.com/");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -188,6 +179,33 @@ describe("enrollment interaction", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("enrolls with xBull and never calls Varial", async () => {
+    const xBullSignMessage = vi.fn(async () => ({ signedMessage: "xbull-signature", signerAddress: address }));
+    vi.stubGlobal("xBullSDK", undefined);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ challengeId: "challenge", message: "message", gateId: "premium-holder" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => issuedCredential });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    fireEvent.click(screen.getByRole("radio", { name: "xBull" }));
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect xBull and enroll" }));
+    expect(await screen.findByText("xBull was not found. Install or unlock xBull, then try again.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Install or download xBull" })).toHaveAttribute("href", expect.stringContaining("chromewebstore.google.com/detail/xbull-wallet/"));
+
+    vi.stubGlobal("xBullSDK", {
+      getAddress: async () => ({ address }),
+      getNetwork: async () => ({ error: { code: -1, message: {} } }),
+      signMessage: xBullSignMessage,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Connect xBull and enroll" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ address, signature: "xbull-signature" });
+    expect(isConnected).not.toHaveBeenCalled();
+    expect(signMessage).not.toHaveBeenCalled();
   });
 
   it("recovers from unavailable Varial, rejected account access, and network lookup errors", async () => {
@@ -309,6 +327,51 @@ describe("enrollment interaction", () => {
     expect(await screen.findByText(/needs at least 1 XLM on Stellar Testnet/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(signMessage).not.toHaveBeenCalled();
+  });
+
+  it("funds an empty Testnet wallet with Friendbot, then enrolls it without connecting again", async () => {
+    let friendbotCalls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith("https://friendbot.stellar.org/")) {
+        friendbotCalls += 1;
+        if (friendbotCalls === 1) throw new TypeError("Failed to fetch");
+        return { ok: true };
+      }
+      if (url.endsWith("/eligibility")) return { ok: true, json: async () => ({ eligible: friendbotCalls === 2 }) };
+      if (url.endsWith("/challenge")) return { ok: true, json: async () => ({ challengeId: "challenge", message: "message", gateId: "premium-holder" }) };
+      return { ok: true, json: async () => issuedCredential };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EnrollmentFlow assetRule={nativeRule} />);
+    approveDisclosure();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Get free test XLM and enroll" }));
+    expect(await screen.findByText(/Friendbot did not add test XLM/)).toBeInTheDocument();
+    expect(signMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Get free test XLM and enroll" }));
+    expect(await screen.findByRole("heading", { name: "You are enrolled" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url === `https://friendbot.stellar.org/?addr=${address}`)).toHaveLength(2);
+    expect(requestAccess).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Get free test XLM and enroll" })).not.toBeInTheDocument();
+  });
+
+  it("does not send a wallet to Friendbot twice while its new balance is still on the way", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ eligible: false }) })));
+      render(<EnrollmentFlow assetRule={nativeRule} />);
+      approveDisclosure();
+      fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      fireEvent.click(screen.getByRole("button", { name: "Get free test XLM and enroll" }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      expect(screen.getByText(/balance has not appeared yet/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Get free test XLM and enroll" })).not.toBeInTheDocument();
+      expect(signMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports malformed issuer responses and rejected wallet access without saving credentials", async () => {

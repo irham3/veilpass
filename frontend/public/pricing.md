@@ -6,8 +6,8 @@ VeilPass is currently an MVP. It is free on Stellar Testnet and Mainnet. It has 
 
 - Price: $0/month
 - Network: Stellar Testnet
-- Wallet: Varial (formerly Freighter)
-- Included: public landing page and developer docs, two-origin demo, Varial Testnet enrollment, Soroban gate-registry source and Testnet deployment, published SDK/server/shared integration primitives, and test-oriented scripts
+- Wallets: Varial (formerly Freighter) or xBull
+- Included: public landing page and developer docs, two-origin demo, Testnet enrollment with Varial or xBull, Soroban gate-registry source and Testnet deployment, published SDK/server/shared integration primitives, and test-oriented scripts
 - Limits: no paid plan or SLA; no managed customer dashboard; host applications must build their own challenge/verification API routes, durable storage, pinned proof verifier, policy adapter, and user session
 - Best for: reviewers, hackathon judges, testnet experimentation, and developers evaluating the privacy boundary
 

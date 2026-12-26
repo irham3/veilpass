@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { Mark, Paper } from "./paper";
 
 export const ENROLLMENT_STEPS = [
-  { label: "Connect Varial", detail: "First prompt: share your address with VeilPass" },
+  { label: "Connect your wallet", detail: "First prompt: share your address with VeilPass" },
   { label: "Check the wallet", detail: "VeilPass confirms the network and the balance" },
   { label: "Sign a message", detail: "Second prompt: not a transaction, moves no funds" },
   { label: "Save the credential", detail: "It is stored only in this browser" },
