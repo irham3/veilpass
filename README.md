@@ -451,8 +451,9 @@ Tracked evidence lives under `frontend/docs/evidence/`.
 | Live-acceptance operator runbook | [operator-acceptance-runbook-2026-09-10.md](frontend/docs/evidence/operator-acceptance-runbook-2026-09-10.md) |
 | Landing screenshot | [landing-desktop.png](frontend/docs/evidence/landing-desktop.png) |
 | Demo screenshot | [demo-desktop.png](frontend/docs/evidence/demo-desktop.png) |
-| Developer explainer video | [VeilPass_Developer_Explainer_EN_2026-09-30.mp4](frontend/docs/evidence/VeilPass_Developer_Explainer_EN_2026-09-30.mp4) |
-| English captions | [VeilPass_Developer_Explainer_EN_2026-09-30.srt](frontend/docs/evidence/VeilPass_Developer_Explainer_EN_2026-09-30.srt) |
+| Live developer demo, December 2026 | [VeilPass_Live_Developer_Demo_EN_2026-12-26.mp4](frontend/docs/evidence/VeilPass_Live_Developer_Demo_EN_2026-12-26.mp4), [subtitles](frontend/docs/evidence/VeilPass_Live_Developer_Demo_EN_2026-12-26.srt), [what was recorded](frontend/docs/evidence/VeilPass_Live_Demo_Evidence_EN_2026-12-26.md) |
+| Developer explainer video, September 2026 | [VeilPass_Developer_Explainer_EN_2026-09-30.mp4](frontend/docs/evidence/VeilPass_Developer_Explainer_EN_2026-09-30.mp4) |
+| Its English captions | [VeilPass_Developer_Explainer_EN_2026-09-30.srt](frontend/docs/evidence/VeilPass_Developer_Explainer_EN_2026-09-30.srt) |
 | Final project report | [VeilPass_Final_Report_2026-09-30.docx](frontend/docs/evidence/VeilPass_Final_Report_2026-09-30.docx) |
 
 ---
