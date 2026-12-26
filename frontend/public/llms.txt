@@ -47,6 +47,8 @@ Reference implementation: the host starter in frontend/examples/host-starter (Ex
 - Two-origin operator example and production checklist: https://veilpass.dev/docs/examples
 - Standalone host starter: https://veilpass.dev/docs/host-starter
 - Self-hosting configuration: https://veilpass.dev/docs/configuration
+- Roadmap, with contract login on Testnet: https://veilpass.dev/docs/roadmap
+- Test layers and commands: https://veilpass.dev/docs/testing
 - Pricing and MVP availability: https://veilpass.dev/pricing.md
 - GitHub source, tests, packages, and evidence: https://github.com/irham3/veilpass
 - npm `@veilpass/sdk`: https://www.npmjs.com/package/@veilpass/sdk

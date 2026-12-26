@@ -8,6 +8,8 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - The docs open with a "What is VeilPass" page that explains the problem, the flow and when VeilPass does not fit. There are new pages for the glossary, troubleshooting and upgrading, a search over every section (Ctrl+K or Cmd+K), and an edit link on each page.
 - The Server verifier page has complete code for the two host routes, the Postgres store and the session.
+- The docs have a Roadmap page and a page on how VeilPass is tested.
+- A Testnet trial in `contracts/contract-login-trial`: a sample mint contract accepts a zero-knowledge proof from the VeilPass circuit. It is an experiment, not a feature you can use.
 
 ### Changed
 
