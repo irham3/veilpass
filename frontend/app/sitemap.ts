@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 
 // This is a release timestamp, not a generated "now" value: search engines
 // should only see a sitemap change when the public content actually changed.
-const lastModified = new Date("2026-12-13T00:00:00.000Z");
+const lastModified = new Date("2026-12-26T00:00:00.000Z");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const docs = docNav.map(([slug]) => ({

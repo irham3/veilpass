@@ -14,7 +14,7 @@ describe("public SEO routes", () => {
     expect(urls.some((url) => url.includes("/dashboard") || url.includes("/login"))).toBe(false);
     expect(entries.every((entry) => {
       const value = entry.lastModified;
-      return (typeof value === "string" ? value : value?.toISOString()) === "2026-12-13T00:00:00.000Z";
+      return (typeof value === "string" ? value : value?.toISOString()) === "2026-12-26T00:00:00.000Z";
     })).toBe(true);
   });
 

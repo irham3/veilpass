@@ -307,7 +307,7 @@ test("docs navigation stays oriented without replaying route-entry animation", a
   await page.goto("/docs");
   await expect(page.locator(".route-transition")).toHaveCount(0);
   if (testInfo.project.name === "mobile") {
-    const article = page.getByRole("heading", { level: 1, name: "Developer documentation" });
+    const article = page.getByRole("heading", { level: 1, name: "What is VeilPass" });
     const box = await article.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.y).toBeLessThan(page.viewportSize()!.height);
