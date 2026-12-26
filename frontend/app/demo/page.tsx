@@ -58,10 +58,9 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
         <div className="top-say">
           <h1>Log in to two apps without showing your wallet</h1>
           <p>
-            Three steps on live sites, about five minutes. Bring a desktop browser with the{" "}
-            <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer">Varial wallet (formerly Freighter)<span className="sr-only"> (opens in a new tab)</span></a>{" "}
-            or the <a href="https://xbull.app/" target="_blank" rel="noopener noreferrer">xBull wallet<span className="sr-only"> (opens in a new tab)</span></a>{" "}
-            set to Stellar {network.wallet}.
+            Three steps on live sites, about five minutes. Bring a desktop browser with{" "}
+            <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer">Varial (formerly Freighter)<span className="sr-only"> (opens in a new tab)</span></a>{" "}
+            or another supported wallet set to Stellar {network.wallet}. The enrollment page lists them.
           </p>
         </div>
         {demoNetworks.length > 1 ? (

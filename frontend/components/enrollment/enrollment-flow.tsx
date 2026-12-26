@@ -166,8 +166,10 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
     setWalletLabel(walletTagFor(access.address));
     setPhase("checking");
     setStatus(`Wallet connected. Confirming Stellar ${stellarNetwork.label} and the required balance.`);
-    const network = await withTimeout(wallet.getNetwork(), 10_000, `${wallet.name} did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
-    if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch ${wallet.name} to Stellar ${stellarNetwork.label}, then try again.`);
+    if (wallet.getNetwork) {
+      const network = await withTimeout(wallet.getNetwork(), 10_000, `${wallet.name} did not report its network. Reopen the extension and confirm Stellar ${stellarNetwork.label}.`);
+      if (network.error || network.networkPassphrase !== stellarNetwork.passphrase) throw new Error(`Switch ${wallet.name} to Stellar ${stellarNetwork.label}, then try again.`);
+    }
     return access.address;
   }
 

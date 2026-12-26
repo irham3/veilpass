@@ -14,6 +14,7 @@ vi.mock("@stellar/varial-sdk", () => ({
   signMessage: vi.fn(),
   signTransaction: vi.fn(),
 }));
+vi.mock("@lobstrco/signer-extension-api", () => ({ isConnected: async () => true, getPublicKey: async () => "GLOBSTR" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/packages/credential/src/store", () => ({ loadCredential: async () => null, saveCredential: vi.fn(), assertCredentialStorageWritable: async () => undefined, requestPersistentStorage: async () => true }));
 vi.mock("@/packages/proof/src/noir", () => ({ createCredentialSecrets: vi.fn(), warmProver: vi.fn() }));
@@ -36,6 +37,13 @@ describe("enrollment on Mainnet", () => {
     await enrollWithoutBalance("Enroll this wallet");
     expect(screen.getByText(/Use a wallet that already holds it/)).toBeInTheDocument();
     expect(screen.queryByText(/prepare demo wallet/i)).not.toBeInTheDocument();
+  });
+
+  it("checks a LOBSTR account on the issuer's network, since LOBSTR cannot name its own", async () => {
+    render(<EnrollmentFlow assetRule={{ type: "native", code: "XLM", minimum: 1 }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "LOBSTR" }));
+    await enrollWithoutBalance("Connect LOBSTR and enroll");
+    expect(fetch).toHaveBeenCalledWith("/api/enrollment/eligibility", expect.objectContaining({ body: JSON.stringify({ address: "GLOBSTR" }) }));
   });
 
   it("does not point Mainnet users to Friendbot", async () => {

@@ -194,7 +194,7 @@ describe("enrollment interaction", () => {
     approveDisclosure();
     fireEvent.click(screen.getByRole("button", { name: "Connect xBull and enroll" }));
     expect(await screen.findByText("xBull was not found. Install or unlock xBull, then try again.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Install or download xBull" })).toHaveAttribute("href", "https://xbull.app/");
+    expect(screen.getByRole("link", { name: "Install or download xBull" })).toHaveAttribute("href", expect.stringContaining("chromewebstore.google.com/detail/xbull-wallet/"));
 
     vi.stubGlobal("xBullSDK", {
       getAddress: async () => ({ address }),

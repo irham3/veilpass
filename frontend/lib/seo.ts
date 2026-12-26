@@ -18,7 +18,6 @@ export const seoKeywords = [
   "wallet eligibility verification",
   "origin scoped identity",
   "Varial wallet",
-  "xBull wallet",
   "Freighter wallet",
   "Soroban gate registry",
 ] as const;
