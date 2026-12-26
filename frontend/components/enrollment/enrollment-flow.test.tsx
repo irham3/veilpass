@@ -356,6 +356,24 @@ describe("enrollment interaction", () => {
     expect(screen.queryByRole("button", { name: "Get free test XLM and enroll" })).not.toBeInTheDocument();
   });
 
+  it("does not send a wallet to Friendbot twice while its new balance is still on the way", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ eligible: false }) })));
+      render(<EnrollmentFlow assetRule={nativeRule} />);
+      approveDisclosure();
+      fireEvent.click(screen.getByRole("button", { name: "Connect Varial and enroll" }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      fireEvent.click(screen.getByRole("button", { name: "Get free test XLM and enroll" }));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      expect(screen.getByText(/balance has not appeared yet/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Get free test XLM and enroll" })).not.toBeInTheDocument();
+      expect(signMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reports malformed issuer responses and rejected wallet access without saving credentials", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ eligible: true }) })

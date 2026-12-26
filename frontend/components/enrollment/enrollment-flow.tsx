@@ -283,9 +283,10 @@ export function EnrollmentFlow({ assetRule, returnTo, links = publicAppLinks, ch
     setPhase("checking");
     setStatus("Asking Friendbot for free test XLM.");
     await requestTestnetXlm(url, address);
-    setStatus("Friendbot sent the test XLM. Waiting for the balance to appear.");
-    if (!(await waitForEligibility(address))) throw new Error("Friendbot sent the test XLM, but the balance has not appeared yet. Wait a moment, then try again.");
+    // Friendbot refuses a wallet it has just funded, so a later retry must not go through it again.
     setAddressToFund(null);
+    setStatus("Friendbot sent the test XLM. Waiting for the balance to appear.");
+    if (!(await waitForEligibility(address))) throw new Error(`Friendbot sent the test XLM, but the balance has not appeared yet. Wait a moment, then select “Connect ${wallet.name} and enroll”.`);
     await completeEnrollment(address);
   }
 
