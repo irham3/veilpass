@@ -208,7 +208,9 @@ export const challengeStore = {
 };`;
 export const sessionCode = `import { createHmac, timingSafeEqual } from "node:crypto";
 
-const secret = process.env.SESSION_SECRET; // openssl rand -hex 32
+// An empty or short key would let anyone sign a session. Make one with: openssl rand -hex 32
+const secret = process.env.SESSION_SECRET ?? "";
+if (secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
 const sign = (payload) => createHmac("sha256", secret).update(payload).digest("base64url");
 
 export function createSession(session) {
