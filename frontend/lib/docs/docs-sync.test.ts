@@ -30,7 +30,7 @@ function endpointFromRoute(path: string): string[] {
 }
 
 describe("published and hosted docs stay aligned with the implementation", () => {
-  const hostedDocs = read("lib/docs/content.ts");
+  const hostedDocs = ["guides", "content", "samples"].map((name) => read(`lib/docs/${name}.ts`)).join("\n");
   const githubReadme = read("README.md", repositoryRoot);
   const landingPrivacy = read("components/landing/build.tsx");
   const structuredFaq = read("lib/seo.ts");

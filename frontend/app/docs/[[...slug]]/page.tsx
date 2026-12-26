@@ -6,6 +6,8 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { DocSection } from "@/components/docs/doc-section";
 import { Paper } from "@/components/ticket/paper";
 import { docNav, docPath, docs } from "@/lib/docs/content";
+import { guides } from "@/lib/docs/guides";
+import { githubRepoUrl } from "@/lib/public-app-links";
 import { absoluteUrl, siteConfig } from "@/lib/seo";
 
 export function generateStaticParams() { return docNav.map(([slug]) => ({ slug: slug ? [slug] : [] })); }
@@ -55,6 +57,9 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
         <p>{page.intro}</p>
       </Paper>
       {page.sections.map((section) => <DocSection key={section.heading} section={section} />)}
+      <p className="doc-edit">
+        <a className="link" href={`${githubRepoUrl}/edit/master/frontend/lib/docs/${key in guides ? "guides" : "content"}.ts`} target="_blank" rel="noopener noreferrer">Edit this page on GitHub<span className="sr-only"> (opens in a new tab)</span></a>
+      </p>
       <nav className="near" aria-label="Previous and next page">
         <PageLink direction="Previous" entry={docNav[index - 1]} />
         <PageLink direction="Next" entry={docNav[index + 1]} />

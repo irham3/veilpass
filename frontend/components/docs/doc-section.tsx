@@ -1,5 +1,9 @@
+import Link from "next/link";
+
 import { CodeBlock } from "@/components/docs/code-block";
-import { sectionId, type DocSection as Section, type DocTable } from "@/lib/docs/content";
+import { Journey } from "@/components/ticket/journey";
+import { sectionId } from "@/lib/docs/content";
+import type { DocSection as Section, DocTable } from "@/lib/docs/types";
 
 function Table({ label, table }: { label: string; table: DocTable }) {
   return (
@@ -38,6 +42,7 @@ export function DocSection({ section }: { section: Section }) {
     <section id={id} tabIndex={-1} aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}><a href={`#${id}`}>{section.heading}</a></h2>
       {paragraphs(section.body).map((text) => <p key={text}>{text}</p>)}
+      {section.figure === "journey" ? <Journey /> : null}
       {section.points ? <ul className="points">{section.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
       {section.table ? <Table label={`${section.heading} table`} table={section.table} /> : null}
       {section.code ? <CodeBlock code={section.code} language={section.language} /> : null}
@@ -45,7 +50,9 @@ export function DocSection({ section }: { section: Section }) {
         <ul className="links">
           {section.links.map((link) => (
             <li key={link.href}>
-              <a className="link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<span className="sr-only"> (opens in a new tab)</span></a>
+              {link.href.startsWith("/")
+                ? <Link className="link" href={link.href}>{link.label}</Link>
+                : <a className="link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<span className="sr-only"> (opens in a new tab)</span></a>}
             </li>
           ))}
         </ul>

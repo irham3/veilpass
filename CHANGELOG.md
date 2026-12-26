@@ -4,7 +4,19 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Added
+
+- The docs open with a "What is VeilPass" page that explains the problem, the flow and when VeilPass does not fit. There are new pages for the glossary, troubleshooting and upgrading, a search over every section (Ctrl+K or Cmd+K), and an edit link on each page.
+- The Server verifier page has complete code for the two host routes, the Postgres store and the session.
+
+### Changed
+
+- "How it works" on the landing page shows the flow in three steps: VeilPass checks the wallet, the browser keeps a pass, and each app gets its own ticket. Visitors can log in to App A or App B again and see that the ID stays the same.
+- The Quickstart runs the host starter first, up to a working login, and then moves its parts into your app.
+
 ### Fixed
+
+- The enrollment, privacy and API pages no longer describe Testnet only. The overview links to the release notes instead of a status report from September, and `llms.txt` names the current SDK version and when a private app ID changes.
 
 - A valid login could fail with `PROOF_INVALID` just after a server started. In Node, bb.js can save its setup download as an empty file. The hosted app and the host starter now check proofs with two fixed points, so they download nothing and write no cache. If you copied `lib/zk.mjs` from the host starter, copy it again. `CRS_PATH` is no longer used.
 
