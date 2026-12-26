@@ -192,15 +192,80 @@ to{clip-path:inset(0)}
 .gets strong{font:800 1.5rem/1.2 var(--font-head);font-stretch:78%;margin:0 .1rem;color:var(--mint);white-space:nowrap}
 .gets.whole strong,.gets .bad{color:var(--coral)}
 
-/* ticket machines */
-.apps{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(1.4rem,2.8vw,2.8rem) 3rem;align-items:end;padding:var(--gap) var(--pad);overflow:hidden}
-.apps>p{font-size:1.2rem}
+/* how it works: wallet, browser, apps. Sized by its container, because the docs show it in a narrow column. */
+.apps{padding-top:var(--gap)}
+.apps>h2{padding:0 var(--pad) clamp(1.6rem,3vw,2.6rem)}
+.how{--side:var(--pad);--foot:var(--gap);container-type:inline-size}
+.how>ol{display:grid}
+.how li{position:relative;display:grid;grid-template-rows:auto 1fr;gap:1.1rem;padding:1.2rem var(--side) 2.6rem;min-width:0}
+.how li:nth-child(2){padding-bottom:3.2rem}
+.how .how-apps{padding-block:2.6rem var(--foot)}
+/* The apps' side is another ground, and its edge is torn like every other seam on the page. */
+.how-apps::before{content:"";position:absolute;inset:-7px 0 auto;height:14px;background:radial-gradient(circle 6.5px,var(--deep) 94%,#0000) 50%/24px 14px repeat-x}
 
-.pair{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.62fr) minmax(0,1fr);gap:.7rem}
-.pair .paper{display:flex;flex-direction:column;justify-content:space-between;gap:1rem;min-height:clamp(14rem,21vw,21rem);padding:1.5rem clamp(1.4rem,2.5vw,2.6rem);font-weight:600;font-size:1.1rem}
-.pair b{font:800 clamp(1.9rem,4.5vw,6rem)/.9 var(--font-head);font-stretch:78%;letter-spacing:-.015em}
-.pair-a{rotate:-1.2deg;transform-origin:100% 100%}
-.pair-b{rotate:1.2deg;transform-origin:0 100%}
+.how-say{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .8rem;align-content:start}
+.how-say h3{font:800 1.4rem/1.08 var(--font-head);font-stretch:78%;align-self:center;text-wrap:balance}
+.how-say p{grid-column:2;font-size:1.02rem;line-height:1.42}
+.how-n{display:grid;place-items:center;width:2.3rem;height:2.3rem;border-radius:50%;background:var(--ink);color:var(--paper);font:800 1.25rem/1 var(--font-head)}
+.how-apps .how-n{background:var(--mint);color:var(--ink)}
+.how-arrow{position:absolute;z-index:2;left:calc(50% - 1.15rem);bottom:-.35rem;rotate:90deg;width:2.3rem;height:2.3rem;padding:.45rem;border-radius:50%;background:var(--ink);color:var(--paper)}
+.how li:nth-child(2) .how-arrow{bottom:-1.15rem}
+
+.how-check{display:flex;flex-direction:column;padding-inline:.4rem;min-width:0}
+.how-wallet{margin-inline:1.1rem;padding:1.1rem 1.3rem 2.1rem;display:flex;flex-direction:column;gap:.35rem;font-weight:600}
+.how-wallet b{font:800 clamp(1.7rem,2.75cqi,2.9rem)/1 var(--font-head);font-stretch:78%;white-space:nowrap}
+.how-machine{position:relative;z-index:1;flex:1;min-height:8rem;margin-top:-1.1rem;padding:1.7rem 1.4rem 1.3rem;display:flex;flex-direction:column;justify-content:space-between;gap:1.2rem;background:var(--deep);color:var(--paper);border-radius:4px}
+.how-machine::before{content:"";position:absolute;left:.7rem;right:.7rem;top:0;height:.55rem;background:var(--ink)}
+.how-brand{display:inline-flex;align-items:center;gap:.5rem;font:800 1.15rem/1 var(--font-head)}
+.how-brand .mark{width:1.25rem;height:1.25rem;fill:currentColor}
+.how-answer{display:flex;align-items:end;justify-content:space-between;gap:1rem;font-weight:600;font-size:1.15rem}
+.how-answer b{font:800 clamp(3rem,5cqi,5.4rem)/.8 var(--font-head);color:var(--mint)}
+
+.how-browser{display:flex;flex-direction:column;min-width:0;background:var(--paper3);border-radius:8px;overflow:hidden}
+.how-bar{display:flex;align-items:center;gap:.4rem;padding:.65rem .9rem;background:var(--ink);color:var(--paper);font-size:.95rem;font-weight:600}
+.how-bar i{width:.6rem;height:.6rem;border-radius:50%;background:#4b514f}
+.how-bar span{margin-left:.5rem}
+.how-page{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:1.2rem;padding:1.2rem;overflow:hidden}
+.how-pass{padding:1.3rem;display:flex;flex-direction:column;gap:.55rem;font-weight:600}
+.how-pass .how-brand{font-size:1.6rem}
+.how-login{display:grid;gap:.55rem}
+.how-login .btn{width:100%}
+.how-login-b{background:var(--coral)}
+.how-login .btn:hover{background:var(--ink);color:var(--paper)}
+
+.how-tickets{display:grid;gap:.8rem;min-width:0}
+/* The slot each ticket prints out of. */
+.how-out{position:relative;display:grid;overflow:hidden;background:#1f4a33}
+.how-out::before{content:attr(data-app);position:absolute;left:1.5rem;top:1rem;font-weight:600}
+.how-ticket{z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem 1.4rem;align-content:space-between;padding:1rem 1.5rem;font-weight:600}
+.how-ticket>b{grid-column:1/-1;font:800 clamp(1.9rem,10cqi,3.4rem)/1 var(--font-head);font-stretch:78%;white-space:nowrap}
+.how-ticket dl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.2rem 1.8rem;font-weight:400}
+.how-ticket dl div{display:flex;gap:.45rem}
+.how-ticket dd{font-weight:600}
+.how-visit{grid-area:1/2;font-weight:400}
+
+@container (min-width:620px){
+.how>ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+.how li,.how li:nth-child(2){gap:1.5rem;padding:1.8rem clamp(1.4rem,2.6cqi,2.8rem) 2.4rem}
+.how li:first-child{padding-left:var(--side)}
+.how li:nth-child(2){padding-right:var(--side)}
+.how .how-apps{grid-column:1/-1;padding:2.4rem var(--side) var(--foot)}
+.how-arrow{left:auto;right:-1.15rem;bottom:9.6rem;rotate:none}
+.how li:nth-child(2) .how-arrow{display:none}
+.how-tickets{grid-template-columns:repeat(2,minmax(0,1fr))}
+.how-ticket>b{font-size:clamp(1.7rem,3.8cqi,3.4rem)}
+}
+@container (min-width:1000px){
+.how>ol{grid-template-columns:minmax(0,1.1fr) minmax(0,1.08fr) minmax(0,1.3fr)}
+.how li,.how li:nth-child(2){padding-bottom:var(--foot)}
+.how li:nth-child(2){padding-right:clamp(1.4rem,2.6cqi,2.8rem)}
+.how .how-apps{grid-column:auto;padding:1.8rem var(--side) var(--foot) clamp(2.2rem,3.4cqi,3.6rem)}
+.how-apps::before{inset:0 auto 0 -7px;width:14px;height:auto;background:radial-gradient(circle 6.5px,var(--deep) 94%,#0000) 0 50%/14px 24px repeat-y}
+.how-say p{min-height:2.9em}
+.how-arrow,.how li:nth-child(2) .how-arrow{display:block;bottom:calc(var(--foot) + 7.2rem)}
+.how-tickets{grid-template-columns:minmax(0,1fr)}
+.how-ticket>b{font-size:clamp(1.9rem,3.2cqi,3.5rem)}
+}
 
 /* enrollment card */
 .enroll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:clamp(1.6rem,4.4vw,4.6rem);align-items:center;padding:var(--gap) var(--pad)}
@@ -448,7 +513,6 @@ to{clip-path:inset(0)}
 @media(max-width:1000px){.counter{column-gap:1.2rem}
 .pick{gap:1rem}
 .pitch{font-size:1.2rem;margin:.6rem 0 0}
-.pair .paper{padding-inline:1.2rem;font-size:1rem}
 .solo{grid-template-columns:minmax(0,1fr);justify-items:center}
 .lean{display:none}
 .card ol{grid-template-columns:1fr 1fr}
@@ -486,12 +550,7 @@ body{font-size:1.03rem}
 .gets strong{font-size:1.3rem}
 .counter .btn{width:100%}
 
-.apps,.pair,.sheet{grid-template-columns:minmax(0,1fr)}
-.apps{gap:1rem}
-.pair{margin-top:.6rem;gap:.35rem}
-.pair .paper{min-height:9.6rem;padding:1.1rem 1.4rem;gap:.5rem;font-size:1rem}
-.pair b{font-size:clamp(2.7rem,13.4vw,5rem)}
-.pair-a,.pair-b{rotate:none}
+.sheet{grid-template-columns:minmax(0,1fr)}
 
 .enroll,.build,.top-say,.bench-head,.host,.enrollment,.chart-head{grid-template-columns:minmax(0,1fr)}
 .card ol{grid-template-columns:1fr;gap:.8rem}
@@ -598,8 +657,6 @@ main > section:is(.apps, .enroll, .sight, .build, .close)::before { content: "";
 .on-light { --seam: var(--paper2); }
 .on-dark { --seam: var(--ink); }
 .on-green { --seam: var(--deep); }
-.pair .seal { position: absolute; right: 1.2rem; top: .9rem; width: clamp(3.8rem, 5.6vw, 6.6rem); }
-@media (max-width: 760px) { .pair .seal { top: auto; bottom: .7rem; right: 1.1rem; width: 2.9rem; } }
 .line-mask { padding-bottom: .16em; margin-bottom: -.16em; }
 .code-line { display: block; }
 .receipt { transform-origin: 50% 0; }
