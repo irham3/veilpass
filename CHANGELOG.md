@@ -10,6 +10,8 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 - The Server verifier page has complete code for the two host routes, the Postgres store and the session.
 - The docs have a Roadmap page and a page on how VeilPass is tested.
 - A Testnet trial in `contracts/contract-login-trial`: a sample mint contract accepts a zero-knowledge proof from the VeilPass circuit. It is an experiment, not a feature you can use.
+- People can enroll with xBull as well as Varial. The enrollment page asks which wallet to use, and its messages name that wallet. The issuer checks the signature the same way for both. The operator dashboard still uses Varial.
+- On Testnet, a wallet with too little XLM gets a "Get free test XLM and enroll" button. It asks Friendbot, Stellar's faucet, from the visitor's browser and then continues the enrollment. Mainnet has no such button.
 
 ### Changed
 

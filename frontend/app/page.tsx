@@ -38,7 +38,7 @@ const homeJsonLd = [
     featureList: [
       "Origin-scoped private app IDs",
       "Soroban eligibility gate registry",
-      "Varial enrollment flow",
+      "Stellar wallet enrollment flow",
       "One-time challenge verification",
       "Host responses without Stellar wallet addresses",
     ],

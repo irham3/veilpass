@@ -43,5 +43,6 @@ describe("enrollment on Mainnet", () => {
     await enrollWithoutBalance("Connect Varial and enroll");
     expect(screen.getByText(/Add XLM to it/)).toBeInTheDocument();
     expect(screen.queryByText(/friendbot/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /test XLM/ })).not.toBeInTheDocument();
   });
 });

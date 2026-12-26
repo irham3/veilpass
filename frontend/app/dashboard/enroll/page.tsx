@@ -9,7 +9,7 @@ import { stellarNetwork } from "@/lib/stellar/network";
 export const metadata: Metadata = {
   title: "Enrollment",
   description:
-    `Create a local VeilPass credential with Varial on Stellar ${stellarNetwork.label}.`,
+    `Create a local VeilPass credential with your wallet on Stellar ${stellarNetwork.label}.`,
   robots: {
     index: false,
     follow: false,
@@ -37,7 +37,7 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
       <EnrollmentFlow assetRule={assetRule} returnTo={returnTo} links={appLinksFor((await headers()).get("host"))}>
         <Link href={returnTo ?? demoGuideUrl} className="link back">{returnTo ? "Back to login" : "Back to the demo guide"}</Link>
         <h1>Enroll this browser</h1>
-        <p>You do this once. Varial (formerly Freighter) proves the wallet is yours, then VeilPass saves a credential in this browser that logs you in to apps without showing them the wallet.</p>
+        <p>You do this once. A signature from your wallet proves it is yours, then VeilPass saves a credential in this browser that logs you in to apps without showing them the wallet.</p>
       </EnrollmentFlow>
     </main>
   );

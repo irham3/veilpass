@@ -20,7 +20,7 @@ This guide describes the repository state and the public Testnet deployment as o
 | --- | --- | --- |
 | Simulation at the bottom of `https://veilpass.dev/demo` | The UI communicates scoped IDs, replay rejection, and simulated revocation behavior | A Noir proof, wallet enrollment, a server session, or a Soroban transaction. The UI labels this flow **Simulation**. |
 | Public App A and App B | Real host pages at separate origins; popup SDK wiring, host challenges, server verification, and each origin's session boundary | A fresh enrollment if the holder credential is already stored or has been revoked. |
-| Automated Playwright and package checks | Reproducible browser behavior, rejection paths, accessibility checks, built package artifacts and package import smoke tests | User approval in Varial or a new owner-authorized Testnet transaction. |
+| Automated Playwright and package checks | Reproducible browser behavior, rejection paths, accessibility checks, built package artifacts and package import smoke tests | User approval in a wallet or a new owner-authorized Testnet transaction. |
 
 Never use a simulated panel as evidence of a live chain or zero-knowledge operation. For a reviewer acceptance, open the live hosts and inspect the dated evidence listed in [the live acceptance checklist](evidence/live-acceptance-checklist.md).
 
@@ -29,8 +29,8 @@ Never use a simulated panel as evidence of a live chain or zero-knowledge operat
 ### For the public demo
 
 - A current desktop Chrome/Chromium or a modern mobile browser.
-- Varial (formerly Freighter) for a new enrollment; keep it on **Stellar Testnet**.
-- A disposable Testnet holder account with the minimum native XLM balance shown on the enrollment page. Varial signs an off-chain enrollment message; enrollment does not transfer funds.
+- Varial (formerly Freighter) or xBull for a new enrollment; keep it on **Stellar Testnet**.
+- A disposable Testnet holder account with the minimum native XLM balance shown on the enrollment page. The wallet signs an off-chain enrollment message; enrollment does not transfer funds. If the balance is too low, select **Get free test XLM and enroll** when the page offers it.
 - A separate operator account and explicit owner approval only if you are demonstrating contract writes or revocation. Do not reuse a holder credential after revoking it.
 - A clean browser profile with popups permitted for `login-testnet.veilpass.dev`.
 
@@ -80,8 +80,8 @@ The production review path uses the three public origins:
 
 1. Open `https://login-testnet.veilpass.dev/dashboard` and compare the displayed contract ID, gate, epoch, owner, and root with the current Testnet read.
 2. Open `https://login-testnet.veilpass.dev/dashboard/enroll` in the same browser profile that will be used for both host apps.
-3. Read and accept the enrollment disclosure. Select **Connect Varial and enroll**.
-4. If Varial asks to share the active public address, approve that request yourself. Confirm the wallet is on Testnet and the eligible native XLM balance is present.
+3. Read and accept the enrollment disclosure. Choose your wallet, then select **Connect Varial and enroll** or **Connect xBull and enroll**.
+4. If the wallet asks to share the active public address, approve that request yourself. Confirm the wallet is on Testnet and the eligible native XLM balance is present.
 5. Review the exact enrollment message and approve the off-chain signature yourself. VeilPass stores the subject secret and credential in this browser's IndexedDB; the service issuer knows the wallet address during enrollment.
 6. Wait for **You are enrolled**. If root publication or durable storage fails, stop; do not continue with a stale root or an in-memory production adapter.
 
@@ -132,7 +132,7 @@ Do not call `VeilPass.login()` during server rendering, from a server action, or
 
 ### Public and automated checks
 
-From `frontend/`, `npm run production:acceptance` checks hosted-login health, the public App A/B routes and their exact-origin challenge separation, hostile-origin rejection, and public eligibility configuration. It does not sign into Varial or prove holder identity. The browser suite exercises both successful mocked UI journeys and negative verifier cases; distinguish those from live wallet acceptance in every report.
+From `frontend/`, `npm run production:acceptance` checks hosted-login health, the public App A/B routes and their exact-origin challenge separation, hostile-origin rejection, and public eligibility configuration. It does not sign into a wallet or prove holder identity. The browser suite exercises both successful mocked UI journeys and negative verifier cases; distinguish those from live wallet acceptance in every report.
 
 ### Live rejection cases
 

@@ -30,7 +30,7 @@ test("the demo is one path from the landing page to both live apps", async ({ pa
   await page.goto("/");
   await page.locator("#main-content, main").first().getByRole("link", { name: "Try the demo" }).first().click();
   await expect(page).toHaveURL(/\/demo$/);
-  await expect(page.getByRole("link", { name: "Enroll with Varial" })).toHaveAttribute("href", /\/dashboard\/enroll$/);
+  await expect(page.getByRole("link", { name: "Enroll with your wallet" })).toHaveAttribute("href", /\/dashboard\/enroll$/);
   await expect(page.getByRole("link", { name: "Open App A" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open App B" })).toBeVisible();
 });
@@ -326,7 +326,7 @@ test("docs navigation stays oriented without replaying route-entry animation", a
   }
   await expect(docsNav.getByRole("link", { name: "Enrollment" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Before clicking" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "If no Varial window appears" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "If no wallet window appears" })).toBeVisible();
 });
 
 test("@security public APIs reject oversized and structurally hostile input without leaking internals", async ({ request }) => {

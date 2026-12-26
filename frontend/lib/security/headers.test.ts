@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createContentSecurityPolicy, popupOpenerHeaders, securityHeaders, strictTransportSecurityHeaders } from "./headers";
 
@@ -11,8 +11,15 @@ describe("security headers", () => {
     expect(policy).toMatch(/style-src 'self' 'nonce-nonce-value' 'unsafe-hashes' 'sha256-[^']+' 'sha256-[^']+'(;|$)/);
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("object-src 'none'");
-    expect(policy).toContain("connect-src 'self' data: https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://crs.aztec-cdn.foundation https://crs.aztec-labs.com");
+    expect(policy).toContain("connect-src 'self' data: https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org https://crs.aztec-cdn.foundation https://crs.aztec-labs.com");
     expect(policy).not.toContain("connect-src *");
+  });
+
+  it("does not let a Mainnet page reach the Testnet faucet", () => {
+    vi.stubEnv("NEXT_PUBLIC_STELLAR_NETWORK", "PUBLIC");
+    vi.stubEnv("NEXT_PUBLIC_STELLAR_RPC_URL", "https://rpc.example");
+    expect(createContentSecurityPolicy("nonce-value", false)).toContain("connect-src 'self' data: https://rpc.example https://horizon.stellar.org https://crs.aztec-cdn.foundation");
+    vi.unstubAllEnvs();
   });
 
   it("allows the development-only eval and inline style escape hatches", () => {

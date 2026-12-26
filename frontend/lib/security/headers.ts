@@ -1,3 +1,4 @@
+import { friendbotUrl } from "../stellar/friendbot";
 import { getStellarNetwork } from "../stellar/network";
 
 // Radix Tabs server-renders these exact style attributes. Hashing them keeps every other inline style blocked.
@@ -11,7 +12,7 @@ export function createContentSecurityPolicy(
   isDevelopment: boolean,
 ) {
   const network = getStellarNetwork();
-  const stellarConnectSources = [network.rpcUrl, network.horizonUrl].map((url) => new URL(url).origin).join(" ");
+  const stellarConnectSources = [network.rpcUrl, network.horizonUrl, friendbotUrl(network) ?? []].flat().map((url) => new URL(url).origin).join(" ");
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}`,
