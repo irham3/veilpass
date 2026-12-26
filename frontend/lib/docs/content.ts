@@ -93,8 +93,8 @@ export async function verifyProof(proofResult: ProofResult): Promise<boolean> {
     input.loginNullifier,
   ].map((value) => "0x" + canonicalFieldHex(value));
   const proof = Uint8Array.from(Buffer.from(proofResult.proof, "base64"));
-  // A writable folder. The library downloads its setup data there once.
-  const api = await Barretenberg.new({ crsPath: "/tmp/veilpass-crs" });
+  // The library downloads its setup data here once. Use a folder only this app can write to, not a shared temp folder.
+  const api = await Barretenberg.new({ crsPath: process.env.CRS_PATH ?? ".crs" });
   try {
     return await new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey });
   } catch {
