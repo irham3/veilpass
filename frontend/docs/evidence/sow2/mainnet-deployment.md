@@ -1,6 +1,6 @@
 # Mainnet deployment, 18 December 2026
 
-SOW 2, Deliverable 2. This record follows `frontend/docs/mainnet-runbook.md`. The Mainnet release is a beta. It has not had a formal security audit.
+SOW 2, Deliverable 2. This record follows `frontend/docs/mainnet-runbook.md`. VeilPass has not had a formal security audit.
 
 ## Contract and gate
 
@@ -30,9 +30,11 @@ The three transactions cost 8.90 XLM. A simulation before the upload priced it a
 
 | Service | Origin |
 | --- | --- |
-| Login and enrollment | https://login-mainnet.veilpass.dev |
-| App A | https://app-a-mainnet.veilpass.dev |
-| App B | https://app-b-mainnet.veilpass.dev |
+| Login and enrollment | https://login.veilpass.dev |
+| App A | https://app-a.veilpass.dev |
+| App B | https://app-b.veilpass.dev |
+
+Until 25 December 2026 these names served Testnet, and Mainnet ran only on `login-mainnet`, `app-a-mainnet` and `app-b-mainnet.veilpass.dev`. The `-mainnet` names still work. The checks and the login run below used them.
 
 These run as a separate Vercel project with their own Postgres database and keys. The Testnet project, database and keys are unchanged.
 
@@ -50,6 +52,14 @@ On 18 December 2026 the project owner ran the login on the Mainnet demo hosts wi
 - Two logins to App A returned the same private app ID.
 - A login to App B returned a different private app ID.
 - Sending the same captured proof to `POST /api/verify` a second time returned `CHALLENGE_SPENT`.
+
+## Changes on 25 December 2026
+
+- The addresses without a network name moved to Mainnet ([#139](https://github.com/irham3/veilpass/pull/139)).
+- `npm run production:acceptance` passed against both sets of Mainnet origins after the move.
+- `@veilpass/shared`, `@veilpass/sdk` and `@veilpass/server` 0.5.0 are on npm with provenance. `resolveStellarNetwork` accepts `PUBLIC` and has no default network.
+- The host starter, installed with the published 0.5.0 packages, read the Mainnet gate at epoch 1 with root `24b8455663…`.
+- The project owner enrolled again and logged in with a real wallet, and reported no problems. No transaction or ID from that run is recorded here.
 
 ## Still to record
 
