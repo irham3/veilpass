@@ -1,0 +1,197 @@
+1
+00:00:00,350 --> 00:00:02,892
+Your app needs a yes or a no.
+
+2
+00:00:02,932 --> 00:00:05,456
+So why does it also get
+the wallet address?
+
+3
+00:00:06,056 --> 00:00:09,962
+Anyone with that address can look
+up the balance, and the payments.
+
+4
+00:00:10,512 --> 00:00:12,372
+VeilPass tears it off.
+
+5
+00:00:12,412 --> 00:00:14,147
+Your app keeps the yes.
+
+6
+00:00:14,187 --> 00:00:15,965
+The address stays with the user.
+
+7
+00:00:16,665 --> 00:00:19,145
+And it matters more with two apps.
+
+8
+00:00:19,185 --> 00:00:22,993
+Give both the same address, and
+they can tell it's the same person.
+
+9
+00:00:23,393 --> 00:00:26,913
+With VeilPass, each app gets its own ID.
+
+10
+00:00:26,953 --> 00:00:29,545
+The IDs alone don't link the two.
+
+11
+00:00:30,195 --> 00:00:32,515
+The user enrolls once.
+
+12
+00:00:32,555 --> 00:00:37,246
+Varial, the wallet that used to be
+called Freighter, asks to connect.
+
+13
+00:00:37,286 --> 00:00:40,041
+Then it asks to sign one message.
+
+14
+00:00:40,081 --> 00:00:43,466
+That's not a transaction,
+and it can't move any funds.
+
+15
+00:00:43,866 --> 00:00:45,626
+VeilPass checks the rule.
+
+16
+00:00:45,666 --> 00:00:47,536
+In this demo, it's one XLM.
+
+17
+00:00:47,576 --> 00:00:51,313
+Then the browser keeps a
+pass, good for thirty days.
+
+18
+00:00:51,963 --> 00:00:54,889
+This is App A, live on Testnet.
+
+19
+00:00:54,929 --> 00:00:58,177
+Press log in, and a VeilPass window opens.
+
+20
+00:00:58,217 --> 00:01:00,315
+The browser makes the proof right there.
+
+21
+00:01:01,166 --> 00:01:03,826
+App A gets a yes, and a private ID.
+
+22
+00:01:03,866 --> 00:01:05,196
+Wallet address?
+
+23
+00:01:05,236 --> 00:01:06,484
+Not received.
+
+24
+00:01:06,883 --> 00:01:09,482
+Now App B, in the same browser.
+
+25
+00:01:09,522 --> 00:01:12,235
+Another yes, and a different ID.
+
+26
+00:01:12,275 --> 00:01:15,459
+Go back to App A, and
+its ID hasn't changed.
+
+27
+00:01:16,209 --> 00:01:18,778
+In your app, the login is one call.
+
+28
+00:01:18,818 --> 00:01:22,059
+Give it the login address and the
+gate, and wait for the result.
+
+29
+00:01:22,459 --> 00:01:24,695
+Your server needs two routes.
+
+30
+00:01:24,735 --> 00:01:26,293
+One makes a challenge.
+
+31
+00:01:26,333 --> 00:01:29,089
+The other checks the proof,
+and starts your own session.
+
+32
+00:01:29,489 --> 00:01:31,962
+And this is everything your app receives.
+
+33
+00:01:32,002 --> 00:01:33,457
+No wallet address.
+
+34
+00:01:34,106 --> 00:01:36,286
+Send the same proof twice?
+
+35
+00:01:36,326 --> 00:01:37,550
+Refused.
+
+36
+00:01:37,590 --> 00:01:39,586
+Log in with a revoked pass?
+
+37
+00:01:39,626 --> 00:01:40,547
+Refused.
+
+38
+00:01:41,247 --> 00:01:43,207
+Now, what it doesn't hide.
+
+39
+00:01:43,247 --> 00:01:46,107
+VeilPass sees the address when you enroll.
+
+40
+00:01:46,147 --> 00:01:49,267
+Apps still see an IP
+address, and the timing.
+
+41
+00:01:49,307 --> 00:01:52,637
+And the balance is checked at
+enrollment, not at every login.
+
+42
+00:01:53,037 --> 00:01:55,748
+It hasn't had a formal security audit.
+
+43
+00:01:55,788 --> 00:01:59,229
+And your server handles the proof,
+so keep it out of your logs.
+
+44
+00:01:59,979 --> 00:02:03,939
+VeilPass runs on Stellar Mainnet,
+and Testnet is free to try.
+
+45
+00:02:03,979 --> 00:02:06,799
+Copy the host starter, and
+get your first login working.
+
+46
+00:02:06,839 --> 00:02:09,788
+It's all at veilpass.dev/docs.
