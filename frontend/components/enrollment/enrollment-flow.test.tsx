@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { isConnected, requestAccess, getNetworkDetails, signMessage, signTransaction, changeTrust, loadCredential, saveCredential, assertCredentialStorageWritable, requestPersistentStorage, createCredentialSecrets, replace, server, builder, mockTransactionBuilder } = vi.hoisted(() => {
@@ -711,7 +711,8 @@ describe("renewing a credential in the same browser", () => {
 
     expect(await screen.findByRole("heading", { name: "Replace the credential in this browser?" })).toBeInTheDocument();
     expect(screen.getByText(/wallet GBBBBB…BBBXYZ\. Enrolling GAAAAA…AAAWHF replaces it/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    // An effect moves the focus just after the prompt appears.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
     expect(signMessage).not.toHaveBeenCalled();
     expect(createCredentialSecrets).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
