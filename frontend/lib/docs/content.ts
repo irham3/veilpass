@@ -18,6 +18,8 @@ export const docPath = (slug: string) => `/docs${slug ? `/${slug}` : ""}`;
 export const sectionId = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const testnetContractId = "CBGNDYPG25DSITJO7Z3TS3NJKN3RNXVRIO765FKZJXPXLEFKH2N2TK5W";
+const testnetSourceAccount = "GDVP7QVOCQ4L4CDNXVWD53ATXGYDXTDOYVFPJ3UA5OTWJW7XGXSNFXRJ";
+const mainnetSourceAccount = "GAYXR72SH2U2BMFGZW62K6BIWFMIT7IVF2ZLNKAGAODO423FIWZPEF5C";
 const mainnetContractId = "CAQYVY4CGCM72FJTQEE3OWNQBZJYTJWBE4BWIOEMB64FY6CVWHOOJPVL";
 const install = `npm install @veilpass/sdk @veilpass/shared @veilpass/server`;
 const client = `import { VeilPass } from "@veilpass/sdk";
@@ -29,21 +31,78 @@ const veilpass = new VeilPass({
 
 const result = await veilpass.login({ gateId: "premium-holder" });
 // result never contains the wallet address`;
-const server = `import { verifyVeilPassProof } from "@veilpass/server";
-// Not package exports: copy these three files from the host starter into your app.
+const server = `import { randomUUID } from "node:crypto";
+import { verifyVeilPassProof } from "@veilpass/server";
+// Your own files, not package exports. The host starter has a working version of each.
 import { getGatePolicy } from "./lib/policy.mjs";
 import { challengeStore } from "./lib/store.mjs";
 import { verifyProof } from "./lib/zk.mjs";
 
-const verified = await verifyVeilPassProof({
-  proofResult,
-  expectedOrigin: "https://app.example",
-  expectedGateId: "premium-holder",
-  policy: await getGatePolicy("premium-holder"), // read from the gate on the same Stellar network as the login origin
-  store: challengeStore,
-  verifyProof,
-  requestId,
-});`;
+// Call this from POST /api/verify with the parsed JSON body.
+export async function verifyLogin(proofResult: unknown) {
+  return verifyVeilPassProof({
+    proofResult,
+    expectedOrigin: "https://app.example",
+    expectedGateId: "premium-holder",
+    policy: await getGatePolicy("premium-holder"), // read from the gate on the same Stellar network as the login origin
+    store: challengeStore,
+    verifyProof,
+    requestId: randomUUID(),
+  });
+}`;
+const policyReader = `import { Account, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { resolveStellarNetwork, type GatePolicy } from "@veilpass/server";
+
+// Testnet values. The Mainnet ones are on the Testnet and Mainnet page.
+const network = resolveStellarNetwork("TESTNET");
+const contract = new Contract("${testnetContractId}");
+const sourceAccount = "${testnetSourceAccount}";
+const server = new rpc.Server(network.rpcUrl);
+
+export async function getGatePolicy(gateId: string): Promise<GatePolicy> {
+  const { passphrase } = await server.getNetwork();
+  if (passphrase !== network.passphrase) throw new Error("The RPC serves another Stellar network");
+  const transaction = new TransactionBuilder(new Account(sourceAccount, "0"), { fee: "100", networkPassphrase: network.passphrase })
+    .addOperation(contract.call("get_gate", nativeToScVal(gateId)))
+    .setTimeout(30)
+    .build();
+  // A simulation only: nothing is signed or sent, and it costs nothing.
+  const simulation = await server.simulateTransaction(transaction);
+  if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result) throw new Error("Gate read failed");
+  const gate = scValToNative(simulation.result.retval) as { owner: string; epoch: number; credential_root: Uint8Array };
+  return { active: true, epoch: gate.epoch, owner: gate.owner, credentialRoot: Buffer.from(gate.credential_root).toString("hex") };
+}`;
+const proofVerifier = `import { readFile } from "node:fs/promises";
+import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
+import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex, type ProofResult } from "@veilpass/shared";
+
+const verificationKey = new Uint8Array(await readFile("proof/veilpass_membership.vk"));
+const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1_000);
+
+export async function verifyProof(proofResult: ProofResult): Promise<boolean> {
+  const input = proofResult.publicInputs;
+  const publicInputs = [
+    input.credentialRoot,
+    await hashTextToFieldHex("veilpass:gate:" + input.gateId),
+    u64ToFieldHex(input.epoch),
+    await hashTextToFieldHex("veilpass:origin:" + input.origin),
+    input.challengeHash,
+    u64ToFieldHex(seconds(input.proofExpiresAt)),
+    u64ToFieldHex(seconds(input.proofCreatedAt)),
+    input.privateAppId,
+    input.loginNullifier,
+  ].map((value) => "0x" + canonicalFieldHex(value));
+  const proof = Uint8Array.from(Buffer.from(proofResult.proof, "base64"));
+  // The library downloads its setup data here once. Use a folder only this app can write to, not a shared temp folder.
+  const api = await Barretenberg.new({ crsPath: process.env.CRS_PATH ?? ".crs" });
+  try {
+    return await new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey });
+  } catch {
+    return false; // an unreadable proof
+  } finally {
+    await api.destroy();
+  }
+}`;
 
 export const docs: Record<string, DocPage> = {
   "": { title: "Developer documentation", intro: "Integrate origin-scoped, eligibility-gated login without receiving the user's Stellar address.", sections: [
@@ -66,7 +125,7 @@ export const docs: Record<string, DocPage> = {
       ["Another rule, such as an issued asset or a different balance", "Your own gate and login service", "The operator stack: this repository's Next.js app with Postgres, an issuer key and a gate owner key. See Configuration and Gate contract."],
       ["Mainnet", "premium-holder on Mainnet, or your own gate and login service", "Nothing to register for premium-holder, the shared public Mainnet gate: set LOGIN_ORIGIN=https://login.veilpass.dev. A different rule needs the operator stack. See Testnet and Mainnet."],
     ] } },
-    { heading: "Prerequisites", body: "Use a modern browser with popup and Web Crypto support, and start login from a user gesture. Serve the host from an exact HTTPS origin (loopback HTTP is for local development only). The host starter needs Node 22 or newer. For real Testnet enrollment, the person logging in needs Varial on Stellar Testnet and a wallet with at least 1 XLM, and enrolls once at https://login-testnet.veilpass.dev/dashboard/enroll." },
+    { heading: "Prerequisites", body: "Use a modern browser with popup and Web Crypto support, and start login from a user gesture. Serve the host from an exact HTTPS origin (loopback HTTP is for local development only). The host starter needs Node 22.12 or newer. For real Testnet enrollment, the person logging in needs Varial on Stellar Testnet and a wallet with at least 1 XLM, and enrolls once at https://login-testnet.veilpass.dev/dashboard/enroll." },
     { heading: "Host environment", body: "These are the settings a host needs, with the names the host starter uses in its .env file. If you write your own host you need the same inputs under any names you like. Use a separate DATABASE_URL and SESSION_SECRET for each network.", table: { head: ["Variable", "Meaning", "Testnet value"], rows: [
       ["HOST_ORIGIN", "Exact origin the host is served from, no path. Challenges are bound to it", "Your own, for example http://localhost:3000 in development"],
       ["LOGIN_ORIGIN", "The VeilPass login service for your network", "https://login-testnet.veilpass.dev"],
@@ -74,14 +133,14 @@ export const docs: Record<string, DocPage> = {
       ["STELLAR_NETWORK", "TESTNET or PUBLIC. Required, there is no default", "TESTNET"],
       ["STELLAR_RPC_URL", "Soroban RPC endpoint. Required on PUBLIC", "Optional on Testnet"],
       ["VEILPASS_CONTRACT_ID", "Gate registry contract the host reads policy from", testnetContractId],
-      ["VEILPASS_SOURCE_ACCOUNT", "Any funded account on the network. It only identifies the caller of a read and signs nothing", "Copy it from the host starter's .env.example"],
+      ["VEILPASS_SOURCE_ACCOUNT", "Any funded account on the network. It only identifies the caller of a read and signs nothing", testnetSourceAccount],
       ["DATABASE_URL", "Postgres for challenges and nullifiers", "Your own"],
       ["SESSION_SECRET", "32 or more random characters that sign the session cookie. openssl rand -hex 32 makes one", "Your own"],
       ["SESSION_HOURS", "How long a login lasts, 1 to 168. Your choice, not the proof expiry", "12"],
     ] } },
     { heading: "Install", body: "Install the browser client, the shared contracts and the server verifier. Pin versions in your lockfile and verify package contents before production rollout.", code: install, language: "bash" },
     { heading: "Client", body: "Instantiate the SDK with your exact VeilPass login origin and call login from a button or other user gesture. A resolved result means the SDK received a successful response from your host's /api/verify route. Configure that host route to create your own server-side app session only after verification succeeds.", code: client },
-    { heading: "Host server", body: "The server package validates proof policy but intentionally leaves the database, chain policy, key loading, challenge issuance, HTTP routes, request limits and app sessions to you. The host starter has one working version of each: lib/store.mjs (Postgres challenge store), lib/policy.mjs (reads the gate policy from Soroban) and lib/zk.mjs (verifies the proof against the pinned key). They are files in that example, not package exports, so copy them into your app. The starter also depends on @aztec/bb.js (exact version), @stellar/stellar-sdk, express and postgres. Do not paste an in-memory store or an always-true verifier into production. Review the mandatory consume contract, route requirements and negative tests before shipping.", code: server, links: [{ label: "Open the host starter source", href: "https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter" }] },
+    { heading: "Host server", body: "The server package validates proof policy but intentionally leaves the database, chain policy, key loading, challenge issuance, HTTP routes, request limits and app sessions to you. The host starter has one working version of each: lib/store.mjs (Postgres challenge store), lib/policy.mjs (reads the gate policy from Soroban) and lib/zk.mjs (verifies the proof against the pinned key). They are files in that example, not package exports, so copy them into your app. They are plain JavaScript: a strict TypeScript project needs allowJs, or the typed versions on the Server verifier page. The starter also depends on @aztec/bb.js (exact version), @stellar/stellar-sdk, express and postgres. Do not paste an in-memory store or an always-true verifier into production. Review the mandatory consume contract, route requirements and negative tests before shipping.", code: server, links: [{ label: "Open the host starter source", href: "https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter" }] },
     { heading: "Before production", body: "Run these negative and positive cases against your own deployed host origin. A passing SDK unit test does not prove that your adapters are ready. Also confirm that logging and tracing do not capture POST /api/verify bodies.", points: ["Valid proof", "Wrong origin and wrong gate", "Expired proof, stale root and stale epoch", "Revoked credential", "Spent challenge and concurrent replay", "Oversized body, rate limit and session cookie flags"] },
     { heading: "Only if you run your own login service", body: "These steps are for operators. A host that uses the shared premium-holder gate skips them. From frontend/ in the VeilPass repository, run npm run env:validate before deploying the login service; it prints issue codes only. Serve the login pages from their own HTTPS origin and give that origin to hosts as LOGIN_ORIGIN.", code: "npm run env:validate", language: "bash" },
   ]},
@@ -123,12 +182,13 @@ try {
   ]},
   server: { title: "Server verifier", intro: "Bind each challenge to the trusted deployment origin and gate, then consume challenge and nullifier in one atomic operation.", sections: [
     { heading: "Verify", body: "The verifier checks the strict schema, proof timestamps, trusted expected origin, expected gate, current active policy, epoch, root, proof expiry, and the cryptographic verifier callback. It delegates challenge digest comparison, challenge expiry/binding, one-time challenge consumption, and atomic nullifier uniqueness to your ChallengeStore.consume implementation. The policy, store, verifier callback, and request ID must all be server-owned dependencies.", code: server },
+    { heading: "Read the gate policy", body: "getGatePolicy is your function. It calls the read-only get_gate function of the gate contract by simulation, so it needs no signature and no fee. Call it on every login, and answer SERVICE_UNAVAILABLE with status 503 when it throws. This version needs @stellar/stellar-sdk.", code: policyReader },
     { heading: "Verification key", body: "Your server needs one file: veilpass_membership.vk, the UltraHonk verification key. A login service serves it at its /proof/ path. For Testnet that is https://login-testnet.veilpass.dev/proof/veilpass_membership.vk. Download it once, check its SHA-256 against verificationKeySha256 in manifest.json from the same folder, commit it next to your server code and load it from disk. Do not fetch it from the login origin on each request. Pin @aztec/bb.js to the exact barretenberg version in the manifest (5.0.0-nightly.20260522 at 0.4.0), with no ^ or ~ range, because the key and the library are released as a pair. When VeilPass publishes a new circuit, update the key, the manifest and the pin together; a mismatched key rejects every proof.", table: { head: ["File in /proof/", "Does your server use it", "What it is"], rows: [
       ["veilpass_membership.vk", "Yes", "The verification key. Its SHA-256 must equal verificationKeySha256 in the manifest"],
       ["manifest.json", "Once, to check the key", "The noir and barretenberg versions, circuitSha256 and verificationKeySha256"],
       ["veilpass_membership.json", "No", "The compiled circuit the login page uses to build the proof in the browser"],
     ] } },
-    { heading: "Public inputs", body: "Your verifyProof callback turns proofResult.publicInputs into the array the verifier expects. The order is fixed by the circuit, and each value is 0x followed by canonicalFieldHex(value). The gate and origin are hashed with the prefixes veilpass:gate: and veilpass:origin:. Epoch and the two times are u64 values, and the times are whole seconds. A wrong order, prefix or encoding makes every proof fail. lib/zk.mjs in the host starter does this in about 20 lines.", table: { head: ["#", "Value", "Comes from", "Encoding"], rows: [
+    { heading: "Public inputs", body: "Your verifyProof callback turns proofResult.publicInputs into the array the verifier expects. The order is fixed by the circuit, and each value is 0x followed by canonicalFieldHex(value). The gate and origin are hashed with the prefixes veilpass:gate: and veilpass:origin:. Epoch and the two times are u64 values, and the times are whole seconds. A wrong order, prefix or encoding makes every proof fail. The code below needs @aztec/bb.js at the pinned version. lib/zk.mjs in the host starter does the same and adds a queue with a time limit, because one check uses a lot of CPU.", table: { head: ["#", "Value", "Comes from", "Encoding"], rows: [
       ["1", "Credential root", "credentialRoot", "As is"],
       ["2", "Gate hash", "gateId", "hashTextToFieldHex of veilpass:gate: followed by the gate ID"],
       ["3", "Epoch", "epoch", "u64ToFieldHex"],
@@ -138,27 +198,11 @@ try {
       ["7", "Proof creation", "proofCreatedAt", "u64ToFieldHex of the ISO time in whole seconds"],
       ["8", "Private app ID", "privateAppId", "As is"],
       ["9", "Login nullifier", "loginNullifier", "As is"],
-    ] }, code: `import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
-
-const seconds = (iso) => Math.floor(Date.parse(iso) / 1_000);
-const input = proofResult.publicInputs;
-const publicInputs = [
-  input.credentialRoot,
-  await hashTextToFieldHex("veilpass:gate:" + input.gateId),
-  u64ToFieldHex(input.epoch),
-  await hashTextToFieldHex("veilpass:origin:" + input.origin),
-  input.challengeHash,
-  u64ToFieldHex(seconds(input.proofExpiresAt)),
-  u64ToFieldHex(seconds(input.proofCreatedAt)),
-  input.privateAppId,
-  input.loginNullifier,
-].map((value) => "0x" + canonicalFieldHex(value));
-// proof bytes: Uint8Array.from(Buffer.from(proofResult.proof, "base64"))
-// then: new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey })`, language: "js" },
+    ] }, code: proofVerifier },
     { heading: "Response minimization", body: "Return the documented success object only. Error responses contain a safe public error code and request ID, never raw verifier diagnostics." },
     { heading: "Production adapter checklist", body: "Use a durable database shared by all host instances. Lock the challenge row, verify stored digest/origin/gate/expiry, insert a unique nullifier digest, and mark the challenge spent in one transaction. Resolve the active root and epoch from trusted chain state on every login and fail closed if unavailable. Revoking a credential changes the root, so a cached root keeps accepting revoked credentials. Pin the verification key to the exact circuit release. Add request size limits, rate limits, CSRF/origin controls, no-store responses, and a host-only session cookie. The proof expiry only limits when the proof can be submitted, so choose the session length yourself. A credential that is revoked or expires after login keeps working until its session ends: keep sessions short, hours rather than weeks, when revocation has to take effect quickly. The library does not implement those adapters for you." },
     { heading: "Order of checks", body: "The verifier stops at the first failure and returns that code, so the expensive proof check runs only after the cheap policy checks pass.", table: { head: ["Check", "Fails with"], rows: [["Strict ProofResult schema", "PROOF_INVALID"], ["Origin equals your trusted origin", "ORIGIN_MISMATCH"], ["Gate equals the expected gate", "GATE_MISMATCH"], ["proofCreatedAt at most 5 minutes ahead and 10 minutes old", "PROOF_INVALID"], ["proofExpiresAt is in the future", "CHALLENGE_EXPIRED"], ["policy.active", "CREDENTIAL_REVOKED"], ["Epoch equals policy.epoch", "STALE_EPOCH"], ["challengeHash, credentialRoot, privateAppId and loginNullifier are field elements, converted to 64 lowercase hex characters", "PROOF_INVALID"], ["Credential root equals policy.credentialRoot", "PROOF_INVALID"], ["store.precheck, when your store has one", "The code your store returns"], ["verifyProof callback", "PROOF_INVALID"], ["store.consume", "The code your store returns"]] } },
-    { heading: "Store contract", body: "ChallengeStore has one required method, consume. It receives challengeId, challengeHash, gateId, origin, loginNullifier and proofExpiresAt, and must lock the challenge, compare it and spend challenge and nullifier in one transaction. An optional precheck method takes the same input and runs the same checks without writing, so the verifier can refuse a bad request before the proof check; consume stays the only atomic authority. The challengeHash and loginNullifier it receives are already 64 lowercase hex characters with no 0x prefix. When you issue a challenge, store its digest as hashBytesToFieldHex(challengeBytes) from @veilpass/shared, where challengeBytes are the random bytes before base64url encoding. The function is async, so await it. That is the value the proof carries as challengeHash. A digest in any other encoding never matches, and every login fails with PROOF_INVALID. The host starter uses these two Postgres tables.", code: `create table login_challenges (
+    { heading: "Store contract", body: "ChallengeStore has one required method, consume. It receives challengeId, challengeHash, gateId, origin, loginNullifier and proofExpiresAt, and must lock the challenge, compare it and spend challenge and nullifier in one transaction. An optional precheck method takes the same input and runs the same checks without writing, so the verifier can refuse a bad request before the proof check; consume stays the only atomic authority. The challengeHash and loginNullifier it receives are already 64 lowercase hex characters with no 0x prefix. When you issue a challenge, store its digest as hashBytesToFieldHex(challengeBytes) from @veilpass/shared, where challengeBytes are the random bytes before base64url encoding. The function is async, so await it. That is the value the proof carries as challengeHash. A digest in any other encoding never matches, and every login fails with PROOF_INVALID. Return PROOF_INVALID for an unknown challenge, a different digest or a proofExpiresAt later than the challenge expiry, CHALLENGE_EXPIRED for an expired challenge, CHALLENGE_SPENT for a used challenge or nullifier, and ORIGIN_MISMATCH or GATE_MISMATCH when those differ. The host starter uses these two Postgres tables.", code: `create table login_challenges (
   id uuid primary key,
   challenge_digest text not null unique,
   gate_id text not null,
@@ -173,7 +217,7 @@ create table login_nullifiers (
   ]},
   networks: { title: "Testnet and Mainnet", intro: "Compare the VeilPass settings for Stellar Testnet and Mainnet, configure an XLM or issued-asset gate, and keep the data of each network separate.", sections: [
     { heading: "Current status", body: "Testnet and Mainnet each have a public login service and a gate. Testnet is the place to try VeilPass. VeilPass has not had a formal security audit." },
-    { heading: "Settings by network", body: "Every value in one column belongs together. A login service, contract or RPC from the other column does not work with it.", table: { head: ["Setting", "Testnet", "Mainnet"], rows: [["Network name", "TESTNET", "PUBLIC"], ["Login origin", "https://login-testnet.veilpass.dev", "https://login.veilpass.dev"], ["Contract ID", testnetContractId, mainnetContractId], ["Gate ID", "premium-holder", "premium-holder"], ["Gate rule", "At least 1 XLM", "At least 1 XLM"], ["RPC", stellarNetworks.TESTNET.rpcUrl, "No default: choose a provider"], ["Explorer", stellarNetworks.TESTNET.explorerUrl, stellarNetworks.PUBLIC.explorerUrl], ["Passphrase", stellarNetworks.TESTNET.passphrase, stellarNetworks.PUBLIC.passphrase]] }, links: [{ label: "Testnet gate contract on Stellar Expert", href: `${stellarNetworks.TESTNET.explorerUrl}/contract/${testnetContractId}` }, { label: "Mainnet gate contract on Stellar Expert", href: `${stellarNetworks.PUBLIC.explorerUrl}/contract/${mainnetContractId}` }] },
+    { heading: "Settings by network", body: "Every value in one column belongs together. A login service, contract or RPC from the other column does not work with it.", table: { head: ["Setting", "Testnet", "Mainnet"], rows: [["Network name", "TESTNET", "PUBLIC"], ["Login origin", "https://login-testnet.veilpass.dev", "https://login.veilpass.dev"], ["Contract ID", testnetContractId, mainnetContractId], ["Source account for reads", testnetSourceAccount, mainnetSourceAccount], ["Gate ID", "premium-holder", "premium-holder"], ["Gate rule", "At least 1 XLM", "At least 1 XLM"], ["RPC", stellarNetworks.TESTNET.rpcUrl, "No default: choose a provider"], ["Explorer", stellarNetworks.TESTNET.explorerUrl, stellarNetworks.PUBLIC.explorerUrl], ["Passphrase", stellarNetworks.TESTNET.passphrase, stellarNetworks.PUBLIC.passphrase]] }, links: [{ label: "Testnet gate contract on Stellar Expert", href: `${stellarNetworks.TESTNET.explorerUrl}/contract/${testnetContractId}` }, { label: "Mainnet gate contract on Stellar Expert", href: `${stellarNetworks.PUBLIC.explorerUrl}/contract/${mainnetContractId}` }] },
     { heading: "Which address is which network", body: "An address without a network name is Mainnet: login.veilpass.dev, app-a.veilpass.dev and app-b.veilpass.dev. Testnet addresses end in -testnet. Until 25 December 2026 the addresses without a network name served Testnet. If your Testnet app still uses login.veilpass.dev, set LOGIN_ORIGIN to https://login-testnet.veilpass.dev. Its logins fail until you do, and its people enroll there once more, because a credential stays in the browser under the login origin that issued it. The -mainnet addresses keep working for people who enrolled on them. Enrolling the same wallet again replaces its earlier credential on that network, and the old one stops working." },
     { heading: "Select the network", body: "A host follows the network of its login origin. If you run the VeilPass app yourself, set these variables. The app asks the RPC which network it serves and rejects every login when the answer does not match.", code: `# Testnet
 NEXT_PUBLIC_STELLAR_NETWORK=TESTNET
@@ -207,7 +251,7 @@ VEILPASS_MIN_BALANCE=10`, language: "bash" },
   contract: { title: "Gate contract", intro: "The Soroban gate registry stores public policy configuration, credential roots, epochs, revocation state, and gate ownership. Routine login remains off-chain.", sections: [
     { heading: "Lifecycle", body: "An administrator creates a gate, updates its root while the expected epoch and the expected current root still match, rotates an epoch with a replacement root while the expected epoch still matches, or revokes a credential. Version 0.3.0 revokes by removing the credential from the tree and publishing the new root, so hosts need only the root to enforce it. The contract's revoke function still works but blocks nothing; do not use it. Each state change emits an event. Routine login does not submit a transaction." },
     { heading: "Local commands", body: "Run contract tests and the live Testnet smoke from the frontend directory. A new deployment requires an identity with XLM on its network; gate.sh in contracts/veilpass-gate/scripts deploys, creates and extends gates on the network you name.", code: "npm run contract:test\nnpm run contract:smoke\nstellar contract build --manifest-path ../contracts/veilpass-gate/Cargo.toml --locked", language: "bash" },
-    { heading: "Functions", body: "Every state change requires the gate owner's authorization. The two reads need no signature, which is how a host loads policy.", table: { head: ["Function", "Arguments", "Effect"], rows: [["create_gate", "owner, gate_id, policy_hash, root", "Registers a gate"], ["update_root", "owner, gate_id, expected_epoch, expected_root, new_root", "Replaces the root if the epoch and the current root still match"], ["rotate_epoch", "owner, gate_id, expected_epoch, new_root", "Advances the epoch with a new root if the epoch still matches"], ["revoke", "owner, gate_id, revocation_hash", "Records a hash that no verifier reads since 0.3.0. It blocks nothing. Use npm run credential:revoke"], ["get_gate", "gate_id", "Returns owner, policy_hash, credential_root, epoch, updated_at"], ["is_revoked", "gate_id, revocation_hash", "Returns true or false"]] } },
+    { heading: "Functions", body: "Every state change requires the gate owner's authorization. The two reads need no signature, which is how a host loads policy.", table: { head: ["Function", "Arguments", "Effect"], rows: [["create_gate", "owner, gate_id, policy_hash, root", "Registers a gate"], ["update_root", "owner, gate_id, expected_epoch, expected_root, new_root", "Replaces the root if the epoch and the current root still match"], ["rotate_epoch", "owner, gate_id, expected_epoch, new_root", "Advances the epoch with a new root if the epoch still matches"], ["revoke", "owner, gate_id, revocation_hash", "Records a hash that no verifier reads since 0.3.0. It blocks nothing. Use npm run credential:revoke"], ["get_gate", "gate_id: String", "Returns owner (Address), policy_hash and credential_root (32 bytes each), epoch (u32) and updated_at (u64). Fails with GateMissing for an unknown gate. Read the gate policy on the Server verifier page has the code"], ["is_revoked", "gate_id, revocation_hash", "Returns true or false"]] } },
     { heading: "Contract errors and events", body: "Events are GateCreated, RootUpdated, EpochRotated and CredentialRevoked.", table: { head: ["Number", "Error"], rows: [["1", "GateExists"], ["2", "GateMissing"], ["3", "NotOwner"], ["4", "StaleEpoch"], ["5", "StaleRoot"], ["6", "EpochOverflow"]] } },
   ]},
   errors: { title: "Error reference", intro: "Public errors are stable codes. Detailed causes belong in redacted server logs keyed by requestId.", sections: [
@@ -229,7 +273,7 @@ VEILPASS_MIN_BALANCE=10`, language: "bash" },
     { heading: "Logging", body: "Prefer a request ID, a typed public error code, a coarse safe stage, and operational timing that cannot be joined to a user. Never log wallet addresses, proof bytes or request bodies, credential secrets, challenge IDs/digests/raw values, private app IDs, nullifiers, revocation hashes, cookies, or signature data. Ensure APM, reverse proxies, and error-reporting SDKs do not capture them automatically." },
   ]},
   api: { title: "API reference", intro: "Routes run on two trust boundaries in this deployment. POST /api/challenges and POST /api/verify are host-origin routes that a third-party integrator must implement. Enrollment, witness, eligibility, and health routes run on the VeilPass login service. GET /api/session is a host-side demo adapter, not an SDK requirement.", sections: [
-    { heading: "Host POST /api/challenges", body: "This route belongs to the integrating host origin. Accept a strict JSON body containing gateId, derive/validate origin against trusted configuration, issue at least 32 cryptographically random bytes, bind the challenge digest (hashBytesToFieldHex of those bytes, from @veilpass/shared), gate, exact origin and five-minute expiry durably (keep it at five minutes: the login popup refuses a challenge valid for more than ten), and return HTTP 201 with Cache-Control: no-store. Reject invalid input with a safe code; return 403 for an untrusted origin and 503 if the durable store is unavailable. The browser SDK calls this route after the popup is ready.", code: `Request\n{\"gateId\":\"premium-holder\"}\n\nChallengeResponse (201)\n{\"challengeId\":\"<uuid>\",\"challenge\":\"<base64url-random-value>\",\"origin\":\"https://app.example\",\"gateId\":\"premium-holder\",\"expiresAt\":\"<ISO-8601>\"}`, language: "json" },
+    { heading: "Host POST /api/challenges", body: "This route belongs to the integrating host origin. Accept a strict JSON body containing gateId, derive/validate origin against trusted configuration, issue at least 32 cryptographically random bytes, bind the challenge digest (hashBytesToFieldHex of those bytes, from @veilpass/shared), gate, exact origin and five-minute expiry durably (keep it at five minutes: the login popup refuses a challenge valid for more than ten), and return HTTP 201 with Cache-Control: no-store. Answer a gateId you do not serve with 400 and GATE_MISMATCH, and a body you cannot parse with 400 and PROOF_INVALID; return 403 for an untrusted origin and 503 if the durable store is unavailable. The browser SDK calls this route after the popup is ready.", code: `Request\n{\"gateId\":\"premium-holder\"}\n\nChallengeResponse (201)\n{\"challengeId\":\"<uuid>\",\"challenge\":\"<base64url-random-value>\",\"origin\":\"https://app.example\",\"gateId\":\"premium-holder\",\"expiresAt\":\"<ISO-8601>\"}`, language: "json" },
     { heading: "Host POST /api/verify", body: "This route also belongs to the host. It receives the sensitive proof request, enforces strict schema and size limits, derives origin/gate policy server-side, invokes the actual verifier, and consumes challenge plus nullifier atomically. On success only, it creates the host's opaque server session. Return Cache-Control: no-store. The expiresAt in the success body is the proof expiry, about five minutes after you issued the challenge. It is not the end of the session: choose the session length yourself.", code: `Success: 200\n{\"ok\":true,\"eligible\":true,\"privateAppId\":\"<origin-scoped-id>\",\"gateId\":\"premium-holder\",\"epoch\":1,\"origin\":\"https://app.example\",\"expiresAt\":\"<ISO-8601>\"}\n\nFailure: 400 (or 403/503 by policy)\n{\"ok\":false,\"error\":\"PROOF_INVALID\",\"requestId\":\"<opaque-request-id>\"}`, language: "json" },
     { heading: "POST /api/verify payload", body: "The strict ProofResult carries challengeId, proof bytes, and publicInputs: gateId, epoch, origin, challengeHash, credentialRoot, privateAppId, loginNullifier, proofCreatedAt, and proofExpiresAt. Versions before 0.3.0 also sent credentialCommitment and revocationHash; the strict schema now rejects both. No Stellar wallet address is part of this contract. The proof/public inputs are sensitive and must not be logged or persisted." },
     { heading: "Endpoint behavior in this repository", body: "The Next.js example route accepts at most 2,000,000 bytes for proof submission, returns HTTP 200 on success, HTTP 403 for origin mismatch, HTTP 503 for service/capacity failures, and HTTP 400 for expected invalid proof or policy failures. It emits Cache-Control: no-store. An integration may choose a different response mapping only if it preserves the strict JSON error contract, safe diagnostics, no-store behavior, and client compatibility." },

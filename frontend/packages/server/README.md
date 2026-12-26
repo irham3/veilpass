@@ -77,7 +77,7 @@ const result = await verifyVeilPassProof({
 // choose the session length yourself.
 ```
 
-No package exports `getGatePolicy`, `challengeStore` or `verifyProof`. The [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) (`frontend/examples/host-starter`) has a working Postgres store in `lib/store.mjs`, a Soroban policy reader in `lib/policy.mjs` and a verifier pinned to the key in `lib/zk.mjs`; copy them and adapt. Request parsing, origin resolution and HTTP response handling stay host-owned. Do not ship a permissive placeholder implementation for any of them.
+No package exports `getGatePolicy`, `challengeStore` or `verifyProof`. The [host starter](https://github.com/irham3/veilpass/tree/master/frontend/examples/host-starter) (`frontend/examples/host-starter`) has a working Postgres store in `lib/store.mjs`, a Soroban policy reader in `lib/policy.mjs` and a verifier pinned to the key in `lib/zk.mjs`; copy them and adapt. [Read the gate policy](https://veilpass.dev/docs/server#read-the-gate-policy) has the policy reader in TypeScript. Request parsing, origin resolution and HTTP response handling stay host-owned. Do not ship a permissive placeholder implementation for any of them.
 
 ### Stellar network
 
@@ -120,7 +120,7 @@ The function does not itself query a chain. `GatePolicy` must come from a truste
 - insert a unique digest of the login nullifier; and
 - mark the challenge spent, committing both changes together.
 
-If either the challenge or nullifier is already consumed, return `{ ok: false, error: "CHALLENGE_SPENT" }`. Return stable `VeilPassErrorCode` values for other expected rejections. Throw only for unexpected infrastructure failures. The verifier catches them and returns `SERVICE_UNAVAILABLE` without logging the error, so database messages do not leak.
+If either the challenge or nullifier is already consumed, return `{ ok: false, error: "CHALLENGE_SPENT" }`. Return `PROOF_INVALID` for an unknown challenge, a different digest, or a `proofExpiresAt` later than the challenge expiry, `CHALLENGE_EXPIRED` for an expired challenge, and `ORIGIN_MISMATCH` or `GATE_MISMATCH` when those differ. Throw only for unexpected infrastructure failures. The verifier catches them and returns `SERVICE_UNAVAILABLE` without logging the error, so database messages do not leak.
 
 `precheck` takes the same input and returns the same result as `consume`, but must not write or lock anything. Run the same checks as `consume`, plus a lookup of the nullifier digest, in one cheap indexed read; sharing one rule function between the two keeps them from drifting. It is advisory: an `ok` from `precheck` does not promise that `consume` will succeed, so never skip the transaction in `consume`. A request against a real challenge with a junk proof still costs one proof check, because a failed proof does not spend the challenge. Rate-limit your challenge and verify routes.
 
@@ -152,24 +152,38 @@ Your `verifyProof` callback turns `proofResult.publicInputs` into the array the 
 | 8 | Private app ID | `privateAppId` | As is |
 | 9 | Login nullifier | `loginNullifier` | As is |
 
-```js
-import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@veilpass/shared";
+```ts
+import { readFile } from "node:fs/promises";
+import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
+import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex, type ProofResult } from "@veilpass/shared";
 
-const seconds = (iso) => Math.floor(Date.parse(iso) / 1_000);
-const input = proofResult.publicInputs;
-const publicInputs = [
-  input.credentialRoot,
-  await hashTextToFieldHex("veilpass:gate:" + input.gateId),
-  u64ToFieldHex(input.epoch),
-  await hashTextToFieldHex("veilpass:origin:" + input.origin),
-  input.challengeHash,
-  u64ToFieldHex(seconds(input.proofExpiresAt)),
-  u64ToFieldHex(seconds(input.proofCreatedAt)),
-  input.privateAppId,
-  input.loginNullifier,
-].map((value) => "0x" + canonicalFieldHex(value));
-// proof bytes: Uint8Array.from(Buffer.from(proofResult.proof, "base64"))
-// then: new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey })
+const verificationKey = new Uint8Array(await readFile("proof/veilpass_membership.vk"));
+const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1_000);
+
+export async function verifyProof(proofResult: ProofResult): Promise<boolean> {
+  const input = proofResult.publicInputs;
+  const publicInputs = [
+    input.credentialRoot,
+    await hashTextToFieldHex("veilpass:gate:" + input.gateId),
+    u64ToFieldHex(input.epoch),
+    await hashTextToFieldHex("veilpass:origin:" + input.origin),
+    input.challengeHash,
+    u64ToFieldHex(seconds(input.proofExpiresAt)),
+    u64ToFieldHex(seconds(input.proofCreatedAt)),
+    input.privateAppId,
+    input.loginNullifier,
+  ].map((value) => "0x" + canonicalFieldHex(value));
+  const proof = Uint8Array.from(Buffer.from(proofResult.proof, "base64"));
+  // The library downloads its setup data here once. Use a folder only this app can write to, not a shared temp folder.
+  const api = await Barretenberg.new({ crsPath: process.env.CRS_PATH ?? ".crs" });
+  try {
+    return await new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey });
+  } catch {
+    return false; // an unreadable proof
+  } finally {
+    await api.destroy();
+  }
+}
 ```
 
 A working version is `lib/zk.mjs` in the host starter (`frontend/examples/host-starter`).
