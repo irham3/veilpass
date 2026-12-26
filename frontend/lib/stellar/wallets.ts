@@ -1,4 +1,3 @@
-import * as lobstrSdk from "@lobstrco/signer-extension-api";
 import * as varialSdk from "@stellar/varial-sdk";
 
 import { stellarNetwork } from "./network";
@@ -19,9 +18,6 @@ export interface EnrollmentWallet {
   signMessage(message: string, address: string): Promise<WalletAnswer<{ signedMessage: string; signerAddress: string }>>;
   signTransaction(xdr: string, address: string): Promise<WalletAnswer<{ signedTxXdr: string }>>;
 }
-
-/** For wallets that reject where SEP-43 answers with an error. */
-const answer = <T>(request: Promise<T>): Promise<T | { error: unknown }> => request.catch((error: unknown) => ({ error }));
 
 const signingOptions = (address: string) => ({ networkPassphrase: stellarNetwork.passphrase, address });
 
@@ -52,28 +48,16 @@ interface XBullSdk {
   signTransaction(request: { xdr: string; opts: SigningOptions }): Promise<WalletAnswer<{ signedTxXdr: string }>>;
 }
 
-/** The part of the object the OneKey extension puts on the page that enrollment calls. */
-interface OneKeyStellar {
-  getAddress(): Promise<{ address: string }>;
-  getNetwork(): Promise<{ networkPassphrase: string }>;
-  signMessage(message: string, options: SigningOptions): Promise<{ signedMessage: string; signerAddress?: string }>;
-  signTransaction(xdr: string, options: SigningOptions): Promise<{ signedTxXdr: string }>;
-}
-
 declare global {
   interface Window {
     xBullSDK?: XBullSdk;
-    $onekey?: { stellar?: OneKeyStellar };
   }
 }
 
-function present<T>(pageObject: T | undefined, walletName: string): T {
-  if (!pageObject) throw new Error(`${walletName} was removed or turned off. Reload this page, then try again.`);
-  return pageObject;
+function xBullSdk(): XBullSdk {
+  if (!window.xBullSDK) throw new Error("xBull was removed or turned off. Reload this page, then try again.");
+  return window.xBullSDK;
 }
-
-const xBullSdk = () => present(window.xBullSDK, "xBull");
-const oneKeyStellar = () => present(window.$onekey?.stellar, "OneKey");
 
 /** Never asked for its network: xBull 1.40.0 answered that with an empty error on a real, connected wallet. */
 const xBull: EnrollmentWallet = {
@@ -86,33 +70,5 @@ const xBull: EnrollmentWallet = {
   signTransaction: (xdr, address) => xBullSdk().signTransaction({ xdr, opts: signingOptions(address) }),
 };
 
-/** Signs messages for software accounts only. OneKey refuses them for hardware accounts. */
-const oneKey: EnrollmentWallet = {
-  id: "onekey",
-  name: "OneKey",
-  installUrl: "https://onekey.so/download/",
-  isAvailable: async () => window.$onekey?.stellar !== undefined,
-  getAddress: () => answer(oneKeyStellar().getAddress()),
-  getNetwork: () => answer(oneKeyStellar().getNetwork()),
-  signMessage: (message, address) => answer(oneKeyStellar().signMessage(message, signingOptions(address))),
-  signTransaction: (xdr, address) => answer(oneKeyStellar().signTransaction(xdr, signingOptions(address))),
-};
-
-/** Takes no network or account. It asks the phone app, which signs with the account that was connected. */
-const lobstr: EnrollmentWallet = {
-  id: "lobstr",
-  name: "LOBSTR",
-  installUrl: "https://lobstr.co/signer-extension/",
-  isAvailable: () => lobstrSdk.isConnected(),
-  getAddress: () => answer(lobstrSdk.getPublicKey().then((address) => ({ address }))),
-  signMessage: (message) => answer(lobstrSdk.signMessage(message).then((signed) => signed ?? {})),
-  signTransaction: (xdr) => answer(lobstrSdk.signTransaction(xdr).then((signedTxXdr) => ({ signedTxXdr }))),
-};
-
-const onEveryNetwork = [varial, xBull, oneKey] as const;
-
-/**
- * LOBSTR's client cannot choose or report a network and describes only the public one, so it is offered on Mainnet only.
- * Add a wallet only after a person approved a real enrollment with it and the issuer accepted the signature.
- */
-export const enrollmentWallets: readonly [EnrollmentWallet, ...EnrollmentWallet[]] = stellarNetwork.isMainnet ? [...onEveryNetwork, lobstr] : onEveryNetwork;
+/** Add a wallet only after a person approved it and `verifyStellarMessageSignature` accepted its signature. */
+export const enrollmentWallets: readonly [EnrollmentWallet, ...EnrollmentWallet[]] = [varial, xBull];
