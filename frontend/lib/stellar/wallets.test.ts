@@ -25,18 +25,16 @@ describe("enrollment wallets", () => {
     expect(verifyStellarMessageSignature({ address, message, signature: signed.signedMessage! })).toBe(true);
   });
 
-  it("asks xBull for the connected account and network, and gets a SEP-53 signature", async () => {
+  it("asks xBull for the connected account and gets a SEP-53 signature", async () => {
     const signMessage = vi.fn(async (text: string) => ({ signedMessage: sep53(text), signerAddress: address }));
     const signTransaction = vi.fn(async () => ({ signedTxXdr: "signed-xdr" }));
     vi.stubGlobal("window", { xBullSDK: {
       getAddress: async () => ({ address }),
-      getNetwork: async () => ({ networkPassphrase: passphrase }),
       signMessage,
       signTransaction,
     } });
     await expect(xBull.isAvailable()).resolves.toBe(true);
     await expect(xBull.getAddress()).resolves.toEqual({ address });
-    await expect(xBull.getNetwork!()).resolves.toEqual({ networkPassphrase: passphrase });
     const signed = await xBull.signMessage(message, address);
     expect(verifyStellarMessageSignature({ address, message, signature: signed.signedMessage! })).toBe(true);
     expect(signMessage).toHaveBeenCalledWith(message, { networkPassphrase: passphrase, address });

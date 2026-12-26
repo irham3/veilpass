@@ -198,7 +198,7 @@ describe("enrollment interaction", () => {
 
     vi.stubGlobal("xBullSDK", {
       getAddress: async () => ({ address }),
-      getNetwork: async () => ({ networkPassphrase: "Test SDF Network ; September 2015" }),
+      getNetwork: async () => ({ error: { code: -1, message: {} } }),
       signMessage: xBullSignMessage,
     });
     fireEvent.click(screen.getByRole("button", { name: "Connect xBull and enroll" }));

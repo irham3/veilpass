@@ -48,7 +48,6 @@ type SigningOptions = ReturnType<typeof signingOptions>;
 /** The part of the object the xBull extension puts on the page that enrollment calls. */
 interface XBullSdk {
   getAddress(): Promise<WalletAnswer<{ address: string }>>;
-  getNetwork(): Promise<WalletAnswer<{ networkPassphrase: string }>>;
   signMessage(message: string, options: SigningOptions): Promise<WalletAnswer<{ signedMessage: string; signerAddress: string }>>;
   signTransaction(request: { xdr: string; opts: SigningOptions }): Promise<WalletAnswer<{ signedTxXdr: string }>>;
 }
@@ -76,13 +75,13 @@ function present<T>(pageObject: T | undefined, walletName: string): T {
 const xBullSdk = () => present(window.xBullSDK, "xBull");
 const oneKeyStellar = () => present(window.$onekey?.stellar, "OneKey");
 
+/** Never asked for its network: xBull 1.40.0 answered that with an empty error on a real, connected wallet. */
 const xBull: EnrollmentWallet = {
   id: "xbull",
   name: "xBull",
   installUrl: "https://chromewebstore.google.com/detail/xbull-wallet/omajpeaffjgmlpmhbfdjepdejoemifpe",
   isAvailable: async () => window.xBullSDK !== undefined,
   getAddress: () => xBullSdk().getAddress(),
-  getNetwork: () => xBullSdk().getNetwork(),
   signMessage: (message, address) => xBullSdk().signMessage(message, signingOptions(address)),
   signTransaction: (xdr, address) => xBullSdk().signTransaction({ xdr, opts: signingOptions(address) }),
 };
