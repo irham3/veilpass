@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/chain-Stellar-7c3aed.svg" alt="Stellar">
   <img src="https://img.shields.io/badge/contracts-Soroban-111827.svg" alt="Soroban">
   <img src="https://img.shields.io/badge/frontend-Next.js%2016-black.svg" alt="Next.js 16">
-  <img src="https://img.shields.io/badge/wallet-Varial-f59e0b.svg" alt="Varial">
+  <img src="https://img.shields.io/badge/wallets-Varial%20%7C%20xBull-f59e0b.svg" alt="Varial and xBull">
 </div>
 
 ---
@@ -40,7 +40,7 @@ User wallet
 
 VeilPass handles:
 
-- Varial enrollment.
+- Enrollment with Varial or xBull.
 - Stellar asset eligibility checks.
 - Issuer-signed credentials.
 - Origin-specific private app IDs.
@@ -63,8 +63,8 @@ For a reviewer or demo session, the shortest path is:
 3. Open `/demo?network=testnet` for a free run, or `/demo` for Mainnet, and follow its three live steps: enroll, log in to App A, log in to App B. The simulation below them is labeled and is not acceptance evidence.
 4. Confirm same-origin IDs stay stable while cross-origin IDs differ in the live host results.
 5. Open `https://login-testnet.veilpass.dev/dashboard` to review the gate registry and operator surfaces.
-6. Open `https://login-testnet.veilpass.dev/dashboard/enroll` with Varial set to Stellar Testnet.
-7. Accept the disclosure, then select **Connect Varial and enroll**. The default gate checks the wallet's native Testnet XLM balance; it does not create a custom-asset trustline or claim.
+6. Open `https://login-testnet.veilpass.dev/dashboard/enroll` with Varial or xBull set to Stellar Testnet.
+7. Choose your wallet, accept the disclosure, then select **Connect Varial and enroll** or **Connect xBull and enroll**. The default gate checks the wallet's native Testnet XLM balance; it does not create a custom-asset trustline or claim.
 8. Complete enrollment and verify that the host receives a minimized success result without a wallet address. Its verification request still carries the proof and public inputs. No swap, token purchase, or custom-asset setup is required; this live step still requires the durable database and gate-root publisher environment values described below.
 9. Check `frontend/docs/evidence/` for captured local test results, visuals, contract evidence, and proof boundary notes.
 
@@ -75,7 +75,7 @@ For a reviewer or demo session, the shortest path is:
 ```mermaid
 sequenceDiagram
   participant User
-  participant Wallet as Varial Testnet
+  participant Wallet as Varial or xBull
   participant VeilPass
   participant Contract as Soroban Gate Registry
   participant Host as Host dApp
@@ -100,7 +100,7 @@ The host never receives the Stellar wallet address from the verifier response.
 
 ```mermaid
 flowchart LR
-  Frontend["Next.js app in frontend/"] --> Enrollment["Varial enrollment"]
+  Frontend["Next.js app in frontend/"] --> Enrollment["Wallet enrollment"]
   Frontend --> Demo["Two-origin demo"]
   Frontend --> Docs["Developer docs"]
   Frontend --> Dashboard["Operator dashboard"]
@@ -121,7 +121,7 @@ flowchart LR
 ### Stack
 
 - **Frontend:** Next.js 16, React 19, Tailwind CSS, shadcn/ui foundation.
-- **Wallet:** Varial (formerly Freighter) on Stellar Testnet.
+- **Wallet:** Varial (formerly Freighter) or xBull on Stellar Testnet.
 - **Stellar reads:** Horizon and Stellar RPC.
 - **Contract:** Soroban gate registry in `contracts/veilpass-gate`.
 - **Storage:** PostgreSQL is required for production challenge, enrollment, session, and Merkle-tree state; memory adapters are development-only.
@@ -134,7 +134,7 @@ flowchart LR
 
 ### User / Holder
 
-- Connect Varial on Stellar Testnet.
+- Connect Varial or xBull on Stellar Testnet.
 - Complete an eligibility enrollment flow.
 - Store a subject secret locally in IndexedDB.
 - Receive an issuer credential for the configured gate policy.
@@ -168,10 +168,10 @@ flowchart LR
 | VeilPass login service | `POST` | `/api/credentials/witness` | Refreshes a signed credential's Merkle path at the current contract root. Answers 400 `CREDENTIAL_EXPIRED` once the credential's own lifetime has ended, and 503 `SERVICE_UNAVAILABLE` when a dependency is down or an enrollment holds the gate lock |
 | VeilPass login service | `POST` | `/api/proof/simulate` | Non-production compatibility fixture; the verifier never accepts it |
 | VeilPass login service | `POST` | `/api/enrollment/eligibility` | Enrollment preflight against the configured Testnet eligibility rule |
-| VeilPass login service | `POST` | `/api/enrollment/challenge` | Checks eligibility and creates the Varial enrollment challenge |
+| VeilPass login service | `POST` | `/api/enrollment/challenge` | Checks eligibility and creates the enrollment challenge the wallet signs |
 | VeilPass login service | `POST` | `/api/enrollment/issue` | Verifies the signature and issues a credential/root update |
 | VeilPass login service | `POST` | `/api/demo-asset/challenge` | Creates an origin- and wallet-bound proof request for the fixed Testnet fixture |
-| VeilPass login service | `POST` | `/api/demo-asset/issue` | Verifies the Varial signature and issues the fixed fixture once per wallet |
+| VeilPass login service | `POST` | `/api/demo-asset/issue` | Verifies the wallet signature and issues the fixed fixture once per wallet |
 | VeilPass login service | `GET` | `/api/health` | Reports redacted runtime-configuration readiness. A request with `Authorization: Bearer <VEILPASS_HEALTH_TOKEN>` also gets a `trees` array with `gateId`, `inSync` and `pending` per gate; that detail never changes the status code |
 
 The table lists this repository's demo/login service routes, not a backend automatically supplied by the npm SDK. The browser SDK makes same-origin requests to the host application's `POST /api/challenges` and `POST /api/verify`; every third-party host app must implement those routes, durable atomic challenge/nullifier storage, chain/policy reads, a pinned cryptographic verifier, rate/body limits, and its own session boundary. See [Quickstart](https://veilpass.dev/docs/quickstart), [server integration](https://veilpass.dev/docs/server), and the [package READMEs](frontend/packages/). The [host starter](frontend/examples/host-starter/README.md) is a working Express and Postgres version of all of it.
@@ -202,7 +202,7 @@ Requirements:
 - npm.
 - Rust/Cargo.
 - Stellar CLI 26 or later.
-- Varial for wallet enrollment.
+- Varial or xBull for wallet enrollment. The operator dashboard uses Varial.
 
 Run the app from the frontend workspace:
 
@@ -288,7 +288,7 @@ Important rules:
 - Never prefix issuer, simulator, fixture credential, or database secrets with `NEXT_PUBLIC_`.
 - Set exact origins only; do not include paths.
 - Production replay protection and atomic challenge consumption require `DATABASE_URL`.
-- The Testnet fixture is issued only after Varial signs a message bound to the exact login origin, wallet, asset, amount, and nonce. PostgreSQL records one irreversible claim per wallet and serializes the rolling daily cap.
+- The Testnet fixture is issued only after the wallet signs a message bound to the exact login origin, wallet, asset, amount, and nonce. PostgreSQL records one irreversible claim per wallet and serializes the rolling daily cap.
 - The host verifier response must remain minimized and must not include the wallet address.
 
 ---
@@ -366,7 +366,7 @@ Production enrollment intentionally fails closed until all of the following are 
 
 `VEILPASS_GATE_OWNER_SECRET` is distinct from `VEILPASS_ISSUER_SECRET`. It is never sent to the browser. The deployed Testnet gate must be initialized by its actual owner before the first enrollment. If the active on-chain root differs from an empty local tree, restore the matching tree or rotate to a fresh epoch with the owner; overwriting the current root in place can invalidate existing credentials.
 
-The exact final acceptance sequence, including two public origins, Varial approval, rejection cases, and the review recording, is in [the live acceptance checklist](frontend/docs/evidence/live-acceptance-checklist.md).
+The exact final acceptance sequence, including two public origins, wallet approval, rejection cases, and the review recording, is in [the live acceptance checklist](frontend/docs/evidence/live-acceptance-checklist.md).
 
 ---
 
@@ -481,7 +481,7 @@ veilpass/
 ## MVP Boundaries
 
 - Stellar only. The public service runs on Mainnet and Testnet. VeilPass has not had a formal security audit.
-- Varial only.
+- Varial and xBull only. The operator dashboard supports Varial only.
 - Eligibility is based on the configured asset and gate policy.
 - The enrollment issuer sees the wallet address.
 - The host verifier must not receive the wallet address.
@@ -496,9 +496,9 @@ veilpass/
 
 The remaining wallet-controlled interaction is intentionally small and cannot be bypassed by the application:
 
-1. Open Varial on Stellar Testnet and make sure the account has enough XLM for Stellar's Testnet base reserve and transaction fee.
-2. Fund the Testnet account with at least the configured minimum XLM through Stellar Friendbot, then open [`https://login-testnet.veilpass.dev/dashboard/enroll`](https://login-testnet.veilpass.dev/dashboard/enroll), read and accept the enrollment disclosure, and select **Connect Varial and enroll**.
-3. Inspect and approve the enrollment message in Varial. Native XLM requires no custom asset trustline or claim transaction.
+1. Open Varial or xBull on Stellar Testnet and make sure the account has enough XLM for Stellar's Testnet base reserve and transaction fee.
+2. Fund the Testnet account with at least the configured minimum XLM through Stellar Friendbot, then open [`https://login-testnet.veilpass.dev/dashboard/enroll`](https://login-testnet.veilpass.dev/dashboard/enroll), read and accept the enrollment disclosure, choose your wallet, and select **Connect Varial and enroll** or **Connect xBull and enroll**.
+3. Inspect and approve the enrollment message in the wallet. Native XLM requires no custom asset trustline or claim transaction.
 4. Approve the separate enrollment message. The credential remains in that browser; App A and App B receive only scoped private IDs.
 
 The claim is deliberately limited to one fixed Testnet balance per wallet and is not a general token faucet, payment, transfer, or production asset distribution service.

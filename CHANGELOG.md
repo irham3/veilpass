@@ -8,6 +8,7 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 - The docs open with a "What is VeilPass" page that explains the problem, the flow and when VeilPass does not fit. There are new pages for the glossary, troubleshooting and upgrading, a search over every section (Ctrl+K or Cmd+K), and an edit link on each page.
 - The Server verifier page has complete code for the two host routes, the Postgres store and the session.
+- People can enroll with xBull as well as Varial. The enrollment page asks which wallet to use, and its messages name that wallet. The issuer checks the signature the same way for both. The operator dashboard still uses Varial.
 
 ### Changed
 

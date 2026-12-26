@@ -326,7 +326,7 @@ test("docs navigation stays oriented without replaying route-entry animation", a
   }
   await expect(docsNav.getByRole("link", { name: "Enrollment" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Before clicking" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "If no Varial window appears" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "If no wallet window appears" })).toBeVisible();
 });
 
 test("@security public APIs reject oversized and structurally hostile input without leaking internals", async ({ request }) => {
