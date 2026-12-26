@@ -4,6 +4,10 @@ Notable changes to VeilPass are recorded here. Version entries describe source i
 
 ## [Unreleased]
 
+### Fixed
+
+- A valid login could fail with `PROOF_INVALID` just after a server started. In Node, bb.js can save its setup download as an empty file. The hosted app and the host starter now check proofs with two fixed points, so they download nothing and write no cache. If you copied `lib/zk.mjs` from the host starter, copy it again. `CRS_PATH` is no longer used.
+
 ## [0.5.0] - 2026-12-25
 
 In the npm packages, one function changes: `resolveStellarNetwork` no longer falls back to Testnet. Payloads are the same as in 0.4.x, so an app can move its browser and server packages one at a time. The rest of this release covers the hosted app and its addresses.

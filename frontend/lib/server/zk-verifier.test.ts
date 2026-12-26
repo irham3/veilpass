@@ -1,15 +1,15 @@
-import { mkdtemp, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BackendType, Barretenberg, UltraHonkBackend, UltraHonkVerifierBackend } from "@aztec/bb.js";
 import { Noir } from "@noir-lang/noir_js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { verifyVeilPassProof } from "@/packages/server/src/verifier";
 import { SRS_POINTS } from "@/packages/proof/src/srs";
 import { ChallengeStore } from "./challenge-store";
 import { fieldHexFromBytes, fieldHexToNoir, hashBytesToFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@/packages/shared/src/field";
-import { resolveVerifierCrsPath, verifyNoirMembershipProof } from "./zk-verifier";
+import { SETUP_G2_POINT } from "./verifier-setup";
+import { verifyNoirMembershipProof } from "./zk-verifier";
 import { credentialCommitmentFor, loginNullifierFor, privateAppIdFor } from "@/packages/proof/src/noir";
 
 function fieldBytes(value: string): Uint8Array {
@@ -19,16 +19,13 @@ function fieldBytes(value: string): Uint8Array {
 function seconds(iso: string): number { return Math.floor(Date.parse(iso) / 1_000); }
 
 describe("pinned Noir verifier", () => {
-  it("uses a writable Vercel temp path while honoring an explicit CRS cache override", () => {
-    expect(resolveVerifierCrsPath({ VERCEL: "1" })).toBe("/tmp/veilpass-bb-crs");
-    expect(resolveVerifierCrsPath({ VERCEL: "1", CRS_PATH: "/tmp/custom-crs" })).toBe("/tmp/custom-crs");
-    expect(resolveVerifierCrsPath({})).toBeUndefined();
-  });
-
   it("accepts a locally generated proof only when its semantic public inputs match", async () => {
     const circuit = JSON.parse(await readFile(join(process.cwd(), "public", "proof", "veilpass_membership.json"), "utf8")) as { bytecode: string };
-    const api = await Barretenberg.new({ backend: BackendType.Wasm, srsSize: SRS_POINTS, crsPath: await mkdtemp(join(tmpdir(), "veilpass-crs-")) });
+    const api = await Barretenberg.new({ backend: BackendType.Wasm, skipSrsInit: true });
     try {
+      // Proving needs the full point list. Read it whole here: the library's own download to disk can end up empty.
+      const response = await fetch("https://crs.aztec-cdn.foundation/g1_compressed.dat", { headers: { Range: `bytes=0-${SRS_POINTS * 32 - 1}` } });
+      await api.srsInitSrs({ pointsBuf: new Uint8Array(await response.arrayBuffer()), numPoints: SRS_POINTS, g2Point: SETUP_G2_POINT });
       const hash = async (inputs: string[]) => fieldHexFromBytes((await api.pedersenHash({ inputs: inputs.map(fieldBytes), hashIndex: 0 })).hash);
       const now = Date.now();
       const proofCreatedAt = new Date(now).toISOString();
@@ -68,7 +65,10 @@ describe("pinned Noir verifier", () => {
         proof: Buffer.from(generated.proof).toString("base64"),
         publicInputs: { gateId, epoch, origin, challengeHash, credentialRoot: root, privateAppId, loginNullifier, proofCreatedAt, proofExpiresAt },
       };
+      const network = vi.spyOn(globalThis, "fetch");
       await expect(verifyNoirMembershipProof(proofResult)).resolves.toBe(true);
+      expect(network).not.toHaveBeenCalled();
+      network.mockRestore();
       await expect(verifyNoirMembershipProof({ ...proofResult, publicInputs: { ...proofResult.publicInputs, origin: "http://app-b.localhost:3000" } })).resolves.toBe(false);
       const verify = (overrides: Record<string, unknown> = {}) => verifyVeilPassProof({
         proofResult,

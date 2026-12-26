@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  readFile: vi.fn(), newBackend: vi.fn(), verifyProof: vi.fn(), destroy: vi.fn(),
+  readFile: vi.fn(), newBackend: vi.fn(), verifyProof: vi.fn(), destroy: vi.fn(), srsInitSrs: vi.fn(),
   canonicalFieldHex: vi.fn((value: string) => value),
   hashTextToFieldHex: vi.fn(async () => "1".repeat(64)),
   u64ToFieldHex: vi.fn(() => "2".repeat(64)),
 }));
 vi.mock("node:fs/promises", () => ({ readFile: mocks.readFile }));
 vi.mock("@aztec/bb.js", () => ({
+  BackendType: { Wasm: "Wasm" },
   Barretenberg: { new: mocks.newBackend },
   UltraHonkVerifierBackend: class { verifyProof = mocks.verifyProof; constructor(readonly api: unknown) {} },
 }));
@@ -39,7 +40,7 @@ const proofResult = {
 describe("Noir verifier failure containment", () => {
   it("verifies a well-formed proof, caches artifacts, and destroys the backend", async () => {
     mocks.readFile.mockImplementation(async (path: string) => String(path).endsWith(".json") ? Buffer.from('{"bytecode":"circuit"}') : Buffer.from([1, 2, 3]));
-    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy });
+    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy, srsInitSrs: mocks.srsInitSrs });
     mocks.verifyProof.mockResolvedValue(true);
     await expect(verify(proofResult)).resolves.toBe(true);
     await expect(verify(proofResult)).resolves.toBe(true);
@@ -50,7 +51,7 @@ describe("Noir verifier failure containment", () => {
 
   it("contains invalid proof timestamps and malformed base64", async () => {
     mocks.readFile.mockImplementation(async (path: string) => String(path).endsWith(".json") ? Buffer.from('{"bytecode":"circuit"}') : Buffer.from([1]));
-    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy });
+    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy, srsInitSrs: mocks.srsInitSrs });
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(verify({ ...proofResult, publicInputs: { ...proofResult.publicInputs, proofCreatedAt: "invalid" } })).resolves.toBe(false);
     await expect(verify({ ...proofResult, proof: "not-base64" })).resolves.toBe(false);
@@ -72,11 +73,16 @@ describe("Noir verifier failure containment", () => {
     mocks.newBackend.mockRejectedValueOnce("backend unavailable");
     await expect(verify(proofResult)).resolves.toBe(false);
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining('"stage":"initialize_verifier"'));
+
+    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy, srsInitSrs: mocks.srsInitSrs });
+    mocks.srsInitSrs.mockRejectedValueOnce(new Error("setup refused"));
+    await expect(verify(proofResult)).resolves.toBe(false);
+    expect(mocks.destroy).toHaveBeenCalledOnce();
   });
 
   it("returns false when the pinned verifier throws and still releases its backend", async () => {
     mocks.readFile.mockImplementation(async (path: string) => String(path).endsWith(".json") ? Buffer.from('{"bytecode":"circuit"}') : Buffer.from([1]));
-    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy });
+    mocks.newBackend.mockResolvedValue({ destroy: mocks.destroy, srsInitSrs: mocks.srsInitSrs });
     mocks.verifyProof.mockRejectedValue(new Error("invalid proof"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(verify(proofResult)).resolves.toBe(false);

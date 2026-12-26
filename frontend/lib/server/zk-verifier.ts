@@ -2,19 +2,15 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
+import { UltraHonkVerifierBackend } from "@aztec/bb.js";
 
 import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex } from "@/packages/shared/src/field";
-import { SRS_POINTS } from "@/packages/proof/src/srs";
 import type { ProofResult } from "@/packages/shared/src/contracts";
+import { createVerifierApi } from "./verifier-setup";
 
 type CircuitArtifact = { bytecode: string };
 type ProofArtifacts = { circuit: CircuitArtifact; verificationKey: Uint8Array };
 let cachedArtifacts: ProofArtifacts | undefined;
-
-export function resolveVerifierCrsPath(environment: Readonly<Record<string, string | undefined>> = process.env): string | undefined {
-  return environment.CRS_PATH ?? (environment.VERCEL ? "/tmp/veilpass-bb-crs" : undefined);
-}
 
 async function artifacts(): Promise<ProofArtifacts> {
   if (cachedArtifacts) return cachedArtifacts;
@@ -70,11 +66,7 @@ export async function verifyNoirMembershipProof(proofResult: ProofResult): Promi
     stage = "load_verification_key";
     const { verificationKey } = await artifacts();
     stage = "initialize_verifier";
-    // Vercel functions only guarantee a writable temporary directory. The
-    // library defaults its CRS cache to the home directory, which can be
-    // read-only in production and makes cold-start verification fail.
-    const crsPath = resolveVerifierCrsPath();
-    const api = await Barretenberg.new({ crsPath, srsSize: SRS_POINTS });
+    const api = await createVerifierApi();
     try {
       stage = "verify_proof";
       return await new UltraHonkVerifierBackend(api).verifyProof({ proof: proofBytes(proofResult.proof), publicInputs: expected, verificationKey });
