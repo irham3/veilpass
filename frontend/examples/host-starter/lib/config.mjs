@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { StrKey } from "@stellar/stellar-sdk";
 import { normalizeOrigin, resolveStellarNetwork } from "@veilpass/shared";
 
@@ -78,7 +77,5 @@ export function parseConfig(env) {
     contractId: text("VEILPASS_CONTRACT_ID"),
     sourceAccount: text("VEILPASS_SOURCE_ACCOUNT"),
     network,
-    // bb.js caches its CRS file here. Its default is the home directory, which can be read-only.
-    crsPath: text("CRS_PATH") || fileURLToPath(new URL("../.crs", import.meta.url)),
   });
 }

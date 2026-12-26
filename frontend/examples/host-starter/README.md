@@ -40,8 +40,6 @@ The server asks the RPC which network it serves and does not start if the answer
 
 Give each network its own `DATABASE_URL` and `SESSION_SECRET`. With a shared secret, a Testnet session cookie also works on the Mainnet host.
 
-`CRS_PATH` is optional: where bb.js caches its CRS file. The default is `.crs` next to `server.mjs`.
-
 ## What each file does
 
 | File | Job |

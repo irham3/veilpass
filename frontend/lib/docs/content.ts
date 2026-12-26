@@ -73,10 +73,15 @@ export async function getGatePolicy(gateId: string): Promise<GatePolicy> {
   return { active: true, epoch: gate.epoch, owner: gate.owner, credentialRoot: Buffer.from(gate.credential_root).toString("hex") };
 }`;
 const proofVerifier = `import { readFile } from "node:fs/promises";
-import { Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
+import { BackendType, Barretenberg, UltraHonkVerifierBackend } from "@aztec/bb.js";
 import { canonicalFieldHex, hashTextToFieldHex, u64ToFieldHex, type ProofResult } from "@veilpass/shared";
 
 const verificationKey = new Uint8Array(await readFile("proof/veilpass_membership.vk"));
+// The two fixed points of the public setup that a check needs. The library refuses any other g2Point.
+const g1Generator = new Uint8Array(64);
+g1Generator[31] = 1;
+g1Generator[63] = 2;
+const g2Point = new Uint8Array(Buffer.from("0118c4d5b837bcc2bc89b5b398b5974e9f5944073b32078b7e231fec938883b0260e01b251f6f1c7e7ff4e580791dee8ea51d87a358e038b4efe30fac09383c122febda3c0c0632a56475b4214e5615e11e6dd3f96e6cea2854a87d4dacc5e5504fc6369f7110fe3d25156c1bb9a72859cf2a04641f99ba4ee413c80da6a5fe4", "hex"));
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1_000);
 
 export async function verifyProof(proofResult: ProofResult): Promise<boolean> {
@@ -93,9 +98,9 @@ export async function verifyProof(proofResult: ProofResult): Promise<boolean> {
     input.loginNullifier,
   ].map((value) => "0x" + canonicalFieldHex(value));
   const proof = Uint8Array.from(Buffer.from(proofResult.proof, "base64"));
-  // The library downloads its setup data here once. Use a folder only this app can write to, not a shared temp folder.
-  const api = await Barretenberg.new({ crsPath: process.env.CRS_PATH ?? ".crs" });
+  const api = await Barretenberg.new({ backend: BackendType.Wasm, skipSrsInit: true });
   try {
+    await api.srsInitSrs({ pointsBuf: g1Generator, numPoints: 1, g2Point });
     return await new UltraHonkVerifierBackend(api).verifyProof({ proof, publicInputs, verificationKey });
   } catch {
     return false; // an unreadable proof
