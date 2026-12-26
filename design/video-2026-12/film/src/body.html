@@ -1,0 +1,72 @@
+<svg width="0" height="0" style="position:absolute"><symbol id="mk" viewBox="0 0 64 64"><path d="M6 8 29 22v20l3 5v11L6 40ZM58 8 35 22v20l-3 5v11l26-18Z"/></symbol></svg>
+<canvas id="desk" width="1920" height="1080"></canvas>
+<section class="scene" id="open">
+  <h1 class="line" id="l-yes" style="left:96px;top:70px"><span>Yes or no?</span></h1>
+  <p class="tag" id="t-app" style="color:var(--mint)"><span>Your app gets</span></p>
+  <p class="tag" id="t-user" style="color:var(--paper)"><span>The user keeps</span></p>
+</section>
+
+<section class="scene" id="pair">
+  <div class="half a"><p class="site">app-a.example</p><h2>App A</h2>
+    <div class="paper stub" data-look="ink"><span>Wallet</span><b>GBRP<br>6K2P</b></div>
+    <div class="ticket alone"><div class="paper t-own" data-look="mint"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><span class="t-word">Eligible</span><span class="t-id">vp_appA_72f1</span><i data-seal></i></div></div><dl class="known"><div><dt>Wallet address</dt><dd>Not received</dd></div></dl></div>
+  <div class="half b"><p class="site">app-b.example</p><h2>App B</h2>
+    <div class="paper stub" data-look="ink"><span>Wallet</span><b>GBRP<br>6K2P</b></div>
+    <div class="ticket alone"><div class="paper t-own" data-look="coral"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><span class="t-word">Eligible</span><span class="t-id">vp_appB_19c8</span><i data-seal></i></div></div><dl class="known"><div><dt>Wallet address</dt><dd>Not received</dd></div></dl></div>
+  <div class="paper strap l" data-look="coral" data-perf="right" data-bite=".2">Same</div><div class="paper strap r" data-look="coral" data-perf="left" data-bite=".2">person</div>
+  <p class="note">Example IDs</p>
+</section>
+
+<section class="scene" id="enroll">
+  <div class="paper slip" id="s-name" data-look="paper" data-bite=".2">Varial is the new name of Freighter</div>
+  <div class="punch"><div class="paper card" data-look="coral" data-bite=".24">
+    <p class="card-top"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><span>Good for 30 days</span></p>
+    <p class="card-name">Enrollment card</p>
+    <ol id="steps"></ol></div></div>
+  <div class="paper rule" data-look="paper" data-bite=".24"><span>The rule</span><b>At least 1 XLM</b><em class="line"><span>Yes</span></em></div>
+  <div class="keep"><p>This browser</p><div class="paper" data-look="mint" data-bite=".2"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><b>30 days</b></div></div>
+</section>
+
+<section class="scene" id="shots">
+  <div class="pg" id="pr"><div class="cam"><img src="../shots/a2-in.png"></div></div>
+  <div class="pg" id="pb"><div class="cam"><img src="../shots/b-out.png"><img class="in" src="../shots/b-in.png"><i class="hl id"></i></div></div>
+  <div class="pg" id="pa"><div class="cam"><img src="../shots/a1-out.png"><img class="wait" src="../shots/a1-wait.png"><img class="in" src="../shots/a1-in.png"><i class="hl id"></i><i class="hl none"></i></div></div>
+  <div id="popup"><img src="../shots/a1-popup.png"><img class="prove" src="../shots/a1-prove.png"><i class="ring"><b></b></i></div>
+  <p id="cut">Shortened. The real login took about 20 seconds.</p>
+  <div class="receipt" id="ids"><dl><div><dt>App A, first login</dt><dd>0b20a511da436004…</dd></div><div class="other"><dt>App B</dt><dd>0661a99a52c9c568…</dd></div><div><dt>App A, again</dt><dd>0b20a511da436004…</dd></div></dl></div>
+  <svg id="pointer" viewBox="0 0 24 24"><path d="M4 2v18l4.8-4.4L12 23l3.4-1.5-3.1-7.1H19Z" fill="#0b0f0e" stroke="#f5f2e9" stroke-width="1.6" stroke-linejoin="round"/></svg>
+</section>
+
+<section class="scene" id="code">
+  <h2 class="say on"><span>One call<br>in your app</span></h2><h2 class="say"><span>Two routes<br>on your<br>server</span></h2><h2 class="say"><span>What<br>comes<br>back</span></h2>
+  <pre><i class="dot"></i><code><span class="cl"><span class="k">const</span> veilpass = <span class="k">new</span> VeilPass({</span>
+<span class="cl">  loginOrigin: <span class="s">"https://login.veilpass.dev"</span>,</span>
+<span class="cl">});</span>
+
+<span class="cl"><span class="k">const</span> <span class="got">result</span> = <span class="k">await</span> veilpass.login({</span>
+<span class="cl">  gateId: <span class="s">"premium-holder"</span>,</span>
+<span class="cl">});</span></code></pre>
+  <div class="paper route" id="r1" data-look="mint" data-bite=".26"><code>/api/challenges</code><b>Makes a challenge</b></div>
+  <div class="paper route" id="r2" data-look="mint" data-bite=".26"><code>/api/verify</code><b>Checks the proof</b><span class="line"><span>Then your own session</span></span></div>
+  <div class="slot"><div class="receipt"><p>Everything your app receives</p><dl><div><dt>ok, eligible</dt><dd>true</dd></div><div><dt>privateAppId</dt><dd>"vp_appA_72f1"</dd></div><div><dt>gateId, epoch</dt><dd>"premium-holder", 1</dd></div><div><dt>origin, expiresAt</dt><dd>your site, a date</dd></div><div class="not"><dt>walletAddress</dt><dd>not in the response</dd></div></dl></div></div>
+</section>
+
+<section class="scene" id="refuse">
+  <div class="try" id="f1"><h2>Same proof,<br>sent twice</h2><div class="ticket alone"><div class="paper t-own" data-look="mint"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><span class="t-word">Proof</span><i data-seal></i></div></div><div class="paper stamp" data-look="coral" data-bite=".2">Refused</div><code>CHALLENGE_SPENT</code></div>
+  <div class="try" id="f2"><h2>Revoked<br>pass</h2><div class="ticket alone"><div class="paper t-own" data-look="mint"><span class="t-brand"><svg class="mark"><use href="#mk"/></svg>VeilPass</span><span class="t-word">Pass</span><i data-seal></i></div></div><div class="paper stamp" data-look="coral" data-bite=".2">Refused</div><code>CREDENTIAL_REVOKED</code></div>
+</section>
+
+<section class="scene" id="sight">
+  <div class="paper chart" data-look="mint" data-bite=".5"><h2>Who sees what</h2><table><thead><tr><td></td><th>Your app</th><th>VeilPass login</th><th>Issuer</th></tr></thead><tbody id="facts"></tbody></table></div>
+</section>
+
+<section class="scene" id="limits">
+  <h2 class="line"><span>No formal<br>security<br>audit</span></h2>
+  <div class="logs"><p>Your server log</p><code>POST /api/verify<br>origin  https://app.example<br>proof   0x2f81c40a97d3…<br>result  ok</code><div class="paper" data-look="coral" data-perf="left right" data-bite=".12">Keep the proof out</div></div>
+</section>
+
+<section class="scene" id="end">
+  <div class="paper net" id="n1" data-look="mint" data-perf="right" data-bite=".2">Mainnet</div><div class="paper net" id="n2" data-look="coral" data-perf="left" data-bite=".2">Testnet</div>
+  <p class="tag" id="e-start"><span>Copy the host starter</span></p>
+  <h1 class="line" id="e-url"><span>veilpass.dev/docs</span></h1>
+</section>

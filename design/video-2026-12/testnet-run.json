@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-26T13:05:47.599Z",
+ "wallet": "GCGQBD…JXPF7Q",
+ "appA": "0b20a511da436004ab5d05a43566574a069a509c901ead5fbf84f6fb25e2dd33",
+ "appB": "0661a99a52c9c568c649e22a5e5eadc9f70a2eb755e8f0813673d87da6d324db",
+ "appAagain": "0b20a511da436004ab5d05a43566574a069a509c901ead5fbf84f6fb25e2dd33",
+ "sameOnReturn": true,
+ "differ": true,
+ "requestsToApps": 7,
+ "walletSeenByApps": false,
+ "log": [
+  {
+   "s": 8.9,
+   "what": "test wallet funded",
+   "wallet": "GCGQBD…JXPF7Q"
+  },
+  {
+   "s": 19.1,
+   "what": "message signed",
+   "firstLine": "VeilPass enrollment"
+  },
+  {
+   "s": 35.6,
+   "what": "enrolled"
+  },
+  {
+   "s": 42.6,
+   "what": "a1: VeilPass window ready",
+   "button": "Continue",
+   "size": {
+    "width": 520,
+    "height": 720
+   }
+  },
+  {
+   "s": 60.4,
+   "what": "a1: signed in",
+   "id": "0b20a511da436004ab5d05a43566574a069a509c901ead5fbf84f6fb25e2dd33",
+   "loginSeconds": 21.2
+  },
+  {
+   "s": 66.9,
+   "what": "b: VeilPass window ready",
+   "button": "Continue",
+   "size": {
+    "width": 520,
+    "height": 720
+   }
+  },
+  {
+   "s": 81.6,
+   "what": "b: signed in",
+   "id": "0661a99a52c9c568c649e22a5e5eadc9f70a2eb755e8f0813673d87da6d324db",
+   "loginSeconds": 18.1
+  },
+  {
+   "s": 91.7,
+   "what": "a2: VeilPass window ready",
+   "button": "Continue",
+   "size": {
+    "width": 520,
+    "height": 720
+   }
+  },
+  {
+   "s": 102.3,
+   "what": "a2: signed in",
+   "id": "0b20a511da436004ab5d05a43566574a069a509c901ead5fbf84f6fb25e2dd33",
+   "loginSeconds": 14.1
+  }
+ ]
+}

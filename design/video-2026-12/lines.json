@@ -1,0 +1,19 @@
+[
+ {"id":"a1","style":"leaning in, curious, a real question at the end, every word clear","text":"Your app needs a yes or a no. So why does it also get the wallet address?"},
+ {"id":"a2","style":"frank, a little concerned, every word clear, easy pace","text":"Anyone with that address can look up the balance, and the payments."},
+ {"id":"a3","style":"bright and confident, a short pause between the sentences, every word clear","text":"VeilPass tears it off. Your app keeps the yes. The address stays with the user."},
+ {"id":"b1","style":"explaining to a friend, a little concerned, every word clear","text":"And it matters more with two apps. Give both the same address, and they can tell it's the same person."},
+ {"id":"b2","style":"pleased, smiling, every word clear","text":"With VeilPass, each app gets its own I.D. The I.D.s alone don't link the two."},
+ {"id":"c1","style":"friendly, explaining step by step, every word clear, easy pace","text":"The user enrolls once. Varial, the wallet that used to be called Freighter, asks to connect. Then it asks to sign one message. That's not a transaction, and it can't move any funds."},
+ {"id":"c2","style":"confident, every word clear, easy pace","text":"VeilPass checks the rule. In this demo, it's one X.L.M. Then the browser keeps a pass, good for thirty days."},
+ {"id":"d1","style":"engaged, showing something on screen, every word clear","text":"This is App A, live on Testnet. Press log in, and a VeilPass window opens. The browser makes the proof right there."},
+ {"id":"d2","style":"pleased, matter of fact, every word clear","text":"App A gets a yes, and a private I.D. Wallet address? Not received."},
+ {"id":"d3","style":"curious, then satisfied, every word clear","text":"Now App B, in the same browser. Another yes, and a different I.D. Go back to App A, and its I.D. hasn't changed."},
+ {"id":"e1","style":"practical, developer to developer, every word clear, easy pace","text":"In your app, the login is one call. Give it the login address and the gate, and wait for the result."},
+ {"id":"e2","style":"practical, every word clear, easy pace","text":"Your server needs two routes. One makes a challenge. The other checks the proof, and starts your own session."},
+ {"id":"e3","style":"quiet reveal, every word clear","text":"And this is everything your app receives. No wallet address."},
+ {"id":"f1","style":"playful, a dry pause before each answer, every word clear","text":"Send the same proof twice? Refused. Log in with a revoked pass? Refused."},
+ {"id":"g1","style":"calm and honest, every word clear, easy pace","text":"Now, what it doesn't hide. VeilPass sees the address when you enroll. Apps still see an I.P. address, and the timing. And the balance is checked at enrollment, not at every login."},
+ {"id":"g2","style":"honest and direct, every word clear","text":"It hasn't had a formal security audit. And your server handles the proof, so keep it out of your logs."},
+ {"id":"h1","style":"bright send-off, smiling, every word clear","text":"VeilPass runs on Stellar Mainnet, and Testnet is free to try. Copy the host starter, and get your first login working. It's all at veil pass dot dev, slash docs."}
+]
