@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["gate", "mint"]
+
+[workspace.dependencies]
+soroban-sdk = { version = "30.0.0", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+overflow-checks = true
